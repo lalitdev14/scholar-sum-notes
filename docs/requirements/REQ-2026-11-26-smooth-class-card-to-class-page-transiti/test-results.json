@@ -2,13 +2,16 @@
   {
     "id": "TC-01",
     "result": "Pass",
-    "actual": "Dashboard card click (no hover pause and with 500 ms hover): one continuous morph. startViewTransition 6-10 ms after click, ready 93-113 ms, finished 476-496 ms; card-box (group) animation 360 ms, ready->finished ~380 ms; visible frames from first change to settled page 420-430 ms (screencast). Group has a single keyframe pair from the card box (373x179 at y=414, tilt-settling matrix3d) to the header box (1152x32 at x=64,y=95) with ease-out cubic-bezier(0.22,1,0.36,1) (no overshoot) so the motion is monotonic, no reversal or second jump (confirmed frame by frame). URL /class/<id>.",
+    "actual": "RE-TEST (after fix 16b250d): normal motion still morphs. Dashboard card click: startViewTransition 8-14 ms, ready 132-186 ms, finished 534-611 ms over 5 runs; card-box group animation 360 ms from 373x179 (card) to 1152x32 (header), ready->finished ~400 ms; visible frames first change->settled 448-449 ms. One continuous monotonic motion, snapshots object-fit none (no stretched text), no blank frame (max flat 0.55), header \"Database Systems\" from first new frame, no placeholder. Back to dashboard: start 5 ms, finished 412-417 ms, visible 384 ms. Note: click->ready is ~135-150 ms in this container vs ~95-113 ms in the first run (fresh machine; the fix does not touch the class-page render path); the motion itself is unchanged. First run (2026-11-27): Pass.",
     "evidence": [
-      "evidence/TC-01-1-dash-open-sheet.png",
-      "evidence/TC-01-2-dash-open-crop.png"
+      "evidence/TC-01-R1-dash-open-sheet.png",
+      "evidence/TC-01-R2-dash-open-crop.png",
+      "evidence/TC-01-R3-back-sheet.png",
+      "evidence/TC-01-1-dash-open-sheet.png"
     ],
-    "environment": "Local production build (bun run build; node .output/server/index.mjs on :8095), branch claude/class-open-transition @ dc2f6b2; Playwright Chromium headless 1280x800 (390x844 touch where noted), DPR 1; mocked session + Supabase/serverFn answered by Playwright route mocks (+150 ms latency unless noted); test data \"Database Systems\" (CSCI-GA 2433) and \"Machine Learning\" (CSCI-GA 2565); CDP screencast frames, timings via wrapped document.startViewTransition (ms after pointerdown)",
-    "testedAt": "2026-11-27T00:15:00Z"
+    "environment": "RE-TEST after fix 16b250d/0b7c68d: local production build (bun run build; node .output/server/index.mjs on :8095), branch claude/class-open-transition @ 0b7c68d; Playwright Chromium headless 1280x800, DPR 1; mocked session + Supabase/serverFn route mocks (+150 ms latency); CDP screencast frames, timings via wrapped document.startViewTransition (ms after pointerdown)",
+    "testedAt": "2026-11-28T22:15:00Z",
+    "rerun": true
   },
   {
     "id": "TC-02",
@@ -110,29 +113,31 @@
   },
   {
     "id": "TC-11",
-    "result": "Fail",
-    "actual": "Reduced motion: no card-to-header movement (no morph animations; ready->finished 15-35 ms), class page shows correct name/code, no blank frame, Back is clean. BUT a broken frame appears for ~2-3 frames (~30-50 ms) when opening a class: dashboard -> the old \"Machine Learning\" card (another class) is drawn on top of the new class page and the header title is doubled with the old card title (frames 134/151/167 ms); home -> the dark \"Continue\" card background is drawn behind the header title (frames 116/131 ms). Cause seen in the pseudo-tree: the View Transition still runs with animation:none, so old snapshots stay at full opacity over the new page until finished. Expected: instant navigation or a plain fade, no stray old content.",
+    "result": "Pass",
+    "actual": "RE-TEST (after fix 16b250d; first run 2026-11-27 Fail: stale snapshots for 2-3 frames). Reduced motion: no View Transition is started at all (wrapped startViewTransition never called) for dashboard->class, home Continue->class, home \"Your classes\" row->class, Back to dashboard (from an opened class and from a direct load), light and dark. Every frame inspected: the first changed frame is the finished class page / dashboard - no other class card, no doubled header title, no dark Continue-card box, no movement. Header h1 \"Database Systems\" at 119-130 ms, dashboard at 16 ms. Only in-page opacity fade of the slides placeholder (existing). No blank frame (max flat 0.33-0.57; dark luminance 28-35, white share 0.00). CLS 0.0004. No page or console errors.",
     "evidence": [
-      "evidence/TC-11-1-reduced-dash.png",
-      "evidence/TC-11-4-reduced-dash-artifact-zoom.png",
-      "evidence/TC-11-2-reduced-back.png",
-      "evidence/TC-11-3-reduced-home.png",
-      "evidence/TC-11-5-reduced-home-artifact-zoom.png"
+      "evidence/TC-11-R1-reduced-dash-zoom.png",
+      "evidence/TC-11-R2-reduced-home-continue-zoom.png",
+      "evidence/TC-11-R3-reduced-back.png",
+      "evidence/TC-11-R4-reduced-home-row.png",
+      "evidence/TC-11-R5-reduced-dash-dark.png"
     ],
-    "environment": "Local production build (bun run build; node .output/server/index.mjs on :8095), branch claude/class-open-transition @ dc2f6b2; Playwright Chromium headless 1280x800 (390x844 touch where noted), DPR 1; mocked session + Supabase/serverFn answered by Playwright route mocks (+150 ms latency unless noted); test data \"Database Systems\" (CSCI-GA 2433) and \"Machine Learning\" (CSCI-GA 2565); CDP screencast frames, timings via wrapped document.startViewTransition (ms after pointerdown)",
-    "testedAt": "2026-11-27T00:15:00Z"
+    "environment": "RE-TEST after fix 16b250d/0b7c68d: local production build (bun run build; node .output/server/index.mjs on :8095), branch claude/class-open-transition @ 0b7c68d; Playwright Chromium headless 1280x800, DPR 1; mocked session + Supabase/serverFn route mocks (+150 ms latency); CDP screencast frames, timings via wrapped document.startViewTransition (ms after pointerdown)",
+    "testedAt": "2026-11-28T22:15:00Z",
+    "rerun": true
   },
   {
     "id": "TC-12",
     "result": "Pass",
-    "actual": "Chromium with document.startViewTransition deleted (init script): dashboard -> class, Back to dashboard, home -> class all navigate normally (no VT), landing on the right page with \"Database Systems\" / dashboard; no page errors or console errors; no blank frame (max flat 0.34-0.57).",
+    "actual": "RE-TEST (after fix 16b250d): with document.startViewTransition deleted, dashboard->class (h1 \"Database Systems\" at 150 ms), Back to dashboard (14 ms) and home Continue->class (97 ms) all navigate normally to the right page; no page or console errors; no blank frame (max flat 0.34-0.57). First run (2026-11-27): Pass.",
     "evidence": [
-      "evidence/TC-12-1-noVT-dash.png",
-      "evidence/TC-12-2-noVT-back.png",
-      "evidence/TC-12-3-noVT-home.png"
+      "evidence/TC-12-R1-noVT-dash.png",
+      "evidence/TC-12-R2-noVT-back.png",
+      "evidence/TC-12-R3-noVT-home.png"
     ],
-    "environment": "Local production build (bun run build; node .output/server/index.mjs on :8095), branch claude/class-open-transition @ dc2f6b2; Playwright Chromium headless 1280x800 (390x844 touch where noted), DPR 1; mocked session + Supabase/serverFn answered by Playwright route mocks (+150 ms latency unless noted); test data \"Database Systems\" (CSCI-GA 2433) and \"Machine Learning\" (CSCI-GA 2565); CDP screencast frames, timings via wrapped document.startViewTransition (ms after pointerdown)",
-    "testedAt": "2026-11-27T00:15:00Z"
+    "environment": "RE-TEST after fix 16b250d/0b7c68d: local production build (bun run build; node .output/server/index.mjs on :8095), branch claude/class-open-transition @ 0b7c68d; Playwright Chromium headless 1280x800, DPR 1; mocked session + Supabase/serverFn route mocks (+150 ms latency); CDP screencast frames, timings via wrapped document.startViewTransition (ms after pointerdown)",
+    "testedAt": "2026-11-28T22:15:00Z",
+    "rerun": true
   },
   {
     "id": "TC-13",

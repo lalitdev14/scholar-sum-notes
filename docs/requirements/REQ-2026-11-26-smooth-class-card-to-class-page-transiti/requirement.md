@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-26-smooth-class-card-to-class-page-transiti            |
-| Status       | In test   |
+| Status       | In PM review   |
 | Requested by | Product owner     |
 | Created      | 2026-11-26          |
 | Branch       | `claude/class-open-transition` |
@@ -138,7 +138,7 @@ screencast (Chromium 1280×800). Before/after strips: `evidence/dev-before.png`,
 
 | Total | Pass | Fail | Blocked | Evidence             |
 | ----- | ---- | ---- | ------- | -------------------- |
-| 14    | 13   | 1    | 0       | `test-evidence.xlsx` |
+| 14    | 14   | 0    | 0       | `test-evidence.xlsx` |
 
 Run on a local production build (`node .output/server/index.mjs`, port 8095) with Playwright
 Chromium, mocked session and Supabase (+150 ms latency), CDP screencast frames and timings from a
@@ -152,12 +152,17 @@ wrapped `document.startViewTransition`. Frames were inspected by eye (contact sh
   306 ms, normal "Class" loading state, name fills in when data arrives. 390 px light/dark smooth, no
   horizontal scroll. Without View Transitions all navigations work, no errors. Typecheck, 94 tests and
   build pass; regression checks clean.
-- **Fail — TC-11 (AC-6, reduced motion):** navigation is instant, but for ~2–3 frames (~30–50 ms) old
-  snapshots are drawn over the new class page: from the dashboard the other class's card ("Machine
-  Learning") sits on top of the class page and the header title is doubled with the old card title;
-  from home the dark "Continue" card background shows behind the header title
-  (`evidence/TC-11-4-…`, `TC-11-5-…`). The View Transition still runs with `animation: none`, so old
-  snapshots stay at full opacity until it finishes. Back to dashboard is clean.
+- **TC-11 (AC-6, reduced motion) — first run Fail, re-test Pass** (after fix 16b250d, build
+  0b7c68d, 2026-11-28). First run: for ~2–3 frames old snapshots (the other class's card, the old
+  card title, the dark "Continue" card box) were drawn over the new class page. Re-test: with reduced
+  motion no View Transition is started at all; in every frame of dashboard→class, home Continue→class,
+  home "Your classes" row→class and Back to dashboard (light and dark) the page swaps straight to the
+  finished page — no stale layers, no doubled titles, no movement, no blank frame, no errors
+  (`evidence/TC-11-R1…R5`).
+- **Re-test regressions:** TC-01 (normal motion) still one 360 ms card-box morph, ~450 ms visible,
+  unscaled text, real name on landing (`TC-01-R1…R3`); TC-12 (no View Transitions) all three
+  navigations normal, no errors (`TC-12-R1…R3`). Click→ready was ~135–150 ms in the re-test container
+  vs ~95–113 ms in the first run (fresh machine; the motion itself is unchanged).
 - Notes for PM: TC-04 — the class code is shown in the app-bar pill, not in the page header row
   (present from the first new frame). TC-10 — before ~300 ms the only feedback is the card settling
   flat; the page change becomes visible at ~400 ms.
@@ -190,3 +195,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-27T00:16:20Z | Tester | Tests executed | 14 run: 13 passed, 1 failed (TC-11 reduced motion: old snapshots - other class card / old card title - drawn over the class page for ~2-3 frames). Local prod build :8095, Playwright Chromium, mocks only |
 | 2026-11-27T00:16:20Z | Tester | Evidence generated | 35 PNGs in evidence/ (frame contact sheets per case), test-results.json, test-evidence.xlsx |
 | 2026-11-28T22:10:32Z | Developer | Fix after test | TC-11: under prefers-reduced-motion links no longer request a View Transition (useViewTransitions in motion.ts on class cards, home links, Back to dashboard) - plain instant swap. Re-captured every frame from dashboard and home with reduced motion: no transition started, no stale layers (dev-reduced-dash.png, dev-reduced-home.png); normal motion still morphs. typecheck, 94 tests, build pass. Status In test |
+| 2026-11-28T22:16:09Z | Tester | Re-test after fix | Re-ran TC-11, TC-01, TC-12 on 0b7c68d: 3 passed, 0 failed (TC-11 now Pass: no View Transition under reduced motion, no stale layers in any frame). Totals 14 pass, 0 fail, 0 blocked |
