@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-26-smooth-class-card-to-class-page-transiti            |
-| Status       | In PM review   |
+| Status       | In test   |
 | Requested by | Product owner     |
 | Created      | 2026-11-26          |
 | Branch       | `claude/class-open-transition` |
@@ -115,8 +115,12 @@ screencast (Chromium 1280×800). Before/after strips: `evidence/dev-before.png`,
   in when the data arrives. The auth gate now reuses a server check made in the last 60 s for
   the same access token (the local session is still required, so a signed-out visitor is
   still sent to sign in), so clicks don't wait for a network round trip.
-- **AC-6** — Reduced motion: all `::view-transition-*` animations stay off (existing rule)
-  and the box isn't drawn → instant navigation (measured ~40 ms, no movement). Browsers
+- **AC-6** — Reduced motion: no View Transition is started at all — the class links and
+  "Back to dashboard" pass `viewTransition={useViewTransitions()}` (`src/lib/motion.ts`,
+  false under `prefers-reduced-motion`), so navigation is a plain instant swap with no old
+  snapshot left on screen (fix after TC-11: before, the transition still ran with animations
+  off and old layers showed for 2–3 frames; evidence `dev-reduced-dash.png`,
+  `dev-reduced-home.png`, every frame after the click). Browsers
   without View Transitions navigate normally (router feature-detects); browsers without
   `view-transition-class` get the browser's default morph.
 - **AC-7** — `bun run typecheck`, `bun test src` (94 pass, incl. new

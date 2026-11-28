@@ -6,7 +6,7 @@ import { SemesterSubjectsDialog } from "@/components/SemesterSubjectsDialog";
 import { NextLectureCard } from "@/components/NextLectureCard";
 import { supabase } from "@/integrations/supabase/client";
 import { pickGreeting, rememberGreeting } from "@/lib/greetings";
-import { classTransitionStyle } from "@/lib/motion";
+import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
 import { formatFullName } from "@/lib/format-name";
 
 type Activity = "typed" | "handwriting" | "opened";
@@ -43,6 +43,7 @@ function timeAgo(iso: string) {
  * dashboard and straight into each of their classes.
  */
 export function WelcomeHome() {
+  const viewTransitions = useViewTransitions();
   // A new greeting each visit, fitting the time of day (kept for this page view).
   const [greeting] = useState(() => pickGreeting());
   useEffect(() => rememberGreeting(greeting), [greeting]);
@@ -245,7 +246,7 @@ export function WelcomeHome() {
               <Link
                 to="/class/$classId"
                 params={{ classId: last.id }}
-                viewTransition
+                viewTransition={viewTransitions}
                 preload="intent"
                 className="mt-6 flex items-center justify-between rounded-xl bg-white px-5 py-3.5 text-[0.95rem] font-semibold text-[#17151c] transition hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
@@ -289,7 +290,7 @@ export function WelcomeHome() {
                     <Link
                       to="/class/$classId"
                       params={{ classId: c.id }}
-                      viewTransition
+                      viewTransition={viewTransitions}
                       preload="intent"
                       className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-[#17151c] transition hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                       aria-label={`Open ${c.subject}`}

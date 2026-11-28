@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { classTransitionStyle } from "@/lib/motion";
+import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
 import {
   dashboardClassesQueryOptions,
   dashboardProfileQueryOptions,
@@ -79,6 +79,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 function Dashboard() {
+  const viewTransitions = useViewTransitions();
   const queryClient = useQueryClient();
   const uniTheme = useUniversityTheme();
   const [open, setOpen] = useState(false);
@@ -477,7 +478,7 @@ function Dashboard() {
                   key={klass.id}
                   to="/class/$classId"
                   params={{ classId: klass.id }}
-                  viewTransition
+                  viewTransition={viewTransitions}
                   preload="intent"
                   style={classTransitionStyle(klass.id)}
                   data-class-morph="card"

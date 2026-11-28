@@ -11,6 +11,14 @@ export function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+/**
+ * Whether a link should animate with a View Transition. With "reduce motion" no transition
+ * is started at all (a plain, instant page swap), so no old snapshot is left on screen.
+ */
+export function useViewTransitions(): boolean {
+  return !prefersReducedMotion();
+}
+
 /** True on devices with a mouse or trackpad (hover polish is off on touch screens). */
 export function hasFinePointer(): boolean {
   if (typeof window === "undefined" || !window.matchMedia) return false;

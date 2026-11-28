@@ -52,7 +52,7 @@ import { slideStorageFiles } from "@/lib/slide-copy-path";
 import { AdjustableClassWorkspace } from "@/components/AdjustableClassWorkspace";
 import { UploadProgressIcon, useUploadProgress } from "@/components/UploadProgress";
 import { useTabIndicator } from "@/hooks/use-tab-indicator";
-import { classTransitionStyle } from "@/lib/motion";
+import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
 import { classQueryOptions, myNoteQueryOptions, preloadClass } from "@/lib/class-queries";
 import { toast } from "sonner";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
@@ -127,6 +127,7 @@ export const Route = createFileRoute("/_authenticated/class/$classId")({
 });
 
 function ClassPage() {
+  const viewTransitions = useViewTransitions();
   const { classId } = Route.useParams();
   // Remember the last class opened, for "Continue where you left off" on the home page.
   useEffect(() => {
@@ -1034,7 +1035,12 @@ function ClassPage() {
               className="h-8 shrink-0 gap-1.5 px-2.5"
               title="Back to dashboard"
             >
-              <Link to="/dashboard" viewTransition preload="intent" aria-label="Back to dashboard">
+              <Link
+                to="/dashboard"
+                viewTransition={viewTransitions}
+                preload="intent"
+                aria-label="Back to dashboard"
+              >
                 <ArrowLeft className="h-4 w-4" />
                 <span className="hidden sm:inline">Dashboard</span>
               </Link>
