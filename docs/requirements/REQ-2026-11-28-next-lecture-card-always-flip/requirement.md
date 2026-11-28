@@ -86,3 +86,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | ---------- | ---- | ------ | ------- |
 | 2026-11-28T22:09:52Z | Requirement analyst | Requirement created | Next lecture card always shows the flip countdown |
 | 2026-11-28T22:10:26Z | Requirement analyst | Requirement ready for build | 7 ACs; always show flip countdown incl. days |
+| 2026-11-28T22:11:18Z | Test master | Test cases written | 14 cases covering AC-1..AC-7 |

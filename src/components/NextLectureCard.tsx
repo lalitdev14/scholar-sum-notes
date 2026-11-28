@@ -4,15 +4,14 @@ import { SplitFlap } from "@/components/SplitFlap";
 import { useMySections } from "@/lib/class-sections";
 import { isManualSection, manualLabel } from "@/lib/manual-schedule";
 import {
-  clockDigits,
+  countdownParts,
+  dayLabel,
   durationWords,
   findNextLecture,
   formatLectureTime,
   timeLeft,
   type ScheduledClass,
 } from "@/lib/next-lecture";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The current time, updated every second on the second (null until mounted, to keep SSR stable). */
 function useNow(): Date | null {
@@ -34,8 +33,9 @@ type Status = "loading" | "invite" | "none" | "later" | "soon" | "now";
 
 /**
  * Home page "Next lecture" card: counts down to the soonest lecture across the student's
- * classes with a saved NYU section (New York time). Split-flap HH:MM:SS within 24 hours,
- * otherwise the day and time; "happening now" during a lecture.
+ * classes with a saved NYU section (New York time). Always split-flap digits: HH:MM:SS within
+ * 24 hours ("soon"), with a days group in front from 24 hours on ("later"); "happening now"
+ * counts down to the end of the lecture.
  */
 export function NextLectureCard({
   classes,
@@ -77,8 +77,9 @@ export function NextLectureCard({
   else if (!items.length) status = "invite";
   else if (!next) status = "none";
   else if (next.status === "now") status = "now";
-  else if (next.start.getTime() - now.getTime() <= DAY_MS) status = "soon";
-  else status = "later";
+  // "later" from 24 hours on (the days group shows), else "soon"; same seconds as the digits.
+  else if (timeLeft(next.start, now).total >= 86400) status = "later";
+  else status = "soon";
 
   // Text/icon colour (lightened in dark theme) and the button fill (white text on it).
   const accent = "var(--home-accent)";
@@ -92,15 +93,15 @@ export function NextLectureCard({
         .join(" · ")
     : "";
 
+  const parts = left ? countdownParts(left.total, status === "now") : null;
+
   // Screen readers get the time in words, changing once a minute (not announced every second).
   const spoken =
-    status === "soon" && left
-      ? `${name} starts in ${durationWords(left.total)}.`
+    (status === "soon" || status === "later") && left
+      ? `${name} starts in ${durationWords(left.total)}, ${when}.`
       : status === "now" && left
         ? `${name} is happening now and ends in ${durationWords(left.total)}.`
-        : status === "later"
-          ? `Next lecture: ${name}, ${when}.`
-          : "";
+        : "";
 
   return (
     <section
@@ -166,7 +167,7 @@ export function NextLectureCard({
         </div>
       )}
 
-      {(status === "soon" || status === "now") && left && (
+      {(status === "soon" || status === "later" || status === "now") && parts && (
         <div className="mt-3" data-testid="next-lecture-countdown">
           <p
             className="text-[0.95rem] font-semibold text-home-ink"
@@ -181,32 +182,29 @@ export function NextLectureCard({
               <>{name} starts in</>
             )}
           </p>
-          <div className="mt-2.5 max-w-full overflow-hidden">
-            <SplitFlap value={clockDigits(left.total, status === "now")} />
+          {/* The days group wraps above the clock when the card is too narrow for both. */}
+          <div
+            className="mt-2.5 flex max-w-full flex-wrap items-center gap-x-3 gap-y-2"
+            data-testid="next-lecture-digits"
+          >
+            {parts.days > 0 && (
+              <span className="flex items-center gap-2" data-testid="next-lecture-days">
+                <SplitFlap value={String(parts.days)} />
+                <span
+                  className="text-sm font-medium text-home-muted"
+                  data-testid="next-lecture-days-label"
+                  aria-hidden="true"
+                >
+                  {dayLabel(parts.days)}
+                </span>
+              </span>
+            )}
+            <SplitFlap value={parts.clock} />
           </div>
           <p className="mt-2.5 text-sm text-home-muted" data-testid="next-lecture-when">
             {status === "now" ? `Started ${when}` : when}
             {detail ? ` · ${detail}` : ""}
           </p>
-        </div>
-      )}
-
-      {status === "later" && (
-        <div className="mt-3" data-testid="next-lecture-later" aria-hidden="true">
-          <p
-            className="truncate text-lg font-semibold text-home-ink"
-            data-testid="next-lecture-title"
-          >
-            {name}
-          </p>
-          <p
-            className="mt-0.5 text-2xl font-bold tracking-[-0.02em]"
-            style={{ color: accent }}
-            data-testid="next-lecture-when"
-          >
-            {when}
-          </p>
-          {detail && <p className="mt-1 text-sm text-home-muted">{detail}</p>}
         </div>
       )}
 

@@ -172,15 +172,39 @@ export function clockDigits(totalSeconds: number, short = false): string {
   return short && h === 0 ? `${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
 }
 
-/** "3 hours 12 minutes" / "45 minutes" / "less than a minute", for screen readers (per minute). */
+/**
+ * Splits a countdown into whole days and the rest, for the split-flap display: under 24 hours
+ * `days` is 0 and `clock` is HH:MM:SS (MM:SS when `short` and under an hour); from 24 hours on,
+ * `days` counts whole 24-hour days and `clock` the hours, minutes and seconds left over.
+ * Elapsed time, so a lecture at the same wall time two days away reads "2 days 01:00:00"
+ * across the autumn clock change (49 real hours) and "1 day 23:00:00" across the spring one.
+ */
+export function countdownParts(
+  totalSeconds: number,
+  short = false,
+): { days: number; clock: string } {
+  const total = Math.max(0, Math.floor(totalSeconds));
+  const days = Math.floor(total / 86400);
+  return { days, clock: clockDigits(total % 86400, short && days === 0) };
+}
+
+/** "day" / "days" for the label next to the days flaps. */
+export const dayLabel = (days: number) => (days === 1 ? "day" : "days");
+
+/**
+ * "2 days 3 hours 12 minutes" / "3 hours 12 minutes" / "45 minutes" / "less than a minute",
+ * for screen readers. Rounded up to the minute, so it changes at most once a minute.
+ */
 export function durationWords(totalSeconds: number): string {
   const mins = Math.ceil(totalSeconds / 60);
   if (totalSeconds < 60) return "less than a minute";
-  const h = Math.floor(mins / 60);
+  const d = Math.floor(mins / 1440);
+  const h = Math.floor(mins / 60) % 24;
   const m = mins % 60;
   const part = (n: number, u: string) => `${n} ${u}${n === 1 ? "" : "s"}`;
-  if (!h) return part(m, "minute");
-  return m ? `${part(h, "hour")} ${part(m, "minute")}` : part(h, "hour");
+  return [d && part(d, "day"), h && part(h, "hour"), m && part(m, "minute")]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /**
