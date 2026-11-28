@@ -3,11 +3,11 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-26-smooth-class-card-to-class-page-transiti            |
-| Status       | Approved   |
+| Status       | PR raised |
 | Requested by | Product owner     |
 | Created      | 2026-11-26          |
 | Branch       | `claude/class-open-transition` |
-| PR           | (added in step 6) |
+| PR           | https://github.com/lalitdev14/scholar-sum-notes/pull/87 |
 
 Status values: Draft → Ready for build → In build → In test → In PM review → Changes requested
 → Approved → PR raised → Merged to preprod → Released.
@@ -216,3 +216,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-28T22:10:32Z | Developer | Fix after test | TC-11: under prefers-reduced-motion links no longer request a View Transition (useViewTransitions in motion.ts on class cards, home links, Back to dashboard) - plain instant swap. Re-captured every frame from dashboard and home with reduced motion: no transition started, no stale layers (dev-reduced-dash.png, dev-reduced-home.png); normal motion still morphs. typecheck, 94 tests, build pass. Status In test |
 | 2026-11-28T22:16:09Z | Tester | Re-test after fix | Re-ran TC-11, TC-01, TC-12 on 0b7c68d: 3 passed, 0 failed (TC-11 now Pass: no View Transition under reduced motion, no stale layers in any frame). Totals 14 pass, 0 fail, 0 blocked |
 | 2026-11-28T22:17:26Z | Product manager | PM approved | AC-1..AC-7 met; before/after frames show smooth single card-box morph, unscaled text, no white flash, real name on landing; click->first visible change ~95-150 ms acceptable; reduced motion and no-VT fine; known default-morph fallback without view-transition-class accepted |
+| 2026-11-28T22:18:07Z | Release | PR raised | lalitdev14/scholar-sum-notes#87 into preprod |
