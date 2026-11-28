@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-28-next-lecture-card-always-flip            |
-| Status       | In test           |
+| Status       | In PM review      |
 | Requested by | Product owner     |
 | Created      | 2026-11-28          |
 | Branch       | `claude/countdown-always-flip` |
@@ -88,7 +88,24 @@ Commit d44beae on `claude/countdown-always-flip`. Files: `src/lib/next-lecture.t
 
 | Total | Pass | Fail | Blocked | Evidence             |
 | ----- | ---- | ---- | ------- | -------------------- |
-|       |      |      |         | `test-evidence.xlsx` |
+| 14    | 14   | 0    | 0       | `test-evidence.xlsx` |
+
+Run against a local production build (`bun run build`, `node .output/server/index.mjs` on
+port 8097) in Chromium via Playwright, with mocked Supabase and server functions, a test student
+only, and `page.clock` set to New York times (mock lecture Mon 4:55–6:55 pm = day 0, 1015–1135).
+TC-13 ran `bun test` under `TZ=UTC`, `TZ=Asia/Tokyo` and `TZ=America/New_York`, plus four extra
+cases (A–D) written by the tester. Screenshots are in `evidence/TC-XX-*.png`.
+
+Notes for the PM:
+
+- TC-10: the screen-reader text rounds **up** to the minute. At 2 d 3 h 15 m 30 s it says
+  "2 days 3 hours 16 minutes", while the test case's example says "15 minutes". The case only
+  gives that wording as an example, and the text is in words and changes once a minute (at
+  s 30 and s 90), so it is marked Pass. It is still a wording choice for the PM to accept.
+- TC-11: in the light theme the "days" label and the detail line have 4.62:1 contrast. That
+  passes WCAG AA (4.5:1), but only just.
+- TC-03: at the 24 h boundary the days group goes away cleanly. At 1280 px the card height
+  stays 187 px.
 
 ## 9. Product manager verification
 
@@ -114,3 +131,5 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-28T22:10:26Z | Requirement analyst | Requirement ready for build | 7 ACs; always show flip countdown incl. days |
 | 2026-11-28T22:11:18Z | Test master | Test cases written | 14 cases covering AC-1..AC-7 |
 | 2026-11-28T22:15:46Z | Developer | Build complete | countdownParts + days flap group; card always split-flap (soon/later/now); SR words with days; tests for days split, midnight, DST; typecheck/test/build/prettier pass; dev-after.png |
+| 2026-11-28T22:21:57Z | Tester | Tests executed | 14 passed, 0 failed, 0 blocked (local prod build :8097, mocked Supabase, page.clock NY times; TC-13 under TZ=UTC/Asia/Tokyo) |
+| 2026-11-28T22:21:57Z | Tester | Evidence generated | test-evidence.xlsx with 35 screenshots in evidence/; status In PM review |
