@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-26-smooth-class-card-to-class-page-transiti            |
-| Status       | In PM review   |
+| Status       | Approved   |
 | Requested by | Product owner     |
 | Created      | 2026-11-26          |
 | Branch       | `claude/class-open-transition` |
@@ -169,17 +169,36 @@ wrapped `document.startViewTransition`. Frames were inspected by eye (contact sh
 
 ## 9. Product manager verification
 
-| Field       | Value                          |
-| ----------- | ------------------------------ |
-| Decision    | (Approved / Changes requested) |
-| Verified by | Product manager agent          |
-| Date        |                                |
+| Field       | Value                 |
+| ----------- | --------------------- |
+| Decision    | Approved              |
+| Verified by | Product manager agent |
+| Date        | 2026-11-28            |
+
+Checked against the user's complaint ("class card from dashboard opening into notes editor this
+transition is not smooth") using the before/after frame strips (`dev-before.png`, `dev-after.png`,
+`dev-after-slow4x.png`) and the tester's contact sheets (TC-01/R1–R3, TC-02, TC-03, TC-04, TC-07,
+TC-08, TC-09, TC-10, TC-11/R1–R5, TC-13). Before: ~215 ms frozen click, the card blown up ~3x with
+huge overflowing text, a washed-out half-white page with the other card floating on top, and the
+header landing on "Class" until ~630 ms. After: one short card-box move into the header with
+unscaled text, the page fading in over the old one with no white dip, and the real class name on
+the first new frame. It now reads as one quick, continuous motion; the complaint is addressed.
 
 Notes per acceptance criterion:
 
 | AC   | Met? | Notes |
 | ---- | ---- | ----- |
-| AC-1 |      |       |
+| AC-1 | Yes  | Card-box morph 360 ms (ready→finished ~380–400 ms, visible ~420–450 ms), one monotonic move (TC-01, R1). Text never scaled: snapshots `object-fit: none`, old/new text cross-fades at its own size (TC-02, `dev-after-slow4x.png`). No blank/white frame in light or dark (max flat share 0.55–0.57; dark luminance 25–42, white share 0) (TC-03). Click → first visible change ~95–150 ms (snapshot capture/render; VT starts ~7 ms) is well inside "promptly" and not perceived as a freeze; the card settles flat at ~17 ms as immediate feedback. |
+| AC-2 | Yes  | Class + note prefetched on hover/focus/touchstart (TC-04, TC-06); header shows "Database Systems" from the first new frame, "Class" never seen. Class code is in the app-bar pill (visible from the first frame) rather than the header row — accepted, that is the existing page layout. CLS 0.0004, boxes static (TC-05). |
+| AC-3 | Yes  | Tilted card eases flat and the morph starts from where it visibly was; no snap or rotation jump (TC-07). |
+| AC-4 | Yes  | Home "Continue" card and "Your classes" rows morph the same way (~440 ms visible, real name on landing) (TC-08). "Back to dashboard" morphs header back into the card in ~350–390 ms, light/dark, no stuck tilt; browser Back fine (TC-09). 390 px light/dark both directions smooth, no horizontal scroll (TC-13). |
+| AC-5 | Yes  | With 1–2 s data the wait is capped: VT starts ~306 ms, normal "Class" loading state, name fills in on arrival, no broken morph (TC-10). Only feedback before ~300–400 ms is the card settling flat — acceptable for the slow-network edge case; normal case is prefetched. Relies on the product owner's decision (2026-11-27) to reuse a server sign-in check from the last 60 s; accepted as recorded. |
+| AC-6 | Yes  | Reduced motion: no View Transition at all, straight swap to the finished page, no stale layers (TC-11 re-test R1–R5; first run failed, fixed in 16b250d). No View Transitions: all navigations normal, no errors (TC-12, R1–R3). Known limitation accepted: browsers with View Transitions but without `view-transition-class` (some older Safari/Firefox) get the browser's default morph — still functional, smaller audience. |
+| AC-7 | Yes  | Typecheck, 94 tests and build pass; class page, dashboard and home regression checks clean, no console errors (TC-14). |
+
+Follow-ups (not blocking): consider a small pressed/loading cue on the card when the 300 ms data
+wait is hit on slow networks; revisit the default-morph fallback once `view-transition-class`
+support is wider.
 
 ## 10. Audit trail
 
@@ -196,3 +215,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-27T00:16:20Z | Tester | Evidence generated | 35 PNGs in evidence/ (frame contact sheets per case), test-results.json, test-evidence.xlsx |
 | 2026-11-28T22:10:32Z | Developer | Fix after test | TC-11: under prefers-reduced-motion links no longer request a View Transition (useViewTransitions in motion.ts on class cards, home links, Back to dashboard) - plain instant swap. Re-captured every frame from dashboard and home with reduced motion: no transition started, no stale layers (dev-reduced-dash.png, dev-reduced-home.png); normal motion still morphs. typecheck, 94 tests, build pass. Status In test |
 | 2026-11-28T22:16:09Z | Tester | Re-test after fix | Re-ran TC-11, TC-01, TC-12 on 0b7c68d: 3 passed, 0 failed (TC-11 now Pass: no View Transition under reduced motion, no stale layers in any frame). Totals 14 pass, 0 fail, 0 blocked |
+| 2026-11-28T22:17:26Z | Product manager | PM approved | AC-1..AC-7 met; before/after frames show smooth single card-box morph, unscaled text, no white flash, real name on landing; click->first visible change ~95-150 ms acceptable; reduced motion and no-VT fine; known default-morph fallback without view-transition-class accepted |
