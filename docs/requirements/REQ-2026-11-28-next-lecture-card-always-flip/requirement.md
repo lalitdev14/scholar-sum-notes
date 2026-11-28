@@ -3,11 +3,11 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-28-next-lecture-card-always-flip            |
-| Status       | Approved          |
+| Status       | PR raised |
 | Requested by | Product owner     |
 | Created      | 2026-11-28          |
 | Branch       | `claude/countdown-always-flip` |
-| PR           | (added in step 6) |
+| PR           | https://github.com/lalitdev14/scholar-sum-notes/pull/88 |
 
 Status values: Draft → Ready for build → In build → In test → In PM review → Changes requested
 → Approved → PR raised → Merged to preprod → Released.
@@ -152,3 +152,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-28T22:21:57Z | Tester | Tests executed | 14 passed, 0 failed, 0 blocked (local prod build :8097, mocked Supabase, page.clock NY times; TC-13 under TZ=UTC/Asia/Tokyo) |
 | 2026-11-28T22:21:57Z | Tester | Evidence generated | test-evidence.xlsx with 35 screenshots in evidence/; status In PM review |
 | 2026-11-28T22:23:14Z | Product manager | Approved | AC-1..AC-7 met; live card matches preview item 21 split-flap at all distances (days group from 24 h); accepted SR words rounding up to the minute and light-theme 4.62:1 contrast (passes AA) |
+| 2026-11-28T22:23:50Z | Release | PR raised | lalitdev14/scholar-sum-notes#88 into preprod |
