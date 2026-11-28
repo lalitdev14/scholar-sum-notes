@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-28-next-lecture-card-always-flip            |
-| Status       | In PM review      |
+| Status       | Approved          |
 | Requested by | Product owner     |
 | Created      | 2026-11-28          |
 | Branch       | `claude/countdown-always-flip` |
@@ -109,17 +109,35 @@ Notes for the PM:
 
 ## 9. Product manager verification
 
-| Field       | Value                          |
-| ----------- | ------------------------------ |
-| Decision    | (Approved / Changes requested) |
-| Verified by | Product manager agent          |
-| Date        |                                |
+| Field       | Value                 |
+| ----------- | --------------------- |
+| Decision    | Approved              |
+| Verified by | Product manager agent |
+| Date        | 2026-11-28            |
+
+Compared with preview item 21 ("Algorithms starts in" over dark split-flap tiles HH:MM:SS with a
+detail line under them): the live card now has the same structure at every distance from the
+lecture, so the user's complaint (plain "Mon 4:55 pm" when more than 24 h away) is fixed. The
+added days group (flap digit + small "day"/"days" label) fits the preview's style. The preview's
+room line ("Rogers Hall 325") is replaced by the existing detail line, as AC-3 and the scope say
+(room numbers not available).
 
 Notes per acceptance criterion:
 
 | AC   | Met? | Notes |
 | ---- | ---- | ----- |
-| AC-1 |      |       |
+| AC-1 | Yes  | TC-01, 02, 04, 05: "Algorithms starts in" + flap digits at 3 h, 23:59:59, 1 day 2 h and 4 days; ticking each second (TC-01 03:00:00 → 02:59:57). Plain-text main value is gone. |
+| AC-2 | Yes  | HH:MM:SS only under 24 h (TC-01, 02, 03-3); days group from 24 h on, "1 day" singular (TC-03-1/2, TC-04), "4 days" plural (TC-05). Clean switch at the 24 h boundary with no height change (TC-03). |
+| AC-3 | Yes  | Detail line "Mon 4:55 pm · CS-101 · Your times · Mon 4:55–6:55 pm" under the digits in every upcoming screenshot. |
+| AC-4 | Yes  | TC-06: "Algorithms · happening now · ends in" with flips 01:25:00 → 01:24:58, "Started Mon 4:55 pm · …", no days group. TC-07: invite and none states unchanged (copy and diff check). |
+| AC-5 | Yes  | TC-08: only changed digits flip, days and hours digits never flip at a minute rollover. TC-09: reduced motion updates with no animation. TC-10: words, "1 day" singular, changes once a minute. Accepted: the words round **up** to the minute ("16 minutes" at 15 m 30 s); this never says less time than is left and keeps one update per minute, so it is the better choice for a "starts in" announcement. |
+| AC-6 | Yes  | TC-11: legible in light and dark. Accepted: light-theme "days" label and detail line 4.62:1 pass WCAG AA; they use the same muted home token as other secondary text, so no change in this requirement. TC-12: at 390 px scrollWidth 390, days group wraps above the clock, no clipping, detail line wraps inside the card. |
+| AC-7 | Yes  | TC-13: unit tests and tester cases A–D (midnight, DST end 2 days 01:00:00, DST start 1 day 23:00:00, term over) pass under UTC, Asia/Tokyo and New York. TC-14: typecheck, tests and build pass; NYU section and manual times flows work. |
+
+Observations (not blocking): the TC-01 first screenshot was taken 1 s early (shows 03:00:01;
+the recorded values show 03:00:00 and the tick to 02:59:57). In `dev-after.png` the developer's
+own mock data shows "Mon 4:35 pm" next to "Mon 4:55–6:55 pm"; this comes from that mock's
+inconsistent schedule, not the card, and all tester evidence shows matching times.
 
 ## 10. Audit trail
 
@@ -133,3 +151,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-28T22:15:46Z | Developer | Build complete | countdownParts + days flap group; card always split-flap (soon/later/now); SR words with days; tests for days split, midnight, DST; typecheck/test/build/prettier pass; dev-after.png |
 | 2026-11-28T22:21:57Z | Tester | Tests executed | 14 passed, 0 failed, 0 blocked (local prod build :8097, mocked Supabase, page.clock NY times; TC-13 under TZ=UTC/Asia/Tokyo) |
 | 2026-11-28T22:21:57Z | Tester | Evidence generated | test-evidence.xlsx with 35 screenshots in evidence/; status In PM review |
+| 2026-11-28T22:23:14Z | Product manager | Approved | AC-1..AC-7 met; live card matches preview item 21 split-flap at all distances (days group from 24 h); accepted SR words rounding up to the minute and light-theme 4.62:1 contrast (passes AA) |
