@@ -12,6 +12,8 @@ export type GoogleCalendarStatus = {
   email: string;
   lastSyncedAt: string | null;
   message: string | null;
+  /** Classes whose last Google write failed; retried automatically (and by "Retry"). */
+  pendingClassSyncs: number;
 };
 
 export type GoogleCalendarOverview = {
@@ -24,6 +26,8 @@ export type GoogleCalendarOverview = {
 const OverviewInput = z.object({ refresh: z.enum(["auto", "force", "none"]).default("auto") });
 const ClassInput = z.object({ classId: z.string().uuid() });
 const DisconnectInput = z.object({ deleteCalendar: z.boolean().default(false) });
+
+const PENDING_MESSAGE = "Some classes couldn't sync to Google Calendar. We'll keep retrying.";
 
 function safeMessage(err: unknown): string {
   if (err && typeof err === "object" && "name" in err) {
@@ -49,7 +53,10 @@ export const getGoogleCalendar = createServerFn({ method: "POST" })
     const before = await gc.getStatusForUser(userId);
     if (before.connected && data.refresh !== "none") {
       try {
-        if (data.refresh === "force") await gc.syncAllClassesForUser(userId);
+        if (data.refresh === "force") {
+          const r = await gc.syncAllClassesForUser(userId);
+          if (r?.failed) refreshError = PENDING_MESSAGE;
+        }
         await gc.refreshGoogleEventsForUser(
           userId,
           data.refresh === "force" ? { maxAgeMs: 0 } : {},
@@ -61,6 +68,9 @@ export const getGoogleCalendar = createServerFn({ method: "POST" })
     }
     const status =
       refreshError || data.refresh !== "none" ? await gc.getStatusForUser(userId) : before;
+    if (!refreshError && data.refresh === "force" && status.pendingClassSyncs) {
+      refreshError = PENDING_MESSAGE;
+    }
     const events = status.connected ? await gc.listStoredEvents(userId) : [];
     return { status, events, refreshError };
   });

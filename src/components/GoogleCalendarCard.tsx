@@ -301,6 +301,32 @@ export function GoogleCalendarCard({
         </p>
       )}
 
+      {connected && !needsReconnect && (status?.pendingClassSyncs ?? 0) > 0 && (
+        <p
+          className="mt-2 flex flex-wrap items-center gap-x-1.5 text-sm text-home-ink"
+          role="status"
+          data-testid="gcal-pending-note"
+          data-pending={status?.pendingClassSyncs}
+        >
+          <AlertTriangle
+            className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+            aria-hidden="true"
+          />
+          <span>Some classes couldn't sync to Google</span>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            disabled={refreshing}
+            className="font-semibold underline underline-offset-4 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
+            style={{ color: accent, outlineColor: accent }}
+            data-testid="gcal-pending-retry"
+          >
+            {refreshing ? "Retrying…" : "Retry"}
+          </button>
+        </p>
+      )}
+
       {needsReconnect && (
         <div
           className="mt-3 flex flex-col gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between"

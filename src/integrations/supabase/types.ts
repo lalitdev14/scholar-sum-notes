@@ -301,6 +301,38 @@ export type Database = {
           },
         ]
       }
+      class_calendar_pending: {
+        Row: {
+          attempts: number
+          class_id: string
+          failed_at: string
+          last_error: string | null
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          class_id: string
+          failed_at?: string
+          last_error?: string | null
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          class_id?: string
+          failed_at?: string
+          last_error?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_calendar_pending_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       class_sections: {
         Row: {
           class_id: string

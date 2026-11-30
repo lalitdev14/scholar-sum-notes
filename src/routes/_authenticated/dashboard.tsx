@@ -10,7 +10,12 @@ import { formatFullName } from "@/lib/format-name";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { CLASS_SECTIONS_KEY, GOOGLE_CALENDAR_KEY, deleteSection } from "@/lib/class-sections";
+import {
+  CLASS_SECTIONS_KEY,
+  GOOGLE_CALENDAR_KEY,
+  GOOGLE_SYNC_WARNING,
+  deleteSection,
+} from "@/lib/class-sections";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -199,12 +204,14 @@ function Dashboard() {
         .eq("class_id", classId)
         .eq("user_id", userId);
       if (error) throw error;
-      await deleteSection(classId, userId);
+      const google = await deleteSection(classId, userId);
       queryClient.invalidateQueries({ queryKey: CLASS_SECTIONS_KEY });
       queryClient.invalidateQueries({ queryKey: GOOGLE_CALENDAR_KEY });
-      toast.success(
-        deleteMyData ? "Class and your notes removed" : "Class removed from your dashboard",
-      );
+      const done = deleteMyData
+        ? "Class and your notes removed"
+        : "Class removed from your dashboard";
+      if (google === "failed") toast.warning(`${done}. ${GOOGLE_SYNC_WARNING}`);
+      else toast.success(done);
       setRemoveTarget(null);
       queryClient.invalidateQueries({ queryKey: ["my-enrollments"] });
       queryClient.invalidateQueries({ queryKey: ["classes"] });

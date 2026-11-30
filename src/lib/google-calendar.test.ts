@@ -9,6 +9,7 @@ import {
   groupMeetings,
   itemTimeLabel,
   mergeComingUp,
+  pairSlots,
   parseGoogleEvent,
   type ComingUpItem,
   type SyncedEvent,
@@ -328,5 +329,51 @@ describe("coming up: classes + Google merged", () => {
       }),
     ).toBe("11:30 am – 12:45 pm");
     expect(itemTimeLabel({ allDay: true, start: now, end: null })).toBe("All day");
+  });
+});
+
+describe("pairSlots (changed times update events in place)", () => {
+  test("unchanged slots are kept", () => {
+    expect(pairSlots(["840-915"], ["840-915"])).toEqual({
+      update: [{ from: "840-915", to: "840-915" }],
+      create: [],
+      remove: [],
+    });
+  });
+  test("a time change reuses the existing event (no create/delete)", () => {
+    expect(pairSlots(["840-915"], ["600-675"])).toEqual({
+      update: [{ from: "840-915", to: "600-675" }],
+      create: [],
+      remove: [],
+    });
+  });
+  test("several changed slots pair up in time order", () => {
+    expect(pairSlots(["660-720", "540-600"], ["900-960", "480-540"])).toEqual({
+      update: [
+        { from: "540-600", to: "480-540" },
+        { from: "660-720", to: "900-960" },
+      ],
+      create: [],
+      remove: [],
+    });
+  });
+  test("exact matches first, then pairing; only the count difference is created", () => {
+    expect(pairSlots(["540-600", "840-915"], ["540-600", "600-660", "900-960"])).toEqual({
+      update: [
+        { from: "540-600", to: "540-600" },
+        { from: "840-915", to: "600-660" },
+      ],
+      create: ["900-960"],
+      remove: [],
+    });
+  });
+  test("fewer slots → only the extra events are deleted; cleared → all deleted; new → created", () => {
+    expect(pairSlots(["540-600", "660-720"], ["700-760"])).toEqual({
+      update: [{ from: "540-600", to: "700-760" }],
+      create: [],
+      remove: ["660-720"],
+    });
+    expect(pairSlots(["540-600"], [])).toEqual({ update: [], create: [], remove: ["540-600"] });
+    expect(pairSlots([], ["540-600"])).toEqual({ update: [], create: ["540-600"], remove: [] });
   });
 });

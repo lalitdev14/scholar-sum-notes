@@ -11,6 +11,8 @@
 --   Also read by the push reminders (REQ-2026-11-30-class-and-meeting-push-reminders).
 -- * class_calendar_events: which Google event (in the "LectureLoop classes" calendar) belongs
 --   to which class. Server only.
+-- * class_calendar_pending: classes whose last Google write failed; retried by the automatic
+--   refresh (page load and the scheduler) until it succeeds. Server only.
 
 CREATE TABLE IF NOT EXISTS public.google_calendar_connections (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -90,6 +92,20 @@ CREATE TABLE IF NOT EXISTS public.class_calendar_events (
 REVOKE ALL ON public.class_calendar_events FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.class_calendar_events TO service_role;
 ALTER TABLE public.class_calendar_events ENABLE ROW LEVEL SECURITY;
+-- No policies: server only.
+
+CREATE TABLE IF NOT EXISTS public.class_calendar_pending (
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  class_id uuid NOT NULL REFERENCES public.classes(id) ON DELETE CASCADE,
+  attempts integer NOT NULL DEFAULT 1,
+  last_error text CHECK (last_error IS NULL OR char_length(last_error) <= 500),
+  failed_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, class_id)
+);
+
+REVOKE ALL ON public.class_calendar_pending FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.class_calendar_pending TO service_role;
+ALTER TABLE public.class_calendar_pending ENABLE ROW LEVEL SECURITY;
 -- No policies: server only.
 
 -- The signed-in student's connection status, without any token. NULL row when not connected.
