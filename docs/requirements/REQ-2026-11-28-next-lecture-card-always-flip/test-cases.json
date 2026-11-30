@@ -1,0 +1,192 @@
+[
+  {
+    "id": "TC-01",
+    "ac": ["AC-1", "AC-2", "AC-3"],
+    "title": "Lecture 3 h away: HH:MM:SS flip countdown, no days group",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Signed in as a test student with one class (e.g. Algorithms, CS-101) with a lecture Mon 4:55–6:55 pm New York time. Clock mocked to Mon 2026-11-30 13:55:00 America/New_York (3 h before start).",
+    "steps": [
+      "Open the home page",
+      "Read the Next lecture card heading, digits and detail line",
+      "Wait 3 seconds and read the digits again"
+    ],
+    "expected": "Card reads \"Algorithms starts in\" with split-flap digits 03:00:00 (no days group); after ~3 s it shows 02:59:57, ticking once per second. A detail line under the digits shows the existing text, e.g. \"Mon 4:55 pm · CS-101 · Your times · Mon 4:55–6:55 pm\"."
+  },
+  {
+    "id": "TC-02",
+    "ac": ["AC-1", "AC-2"],
+    "title": "Boundary: 23:59:59 before start shows no days group",
+    "type": "Edge case",
+    "priority": "High",
+    "preconditions": "Same test class. Clock mocked to Sun 2026-11-29 16:55:01 America/New_York (23 h 59 m 59 s before Mon 4:55 pm).",
+    "steps": [
+      "Open the home page",
+      "Read the digits on the Next lecture card"
+    ],
+    "expected": "Digits show 23:59:59 with no days group; the card does not show plain text \"Mon 4:55 pm\" in place of the countdown."
+  },
+  {
+    "id": "TC-03",
+    "ac": ["AC-1", "AC-2"],
+    "title": "Boundary: exactly 24 h before start shows \"1 day\" 00:00:00, and crossing to 23:59:59",
+    "type": "Edge case",
+    "priority": "High",
+    "preconditions": "Same test class. Clock mocked to Sun 2026-11-29 16:54:59 America/New_York (24 h 00 m 01 s before start), then allowed to run.",
+    "steps": [
+      "Open the home page and read the digits",
+      "Let the clock advance 1 s and read again",
+      "Let the clock advance 1 more second and read again"
+    ],
+    "expected": "First: days group \"1\" + \"day\" (singular), then 00:00:01. At exactly 24 h: \"1 day\" + 00:00:00. One second later: no days group, 23:59:59. The layout changes without errors or layout jumps that break the card."
+  },
+  {
+    "id": "TC-04",
+    "ac": ["AC-1", "AC-2", "AC-3"],
+    "title": "1 day 2 h away: singular \"day\" with HH:MM:SS",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Same test class. Clock mocked to Sun 2026-11-29 14:55:00 America/New_York (1 day 2 h before Mon 4:55 pm).",
+    "steps": [
+      "Open the home page",
+      "Read the days group, clock digits and detail line"
+    ],
+    "expected": "\"Algorithms starts in\" with flap digit \"1\" + label \"day\" (not \"days\"), then 02:00:00 ticking every second. Detail line still shows \"Mon 4:55 pm · CS-101 · …\"."
+  },
+  {
+    "id": "TC-05",
+    "ac": ["AC-1", "AC-2", "AC-3"],
+    "title": "4 days away: plural \"days\" and detail line (previously plain text)",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Same test class. Clock mocked to Thu 2026-11-26 16:55:00 America/New_York (exactly 4 days before Mon 4:55 pm), and a second run at Thu 2026-11-26 10:30:15 (4 d 6 h 24 m 45 s).",
+    "steps": [
+      "Open the home page at the first mocked time and read the card",
+      "Repeat at the second mocked time"
+    ],
+    "expected": "First: flap \"4\" + \"days\", then 00:00:00 ticking down. Second: \"4\" + \"days\", 06:24:45. In both cases the card shows the split-flap countdown (not plain \"Mon 4:55 pm\" as the main value), and the detail line \"Mon 4:55 pm · CS-101 · Your times · Mon 4:55–6:55 pm\" is under the digits."
+  },
+  {
+    "id": "TC-06",
+    "ac": ["AC-4"],
+    "title": "Happening now shows \"ends in\" with flip digits",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Same test class. Clock mocked to Mon 2026-11-30 17:30:00 America/New_York (lecture 4:55–6:55 pm in progress).",
+    "steps": [
+      "Open the home page",
+      "Read the card heading and digits; wait 2 s and read again"
+    ],
+    "expected": "Card shows the happening-now state with \"Algorithms ends in\" (or equivalent existing copy containing \"ends in\") and flip digits 01:25:00, ticking to 01:24:58. No days group."
+  },
+  {
+    "id": "TC-07",
+    "ac": ["AC-4"],
+    "title": "Regression: invite and none states unchanged",
+    "type": "Regression",
+    "priority": "Medium",
+    "preconditions": "(a) Test student with no classes / no sections linked (invite state). (b) Test student whose term is over: mocked now after the last lecture date of the term (none state).",
+    "steps": [
+      "Sign in as student (a), open the home page",
+      "Sign in as student (b), open the home page"
+    ],
+    "expected": "Both cards look and read exactly as before this change (same copy and actions); no split-flap digits, no \"starts in\" text, no errors in the console."
+  },
+  {
+    "id": "TC-08",
+    "ac": ["AC-5"],
+    "title": "Only changed digits flip",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Clock mocked to 2 days 00:01:00 before a lecture (e.g. Sat 2026-11-28 16:54:00 New York). Normal motion (no reduced-motion setting).",
+    "steps": [
+      "Open the home page",
+      "Record the screen for ~5 s, and also across a minute rollover (00:01:00 → 00:00:59)",
+      "Inspect which digit cells animate on each tick"
+    ],
+    "expected": "On a normal tick only the seconds-units digit flips (plus tens when it changes). At the minute rollover the minutes and seconds digits that change flip; the days digit \"2\" and the hours digits do not flip."
+  },
+  {
+    "id": "TC-09",
+    "ac": ["AC-5"],
+    "title": "Reduced motion: digits change without flipping",
+    "type": "Accessibility",
+    "priority": "High",
+    "preconditions": "Browser emulating prefers-reduced-motion: reduce. Clock mocked to 3 days 04:00:10 before a lecture.",
+    "steps": [
+      "Open the home page",
+      "Watch for 5 s"
+    ],
+    "expected": "Digits still update every second with correct values, but change instantly with no flip animation."
+  },
+  {
+    "id": "TC-10",
+    "ac": ["AC-5"],
+    "title": "Screen-reader text in words, updated at most once a minute",
+    "type": "Accessibility",
+    "priority": "High",
+    "preconditions": "Clock mocked to 2 days 3 h 15 m 30 s before a lecture; and a second run at 1 day 0 h 5 m before a lecture.",
+    "steps": [
+      "Open the home page",
+      "Inspect the accessible name / live region of the countdown (accessibility tree or screen reader)",
+      "Watch the accessible text over ~90 s and count how often it changes"
+    ],
+    "expected": "Accessible text is in words, e.g. \"Algorithms starts in 2 days 3 hours 15 minutes\" (and \"1 day …\" singular in the second run), not a string of digits; individual flap digits are hidden from assistive tech. The announced text changes no more than once per minute (not every second)."
+  },
+  {
+    "id": "TC-11",
+    "ac": ["AC-6"],
+    "title": "Light and dark theme",
+    "type": "UI",
+    "priority": "Medium",
+    "preconditions": "Clock mocked to 4 days 06:24:45 before a lecture.",
+    "steps": [
+      "Open the home page in light theme; screenshot the card",
+      "Switch to dark theme; screenshot the card"
+    ],
+    "expected": "In both themes the flap digits, \"days\" label, heading and detail line are clearly legible with good contrast; no invisible/clashing colours."
+  },
+  {
+    "id": "TC-12",
+    "ac": ["AC-6"],
+    "title": "390 px phone width with days group: no horizontal scroll",
+    "type": "UI",
+    "priority": "High",
+    "preconditions": "Viewport 390×844. Clock mocked to 4 days 06:24:45 before a lecture (worst case with days group), and also 3 h before.",
+    "steps": [
+      "Open the home page at each mocked time",
+      "Check document scroll width vs viewport width; screenshot"
+    ],
+    "expected": "No horizontal scroll (scrollWidth ≤ 390). Digits are not clipped or overlapping; the days group may wrap above the HH:MM:SS clock. Detail line wraps cleanly."
+  },
+  {
+    "id": "TC-13",
+    "ac": ["AC-7"],
+    "title": "New York time across day boundary and DST weekend (unit tests)",
+    "type": "Unit",
+    "priority": "High",
+    "preconditions": "Unit tests for the countdown logic with fixed fake now values; run under a non-New-York process TZ (e.g. TZ=UTC and TZ=Asia/Tokyo).",
+    "steps": [
+      "Case A: now Sun 2026-11-29 23:59:59 NY, lecture Mon 4:55 pm NY → expect 16:55:01, no days",
+      "Case B: DST end — now Sat 2026-10-31 16:55:00 EDT, lecture Mon 2026-11-02 4:55 pm EST → expect real elapsed time 2 days 01:00:00",
+      "Case C: DST start — now Sat 2027-03-13 16:55:00 EST, lecture Mon 2027-03-15 4:55 pm EDT → expect 1 day 23:00:00",
+      "Case D: term over (now after last lecture) → no upcoming lecture / none state",
+      "Run the test suite under each TZ"
+    ],
+    "expected": "All cases return the expected days/hours/minutes/seconds (based on actual elapsed time to the New York start instant) and the correct singular/plural day label; results are identical regardless of process TZ."
+  },
+  {
+    "id": "TC-14",
+    "ac": ["AC-7"],
+    "title": "Build checks and regression in sections / manual times",
+    "type": "Regression",
+    "priority": "High",
+    "preconditions": "Branch claude/countdown-always-flip checked out; test student data only.",
+    "steps": [
+      "Run bun run typecheck, the unit test suite and bun run build",
+      "As a test student with a linked NYU section, open the home page and confirm the next lecture is the right class/time",
+      "Edit the class to use manual times (e.g. Wed 10:00–11:15 am), save, and reopen the home page"
+    ],
+    "expected": "Typecheck, tests and build all pass. The card picks the same section/lecture as before this change, and after switching to manual times the countdown and detail line reflect the manual time (\"Your times\"). No console errors."
+  }
+]

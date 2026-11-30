@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { parseMeetingText } from "./meeting-times";
 import {
   clockDigits,
+  countdownParts,
+  dayLabel,
   durationWords,
   findNextLecture,
   formatLectureTime,
@@ -151,5 +153,66 @@ describe("formatting", () => {
     expect(
       formatLectureTime(new Date("2026-11-27T14:30:00Z"), new Date("2026-11-25T12:00:00Z")),
     ).toBe("Fri 9:30 am");
+  });
+});
+
+describe("countdown with days", () => {
+  test("under 24 hours: no days, HH:MM:SS", () => {
+    expect(countdownParts(23 * 3600 + 59 * 60 + 59)).toEqual({ days: 0, clock: "23:59:59" });
+    expect(countdownParts(23 * 60 + 9)).toEqual({ days: 0, clock: "00:23:09" });
+    expect(countdownParts(23 * 60 + 9, true)).toEqual({ days: 0, clock: "23:09" });
+    expect(countdownParts(0)).toEqual({ days: 0, clock: "00:00:00" });
+  });
+  test("from 24 hours on: whole days plus the rest", () => {
+    expect(countdownParts(86400)).toEqual({ days: 1, clock: "00:00:00" });
+    expect(countdownParts(86400 + 3 * 3600 + 12 * 60 + 9)).toEqual({ days: 1, clock: "03:12:09" });
+    expect(countdownParts(2 * 86400 + 5)).toEqual({ days: 2, clock: "00:00:05" });
+    expect(countdownParts(6 * 86400 + 23 * 3600 + 59 * 60 + 59)).toEqual({
+      days: 6,
+      clock: "23:59:59",
+    });
+    // `short` never drops the hours once there are days.
+    expect(countdownParts(86400 + 60, true)).toEqual({ days: 1, clock: "00:01:00" });
+  });
+  test("day label", () => {
+    expect(dayLabel(1)).toBe("day");
+    expect(dayLabel(2)).toBe("days");
+  });
+  test("words include days, changing once a minute", () => {
+    expect(durationWords(86400)).toBe("1 day");
+    expect(durationWords(2 * 86400 + 3 * 3600 + 11 * 60 + 5)).toBe("2 days 3 hours 12 minutes");
+    expect(durationWords(86400 + 60)).toBe("1 day 1 minute");
+    expect(durationWords(86400 + 3600)).toBe("1 day 1 hour");
+    expect(durationWords(86400 + 3600 + 1)).toBe(durationWords(86400 + 3600 + 59));
+  });
+  test("crossing midnight in New York", () => {
+    // Mon 2026-11-30 11:00 pm EST → Wed 2026-12-02 9:30 am EST = 1 day 10 h 30 min.
+    const now = new Date("2026-12-01T04:00:00Z");
+    const start = zonedTimeToUtc({ y: 2026, m: 12, d: 2 }, 9 * 60 + 30);
+    const left = timeLeft(start, now);
+    expect(countdownParts(left.total)).toEqual({ days: 1, clock: "10:30:00" });
+  });
+  test("across the autumn clock change (an extra hour)", () => {
+    // Sat 2026-10-31 2:00 pm EDT → Mon 2026-11-02 2:00 pm EST is 49 real hours.
+    const now = zonedTimeToUtc({ y: 2026, m: 10, d: 31 }, 14 * 60);
+    const start = zonedTimeToUtc({ y: 2026, m: 11, d: 2 }, 14 * 60);
+    expect(countdownParts(timeLeft(start, now).total)).toEqual({ days: 2, clock: "01:00:00" });
+  });
+  test("across the spring clock change (an hour fewer)", () => {
+    // Sat 2027-03-13 2:00 pm EST → Mon 2027-03-15 2:00 pm EDT is 47 real hours.
+    const now = zonedTimeToUtc({ y: 2027, m: 3, d: 13 }, 14 * 60);
+    const start = zonedTimeToUtc({ y: 2027, m: 3, d: 15 }, 14 * 60);
+    expect(countdownParts(timeLeft(start, now).total)).toEqual({ days: 1, clock: "23:00:00" });
+  });
+  test("next lecture several days away shows days on the flaps", () => {
+    // Fri 2026-11-27 5:00 pm EST; MW 9:30 class → Mon 2026-11-30 9:30 am = 2 days 16 h 30 min.
+    const now = new Date("2026-11-27T22:00:00Z");
+    const next = findNextLecture([cls("Algorithms", "MW 9:30-10:45a")], now);
+    expect(next?.status).toBe("upcoming");
+    expect(countdownParts(timeLeft(next!.start, now).total)).toEqual({
+      days: 2,
+      clock: "16:30:00",
+    });
+    expect(formatLectureTime(next!.start, now)).toBe("Mon 9:30 am");
   });
 });

@@ -1,0 +1,163 @@
+[
+  {
+    "id": "TC-01",
+    "result": "Pass",
+    "actual": "Mocked Mon 11-30 1:55 pm NY (3 h before Mon 4:55-6:55 pm). Card data-status=soon, title 'Algorithms starts in', flaps 03:00:00, no days group; after 3 s (clock.runFor) 02:59:57. Detail line under digits: 'Mon 4:55 pm · CS-101 · Your times · Mon 4:55–6:55 pm'. No page/console errors.",
+    "evidence": [
+      "evidence/TC-01-1-start-03-00-00.png",
+      "evidence/TC-01-2-after-3s.png"
+    ],
+    "environment": "Local production build (bun run build, node .output/server on :8097), Chromium via Playwright, mocked Supabase + server functions, page.clock (New York times), test student only",
+    "testedAt": "2026-11-28T22:21:57Z"
+  },
+  {
+    "id": "TC-02",
+    "result": "Pass",
+    "actual": "Mocked Sun 11-29 4:55:01 pm: flaps 23:59:59, no days group, status soon; title 'Algorithms starts in' (not plain 'Mon 4:55 pm'); detail line starts 'Mon 4:55 pm · '. No errors.",
+    "evidence": [
+      "evidence/TC-02-1-23-59-59.png"
+    ],
+    "environment": "Local production build (bun run build, node .output/server on :8097), Chromium via Playwright, mocked Supabase + server functions, page.clock (New York times), test student only",
+    "testedAt": "2026-11-28T22:21:57Z"
+  },
+  {
+    "id": "TC-03",
+    "result": "Pass",
+    "actual": "Mocked Sun 4:54:59 pm: '1' + 'day' + 00:00:01 (later); +1 s: '1' + 'day' + 00:00:00 (later); +1 s: 23:59:59, days group gone (soon). Card height stayed 187 px throughout (wide viewport), no horizontal scroll, no errors.",
+    "evidence": [
+      "evidence/TC-03-1-1day-00-00-01.png",
+      "evidence/TC-03-2-1day-00-00-00.png",
+      "evidence/TC-03-3-23-59-59.png"
+    ],
+    "environment": "Local production build (bun run build, node .output/server on :8097), Chromium via Playwright, mocked Supabase + server functions, page.clock (New York times), test student only",
+    "testedAt": "2026-11-28T22:21:57Z"
+  },
+  {
+    "id": "TC-04",
+    "result": "Pass",
+    "actual": "Mocked Sun 2:55 pm: flap '1' + label 'day' (singular) + 02:00:00, ticking to 01:59:59. Detail line 'Mon 4:55 pm · CS-101 · Your times · Mon 4:55–6:55 pm'. No errors.",
+    "evidence": [
+      "evidence/TC-04-1-1day-02-00-00.png"
+    ],
+    "environment": "Local production build (bun run build, node .output/server on :8097), Chromium via Playwright, mocked Supabase + server functions, page.clock (New York times), test student only",
+    "testedAt": "2026-11-28T22:21:57Z"
+  },
+  {
+    "id": "TC-05",
+    "result": "Pass",
+    "actual": "Thu 11-26 4:55 pm: '4' + 'days' + 00:00:00, ticking (next second 3 days 23:59:59). Thu 10:30:15 am: '4' + 'days' + 06:24:45, ticking to 06:24:44. Both show split-flap countdown with 'Algorithms starts in' and the detail line 'Mon 4:55 pm · CS-101 · Your times · Mon 4:55–6:55 pm' under the digits. No errors.",
+    "evidence": [
+      "evidence/TC-05-1-4days-00-00-00.png",
+      "evidence/TC-05-2-4days-06-24-45.png"
+    ],
+    "environment": "Local production build (bun run build, node .output/server on :8097), Chromium via Playwright, mocked Supabase + server functions, page.clock (New York times), test student only",
+    "testedAt": "2026-11-28T22:21:57Z"
+  },
+  {
+    "id": "TC-06",
+    "result": "Pass",
+    "actual": "Mocked Mon 5:30 pm: status now, title 'Algorithms · happening now · ends in', flaps 01:25:00, no days group; after 2 s 01:24:58. Detail line 'Started Mon 4:55 pm · …'. No errors.",
+    "evidence": [
+      "evidence/TC-06-1-now-01-25-00.png",
+      "evidence/TC-06-2-now-01-24-58.png"
+    ],
+    "environment": "Local production build (bun run build, node .output/server on :8097), Chromium via Playwright, mocked Supabase + server functions, page.clock (New York times), test student only",
+    "testedAt": "2026-11-28T22:21:57Z"
+  },
+  {
+    "id": "TC-07",
+    "result": "Pass",
+    "actual": "(a) No classes: invite 'See when your next lecture starts / Add your subjects and pick your NYU section or enter your class times… / Set your sections'. (a') Class without a section: invite with 'Pick your NYU section (or enter your class times) for each class…'. (b) Section ended 12-15, mocked 12-20: 'No upcoming lectures / Your sections have no more lectures this term…'. No flaps, no 'starts in', no page/console errors. The developer commit d44beae changes no lines in the invite/none blocks (diff check).",
+    "evidence": [
+      "evidence/TC-07-0-code-and-copy.png",
+      "evidence/TC-07-a-class-no-section.png",
+      "evidence/TC-07-a-no-classes.png",
+      "evidence/TC-07-b-term-over.png"
+    ],
+    "environment": "Local production build (bun run build, node .output/server on :8097), Chromium via Playwright, mocked Supabase + server functions, page.clock (New York times), test student only",
+    "testedAt": "2026-11-28T22:21:57Z"
+  },
+  {
+    "id": "TC-08",
+    "result": "Pass",
+    "actual": "Mocked Sat 11-28 4:53:56 pm (2 days 00:01:04), 6 ticks through the minute rollover. Per tick the flipping digits (data-flipping=true) were exactly the changed ones: 04→03→02→01→00 only the seconds-units digit; 00:01:00→00:00:59 minutes-units, seconds-tens and seconds-units; next tick only seconds-units. Days digit '2' and hour digits never flipped. data-reduced-motion=false.",
+    "evidence": [
+      "evidence/TC-08-1-mid-flip-minute-rollover.png",
+      "evidence/TC-08-2-after-rollover.png"
+    ],
+    "environment": "Local production build (bun run build, node .output/server on :8097), Chromium via Playwright, mocked Supabase + server functions, page.clock (New York times), test student only",
+    "testedAt": "2026-11-28T22:21:57Z"
+  },
+  {
+    "id": "TC-09",
+    "result": "Pass",
+    "actual": "prefers-reduced-motion: reduce, mocked 3 days 04:00:10 before. split-flap data-reduced-motion=true; over 5 s the values went 04:00:10→09→08→07→06→05 ('3 days' kept), no digit ever had data-flipping=true and no flap animation was running (computed animation-name none).",
+    "evidence": [
+      "evidence/TC-09-1-reduced-start.png",
+      "evidence/TC-09-2-reduced-after-5s.png"
+    ],
+    "environment": "Local production build (bun run build, node .output/server on :8097), Chromium via Playwright, mocked Supabase + server functions, page.clock (New York times), test student only",
+    "testedAt": "2026-11-28T22:21:57Z"
+  },
+  {
+    "id": "TC-10",
+    "result": "Pass",
+    "actual": "Run 1 (2 d 3 h 15 m 30 s before): sr text 'Algorithms starts in 2 days 3 hours 16 minutes, Mon 4:55 pm. CS-101 · Your times · Mon 4:55–6:55 pm.' (words; rounded UP to the minute, so 16 not the example's 15). Over 90 s it changed only at s 30 and s 90 (60 s apart). Run 2 (1 d 0 h 5 m before): 'Algorithms starts in 1 day 5 minutes, …' (singular), changed once in 90 s (s 60). Flap digits and visual title are aria-hidden; card accessibility snapshot contains no digit strings.",
+    "evidence": [
+      "evidence/TC-10-1-sr-2days.png",
+      "evidence/TC-10-2-sr-1day.png"
+    ],
+    "environment": "Local production build (bun run build, node .output/server on :8097), Chromium via Playwright, mocked Supabase + server functions, page.clock (New York times), test student only",
+    "testedAt": "2026-11-28T22:21:57Z"
+  },
+  {
+    "id": "TC-11",
+    "result": "Pass",
+    "actual": "Mocked 4 days 06:24:45 before. Light: card bg white; contrast title 18.1:1, 'days' label 4.62:1, detail 4.62:1, flap digits 14.1:1. Dark: bg rgb(26,24,32); title 15.52:1, 'days' 6.57:1, detail 6.57:1, flaps 14.1:1. All legible, no clashing colours (screenshots).",
+    "evidence": [
+      "evidence/TC-11-1-light.png",
+      "evidence/TC-11-2-dark.png",
+      "evidence/TC-11-3-light-page.png",
+      "evidence/TC-11-4-dark-page.png"
+    ],
+    "environment": "Local production build (bun run build, node .output/server on :8097), Chromium via Playwright, mocked Supabase + server functions, page.clock (New York times), test student only",
+    "testedAt": "2026-11-28T22:21:57Z"
+  },
+  {
+    "id": "TC-12",
+    "result": "Pass",
+    "actual": "390×844. 4 days 06:24:45: scrollWidth 390, days group wraps above the HH:MM:SS clock, 0 overlapping and 0 clipped flap digits, detail line wraps inside the card. 3 h before: scrollWidth 390, 03:00:00 on one line, no overlap/clipping.",
+    "evidence": [
+      "evidence/TC-12-1-390-4days-page.png",
+      "evidence/TC-12-1-390-4days.png",
+      "evidence/TC-12-2-390-3h-page.png",
+      "evidence/TC-12-2-390-3h.png"
+    ],
+    "environment": "Local production build (bun run build, node .output/server on :8097), Chromium via Playwright, mocked Supabase + server functions, page.clock (New York times), test student only",
+    "testedAt": "2026-11-28T22:21:57Z"
+  },
+  {
+    "id": "TC-13",
+    "result": "Pass",
+    "actual": "Repo tests src/lib/next-lecture.test.ts: 24 pass / 0 fail under TZ=UTC, TZ=Asia/Tokyo (and America/New_York). Tester ad-hoc cases against src/lib/next-lecture.ts, 4/4 pass in each TZ: A Sun 23:59:59 NY → 16:55:01 no days; B Sat 10-31 4:55 pm EDT → Mon 11-02 4:55 pm EST = 2 days 01:00:00 ('days'); C Sat 2027-03-13 4:55 pm EST → Mon 03-15 4:55 pm EDT = 1 day 23:00:00 ('day'); D after last lecture → null (none). Identical results across TZs.",
+    "evidence": [
+      "evidence/TC-13-1-unit-tests-tz.png",
+      "evidence/TC-13-2-cases-source.png"
+    ],
+    "environment": "bun test (Bun) with process TZ=UTC / Asia/Tokyo / America/New_York",
+    "testedAt": "2026-11-28T22:21:57Z"
+  },
+  {
+    "id": "TC-14",
+    "result": "Pass",
+    "actual": "typecheck passes, bun test src 99 pass / 0 fail, bun run build succeeds. NYU section 001 (MW 9:30-10:45a) mocked Fri 11-27 5 pm: 'Database Systems starts in' 2 days 16:30:00, 'Mon 9:30 am · CSCI-GA 2433 · Section 001 · MW 9:30-10:45a' (correct next lecture). Switched to manual Wed 10:00–11:15 am in the class page picker: one class_sections upsert (MANUAL, meetings day 2 600–675); home then shows 4 days 16:59:55 (≈17 h, time had resumed) and 'Wed 10:00 am · CSCI-GA 2433 · Your times · Wed 10:00–11:15 am'. No console errors.",
+    "evidence": [
+      "evidence/TC-14-0-build-checks.png",
+      "evidence/TC-14-1-nyu-section.png",
+      "evidence/TC-14-2-manual-form.png",
+      "evidence/TC-14-3-manual-times.png"
+    ],
+    "environment": "Local production build (bun run build, node .output/server on :8097), Chromium via Playwright, mocked Supabase + server functions, page.clock (New York times), test student only",
+    "testedAt": "2026-11-28T22:21:57Z"
+  }
+]
