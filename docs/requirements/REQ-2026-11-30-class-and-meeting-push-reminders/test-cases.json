@@ -1,1 +1,350 @@
-[]
+[
+  {
+    "id": "TC-01",
+    "ac": ["AC-1"],
+    "title": "Turn on reminders: permission prompt only after the button, allow saves subscription",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Test student signed in on a desktop Chromium browser with notification permission 'default' (never asked); push service mocked; no push_subscriptions row for this student",
+    "steps": [
+      "Open the signed-in app and go to the reminders settings; observe whether any browser permission prompt appears on page load",
+      "Press 'Turn on reminders'",
+      "Allow the browser notification permission prompt",
+      "Query push_subscriptions for the test student (test DB / mocked Supabase)"
+    ],
+    "expected": "No permission prompt before the button is pressed; the prompt appears only after the press; after Allow exactly one push_subscriptions row exists for the student with endpoint, p256dh, auth and user_agent filled; the UI shows 'Reminders on for this device'"
+  },
+  {
+    "id": "TC-02",
+    "ac": ["AC-1"],
+    "title": "Denied permission shows how to enable notifications in browser settings",
+    "type": "Negative",
+    "priority": "High",
+    "preconditions": "Test student signed in; browser notification permission set to 'denied' for the site (or Block chosen at the prompt)",
+    "steps": [
+      "Open the reminders settings",
+      "Press 'Turn on reminders' (choose Block if the prompt appears)",
+      "Check push_subscriptions for the student"
+    ],
+    "expected": "No subscription is saved; the UI explains that notifications are blocked and how to enable them in the browser's site settings; no 'Reminders on for this device' status; no error crash"
+  },
+  {
+    "id": "TC-03",
+    "ac": ["AC-1", "AC-2"],
+    "title": "Multiple devices per student; turning off on one device keeps the other",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Same test student signed in on two browser profiles (Device A and Device B), push service mocked",
+    "steps": [
+      "Turn on reminders on Device A, then on Device B",
+      "Check push_subscriptions for the student (expect 2 rows, distinct endpoints)",
+      "On Device A press 'Turn off'",
+      "Check push_subscriptions again and the status on both devices"
+    ],
+    "expected": "Two rows exist after enabling on both; after Turn off on A only A's endpoint row is deleted, B's row remains; Device A no longer shows 'Reminders on for this device', Device B still does"
+  },
+  {
+    "id": "TC-04",
+    "ac": ["AC-2"],
+    "title": "Signing out on a device removes that device's subscription only",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Test student has reminders on for Device A and Device B",
+    "steps": [
+      "On Device A, sign out",
+      "Check push_subscriptions for the student",
+      "Run the scheduler tick (mocked) with a reminder due and inspect which endpoints the mock push service received"
+    ],
+    "expected": "Device A's subscription is deleted; Device B's remains; the due reminder is sent only to Device B's endpoint"
+  },
+  {
+    "id": "TC-05",
+    "ac": ["AC-3"],
+    "title": "Send test notification delivers to the current device within seconds",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Test student has reminders on for Device A and Device B; push service mocked (records calls) or real local push on the test browser",
+    "steps": [
+      "On Device A press 'Send test notification'",
+      "Record the time until the mock push service is called / the notification appears",
+      "Check which endpoints received the push"
+    ],
+    "expected": "A push is delivered to Device A within a few seconds (< 5 s) and a notification is shown; the UI confirms it was sent; Device B is not required to receive it. If reminders are off, the button is unavailable or shows a clear message"
+  },
+  {
+    "id": "TC-06",
+    "ac": ["AC-4", "AC-11"],
+    "title": "Class reminder sent at T-15 and T-5 (New York time, winter/EST)",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Test student enrolled in test class 'Intro to Psychology' (code PSYCH-UA 1) with section times Mon/Wed 9:30-10:45 am New York, term 2026-09-02..2026-12-15; reminders on with 2 devices; classes toggle on; push mocked; scheduler clock faked",
+    "steps": [
+      "Run tick with fake now = 2026-11-30T14:14:00Z (09:14 ET); record pushes",
+      "Run tick at 2026-11-30T14:15:00Z (09:15 ET); record pushes",
+      "Run ticks each minute from 14:16Z to 14:24Z, then at 14:25Z (09:25 ET); record pushes",
+      "Run tick at 14:26Z and 14:31Z"
+    ],
+    "expected": "No push at 14:14Z; at 14:15Z one '15 min' push to each of the 2 devices; nothing 14:16Z-14:24Z; at 14:25Z one '5 min' push to each device; nothing afterwards; reminder_log has exactly 2 rows (offset 15 and 5) for this class meeting"
+  },
+  {
+    "id": "TC-07",
+    "ac": ["AC-4", "AC-11"],
+    "title": "DST: class times stay in New York local time across the fall-back and spring-forward changes",
+    "type": "Edge case",
+    "priority": "High",
+    "preconditions": "Same Mon 9:30 am ET test class; term spanning the dates below (or extended test term 2026-09-01..2027-05-15); push mocked; clock faked",
+    "steps": [
+      "Fake now 2026-10-26T13:15:00Z (Mon, EDT UTC-4 = 09:15 ET) and run tick",
+      "Fake now 2026-11-02T13:15:00Z (Mon after fall-back; 08:15 EST) and run tick; then 2026-11-02T14:15:00Z (09:15 EST) and run tick",
+      "Fake now 2027-03-15T13:15:00Z (Mon after spring-forward, EDT = 09:15 ET) and run tick; also 14:15Z the same day",
+      "Run the unit tests for the due-reminder calculation covering these DST dates"
+    ],
+    "expected": "15-min push sent at 2026-10-26T13:15Z; on 2026-11-02 nothing at 13:15Z and the push at 14:15Z; on 2027-03-15 push at 13:15Z and nothing at 14:15Z; unit tests for DST pass"
+  },
+  {
+    "id": "TC-08",
+    "ac": ["AC-4", "AC-11"],
+    "title": "Term dates and meeting days respected (no reminders outside term or on non-class days)",
+    "type": "Edge case",
+    "priority": "High",
+    "preconditions": "Test class Mon/Wed 9:30 am ET, term 2026-09-02..2026-12-15; push mocked; clock faked",
+    "steps": [
+      "Run tick at 2026-12-01T14:15:00Z (Tuesday 09:15 ET)",
+      "Run tick at 2026-12-16T14:15:00Z (Wednesday after term end)",
+      "Run tick at 2026-08-31T13:15:00Z (Monday before term start, EDT)",
+      "Run tick at 2026-12-14T14:15:00Z (last Monday in term)",
+      "Repeat one check for a class with no saved times"
+    ],
+    "expected": "No pushes on Tuesday, after term end, before term start, or for a class without saved times; a 15-min push on 2026-12-14 (inside term); unit tests for term-date filtering pass"
+  },
+  {
+    "id": "TC-09",
+    "ac": ["AC-4", "AC-7", "AC-11"],
+    "title": "Dedupe: scheduler running twice (sequential and concurrent) sends each reminder once",
+    "type": "Edge case",
+    "priority": "High",
+    "preconditions": "Test class due at 09:30 ET on 2026-11-30; 2 devices; push mocked and counting calls",
+    "steps": [
+      "Fake now 2026-11-30T14:15:00Z; call the tick endpoint twice in a row",
+      "Reset mock counters; fake now 2026-11-30T14:16:00Z; call tick (window overlap)",
+      "Fake now 2026-11-30T14:25:00Z; fire two tick calls concurrently",
+      "Inspect reminder_log and mock push call count"
+    ],
+    "expected": "Exactly one 15-min push per device and one 5-min push per device in total; no duplicate on the second or overlapping/concurrent tick; reminder_log has one row per (user, kind, ref, starts_at, offset) with the unique constraint holding"
+  },
+  {
+    "id": "TC-10",
+    "ac": ["AC-7", "AC-4"],
+    "title": "Late tick tolerance: still sends when up to ~2 min late, never after start",
+    "type": "Edge case",
+    "priority": "High",
+    "preconditions": "Test class at 09:30 ET on 2026-11-30; no ticks ran between 14:14Z and the steps below; push mocked",
+    "steps": [
+      "First tick at 2026-11-30T14:17:00Z (2 min late for T-15); record pushes",
+      "First 5-min tick at 2026-11-30T14:27:00Z (2 min late for T-5); record pushes",
+      "For a second test class at 10:00 ET with no earlier ticks, run the first tick at 2026-11-30T15:00:30Z (start already passed) and at 15:05Z"
+    ],
+    "expected": "15-min reminder is sent at 14:17Z and 5-min reminder at 14:27Z (each once); for the class whose start has passed nothing is sent"
+  },
+  {
+    "id": "TC-11",
+    "ac": ["AC-5"],
+    "title": "Google meeting reminders at T-15 and T-5 when meetings toggle is on",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Test student with Google Calendar connected (mocked); calendar_events contains 'Study group' starting 2026-11-30T16:00:00-05:00 (21:00Z), not cancelled; meetings toggle on; reminders on; push mocked",
+    "steps": [
+      "Run tick at 2026-11-30T20:45:00Z",
+      "Run tick at 2026-11-30T20:55:00Z",
+      "Run tick again at 20:55Z"
+    ],
+    "expected": "One '15 min' push per device at 20:45Z and one '5 min' push per device at 20:55Z; the repeated tick sends nothing; reminder_log rows have kind 'meeting'"
+  },
+  {
+    "id": "TC-12",
+    "ac": ["AC-5"],
+    "title": "Excluded meetings: all-day, cancelled, and beyond 14 days",
+    "type": "Negative",
+    "priority": "High",
+    "preconditions": "calendar_events for the test student contains: an all-day event on 2026-12-01; a cancelled timed event at 2026-11-30T21:00Z; a timed event 15 days ahead (2026-12-15T21:00Z); and a timed event 13 days ahead (2026-12-13T21:00Z); meetings toggle on; push mocked",
+    "steps": [
+      "Run ticks around each event's T-15 and T-5 times (and around midnight ET / 2026-12-01T04:45Z for the all-day event) with faked now",
+      "For the 15-days-ahead event, verify it is not scheduled from the 2026-11-30 snapshot; for the 13-days-ahead event run ticks at 2026-12-13T20:45Z and 20:55Z"
+    ],
+    "expected": "No reminders for the all-day or cancelled events; the 13-days-ahead event gets both reminders; the event outside the 14-day horizon is not considered until it comes within 14 days"
+  },
+  {
+    "id": "TC-13",
+    "ac": ["AC-6"],
+    "title": "Class notification text format",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Test class subject 'Intro to Psychology', code 'PSYCH-UA 1', 9:30 am ET on 2026-11-30; push mocked capturing payloads; also a class at 1:05 pm ET",
+    "steps": [
+      "Run tick at 2026-11-30T14:15:00Z and capture payload",
+      "Run tick at 2026-11-30T14:25:00Z and capture payload",
+      "Run tick at the 1:05 pm class's T-15 (2026-11-30T17:50:00Z) and capture payload",
+      "Display a notification on the test browser from the captured payload and screenshot it"
+    ],
+    "expected": "Texts are 'Intro to Psychology starts in 15 min · 9:30 am · PSYCH-UA 1', 'Intro to Psychology starts in 5 min · 9:30 am · PSYCH-UA 1' and '… starts in 15 min · 1:05 pm · <Code>' (time in New York, h:mm am/pm, no leading zero)"
+  },
+  {
+    "id": "TC-14",
+    "ac": ["AC-6"],
+    "title": "Meeting notification text format",
+    "type": "Functional",
+    "priority": "Medium",
+    "preconditions": "calendar_events has 'Study group' at 4:00 pm ET on 2026-11-30; push mocked capturing payloads",
+    "steps": [
+      "Run tick at 2026-11-30T20:45:00Z and capture payload",
+      "Run tick at 2026-11-30T20:55:00Z and capture payload"
+    ],
+    "expected": "'Study group starts in 15 min · 4:00 pm' and 'Study group starts in 5 min · 4:00 pm'"
+  },
+  {
+    "id": "TC-15",
+    "ac": ["AC-6"],
+    "title": "Notification click opens the right page and focuses an existing tab",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Service worker registered on test browser; reminders on; ability to trigger push events with mocked payloads (DevTools push or test helper)",
+    "steps": [
+      "With no LectureLoop tab open, deliver a class reminder and click it",
+      "With a LectureLoop tab open on another page, deliver a class reminder and click it",
+      "With a LectureLoop tab open, deliver a meeting reminder and click it"
+    ],
+    "expected": "Class click with no tab opens a new window at that class's page; with an existing tab the existing tab is focused and navigated to the class page (no second tab); meeting click focuses the existing tab and shows the home page"
+  },
+  {
+    "id": "TC-16",
+    "ac": ["AC-7"],
+    "title": "Scheduler endpoint rejects calls without the correct secret",
+    "type": "Security",
+    "priority": "High",
+    "preconditions": "App running locally with REMINDERS_CRON_SECRET set to a test value; push mocked",
+    "steps": [
+      "POST /api/reminders/tick with no Authorization header",
+      "POST with 'Authorization: Bearer wrong-value'",
+      "GET /api/reminders/tick with the correct secret",
+      "POST with 'Authorization: Bearer <test secret>'"
+    ],
+    "expected": "Missing or wrong secret returns 401/403 and sends nothing, writes no reminder_log rows; GET is not accepted (405 or rejected); correct secret returns 2xx with a summary (e.g. counts) and no secret in the response"
+  },
+  {
+    "id": "TC-17",
+    "ac": ["AC-7"],
+    "title": "Subscriptions reported gone (404/410) are deleted; other errors are kept",
+    "type": "Error handling",
+    "priority": "High",
+    "preconditions": "Test student with 3 subscriptions; mock push service returns 410 for endpoint 1, 404 for endpoint 2, 201 for endpoint 3; a class reminder due",
+    "steps": [
+      "Run tick at the due time",
+      "Check push_subscriptions",
+      "Repeat with the mock returning 500 for one endpoint"
+    ],
+    "expected": "Endpoints 1 and 2 are deleted; endpoint 3 remains and received the push; the tick does not fail overall; a 500 does not delete the subscription"
+  },
+  {
+    "id": "TC-18",
+    "ac": ["AC-8"],
+    "title": "Classes and Meetings toggles default on, persist per student and stop reminders",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Test student just turned reminders on; one class reminder and one meeting reminder due at the same faked time; second test student with defaults",
+    "steps": [
+      "Open settings: check both toggles",
+      "Turn 'Meetings' off; reload the page (and open on another device)",
+      "Run tick at the due time; inspect pushes",
+      "Turn 'Meetings' on and 'Classes' off; run tick at the next due time",
+      "Check the second student's toggles are unaffected"
+    ],
+    "expected": "Both toggles on by default; changes persist after reload and across devices (reminder_settings row); with Meetings off only the class reminder is sent; with Classes off only the meeting reminder is sent; other student unaffected"
+  },
+  {
+    "id": "TC-19",
+    "ac": ["AC-9"],
+    "title": "iOS Safari not installed shows Add to Home Screen guidance",
+    "type": "Compatibility",
+    "priority": "High",
+    "preconditions": "iPhone Safari (iOS 16.4+) or emulated iOS Safari user agent with no PushManager and display-mode not standalone; test student signed in",
+    "steps": [
+      "Open the reminders settings in Safari (not installed)",
+      "Emulate standalone display mode (installed to Home Screen) and reload"
+    ],
+    "expected": "Not installed: UI explains reminders need 'Add to Home Screen' (Share → Add to Home Screen, iOS 16.4+) instead of a failing button; installed/standalone: the normal 'Turn on reminders' button is shown"
+  },
+  {
+    "id": "TC-20",
+    "ac": ["AC-9"],
+    "title": "Valid web app manifest and icons; service worker served",
+    "type": "Functional",
+    "priority": "Medium",
+    "preconditions": "Production build running locally",
+    "steps": [
+      "Fetch /manifest.webmanifest and check it is linked from the HTML head",
+      "Validate fields: name, short_name, start_url, display standalone, icons (192 and 512 PNG incl. apple-touch-icon) and that each icon URL returns 200",
+      "Check DevTools Application → Manifest shows no errors and installability; check /sw.js returns 200 and registers",
+      "Check CSP allows worker-src 'self' and manifest-src 'self' (no console CSP errors)"
+    ],
+    "expected": "Manifest is valid and linked, icons load, app is installable; sw.js registers without errors; no CSP violations"
+  },
+  {
+    "id": "TC-21",
+    "ac": ["AC-10"],
+    "title": "Secrets server-only; public key via VITE_VAPID_PUBLIC_KEY",
+    "type": "Security",
+    "priority": "High",
+    "preconditions": "Production build created with test values for VAPID_PRIVATE_KEY, REMINDERS_CRON_SECRET and VITE_VAPID_PUBLIC_KEY",
+    "steps": [
+      "Search the built client assets (.output/public) for the test private key and the test cron secret",
+      "Check the client uses the VITE_VAPID_PUBLIC_KEY value when subscribing",
+      "Check .env.example lists the variables with placeholders only"
+    ],
+    "expected": "Private key and cron secret appear nowhere in client bundles; public key is present; .env.example contains placeholders, no real secrets"
+  },
+  {
+    "id": "TC-22",
+    "ac": ["AC-10"],
+    "title": "RLS: subscriptions and settings readable only by owner; reminder_log service-only",
+    "type": "Security",
+    "priority": "High",
+    "preconditions": "Migration applied to a test database; two test students A and B each with a subscription and settings",
+    "steps": [
+      "As A (anon key + A's JWT) select push_subscriptions and reminder_settings",
+      "As A try to select, insert for and delete B's subscription; update B's settings",
+      "As A select/insert reminder_log",
+      "With the service role read all subscriptions"
+    ],
+    "expected": "A sees only A's rows; access to B's rows returns nothing or is denied; A cannot read or write reminder_log; service role can read all"
+  },
+  {
+    "id": "TC-23",
+    "ac": ["AC-11"],
+    "title": "Light/dark mode and 390 px phone width",
+    "type": "UI",
+    "priority": "Medium",
+    "preconditions": "Test student signed in; reminder settings in each state (off, on, denied, iOS guidance)",
+    "steps": [
+      "View the reminders UI in light mode and dark mode at desktop width",
+      "View at 390 px width in both modes",
+      "Screenshot each state"
+    ],
+    "expected": "Text and toggles are readable with sufficient contrast in both themes; at 390 px no horizontal scroll, no clipped buttons or overlapping text"
+  },
+  {
+    "id": "TC-24",
+    "ac": ["AC-11"],
+    "title": "Typecheck, unit tests, build pass; setup docs include pg_cron + pg_net SQL",
+    "type": "Regression",
+    "priority": "High",
+    "preconditions": "Branch checked out, dependencies installed",
+    "steps": [
+      "Run bun run typecheck",
+      "Run the unit tests (due-reminder calculation: classes, meetings, DST, term dates, dedupe)",
+      "Run bun run build",
+      "Read DEPLOYMENT.md and .env.example",
+      "Regression: open home, a class page with notes and the Google Calendar sync page; confirm they still work"
+    ],
+    "expected": "All commands succeed; unit tests cover and pass DST, term-date, dedupe, classes and meetings cases; DEPLOYMENT.md documents VAPID key generation, env vars, running the migration, and the pg_cron + pg_net SQL calling POST /api/reminders/tick every minute with the secret read from Supabase Vault (no secret in the repo); nearby features unaffected"
+  }
+]
