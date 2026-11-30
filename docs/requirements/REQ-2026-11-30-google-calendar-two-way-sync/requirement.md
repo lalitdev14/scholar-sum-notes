@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-30-google-calendar-two-way-sync            |
-| Status       | In test           |
+| Status       | In PM review      |
 | Requested by | Product owner     |
 | Created      | 2026-11-30          |
 | Branch       | `claude/google-calendar-sync` |
@@ -182,7 +182,34 @@ unavailable/disconnected/connected/reconnect), `gcal-invite`, `gcal-connect`, `g
 
 | Total | Pass | Fail | Blocked | Evidence             |
 | ----- | ---- | ---- | ------- | -------------------- |
-|       |      |      |         | `test-evidence.xlsx` |
+| 25    | 23   | 2    | 0       | `test-evidence.xlsx` |
+
+Environment: local production build (`node .output/server/index.mjs`, port 8099) with the real
+server functions and API routes; Google OAuth + Calendar v3 served by a local mock server
+(`GOOGLE_OAUTH_BASE_URL` / `GOOGLE_ACCOUNTS_BASE_URL` / `GOOGLE_API_BASE_URL`); Supabase auth +
+REST served by a local in-memory mock shared by the server (service role) and the browser;
+Chromium (Playwright), time zone America/New_York, 1280 px and 390 px, light and dark. RLS
+(TC-21) was tested on a real local PostgreSQL 16 with the migration applied unchanged on
+Supabase-like roles. Unit tests: `bun test src` 138 pass. Test accounts and mock data only.
+
+**Failures (back to the developer):**
+
+- **TC-09 (AC-3)** — changing a class's *times* deletes the old Google event and inserts a new one
+  (new `google_event_id`) instead of updating the existing event, because events are keyed by
+  time slot (`start-end`). The end state is correct (one event, new times, no duplicate);
+  changing only the days at the same time does update in place (PUT).
+- **TC-11 (AC-3/AC-8)** — when Google fails on the class-event write, the save succeeds with no
+  warning, and the connection is marked `error`; but the next home-page load runs the automatic
+  events refresh, which succeeds (reads work) and resets the status to `connected`. The sync
+  problem then disappears from the UI while the Google event keeps the old times; the automatic
+  refresh does not retry class sync, so the change is applied only by a manual Refresh (verified)
+  or another save.
+
+Observations (not failures): the Connect button is on the home "Coming up" card under "Next
+lecture" (account/mobile menu links to it); the connect start is a server function, not the
+`/api/google/calendar/connect` route named in section 6; scopes are `calendar.app.created` +
+`calendar.events.readonly` (minimal equivalent); revoke HTTP 400 is treated as already revoked;
+no "last synced" time is shown in the UI.
 
 ## 9. Product manager verification
 
@@ -208,3 +235,5 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-30T18:15:37Z | Requirement analyst | Requirement ready for build | 10 ACs; two-way sync chosen by product owner; migration + Google OAuth setup needed |
 | 2026-11-30T18:17:09Z | Test master | Test cases written | 25 cases covering AC-1..AC-10 |
 | 2026-11-30T18:28:09Z | Developer | Build complete | Google OAuth (offline, signed state+CSRF cookie), AES-GCM encrypted tokens, LectureLoop classes calendar with weekly RRULE events synced on section save/clear/class removal, 14-day primary events in home Coming up card, refresh endpoint + refreshGoogleEventsForUser, disconnect/reconnect UI; migration 20261130120000_google_calendar.sql; typecheck, 138 tests and build pass |
+| 2026-11-30T18:51:32Z | Tester | Tests executed | 25 run on local production build with mocked Google + Supabase (RLS on real local Postgres 16): 23 passed, 2 failed (TC-09 time change re-creates event instead of updating; TC-11 Google write failure not surfaced and not retried by auto refresh) |
+| 2026-11-30T18:51:33Z | Tester | Evidence generated | test-evidence.xlsx with 25 results and 74 evidence images in evidence/ |
