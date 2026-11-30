@@ -1,1 +1,301 @@
-[]
+[
+  {
+    "id": "TC-01",
+    "ac": ["AC-1"],
+    "title": "Connect Google Calendar starts consent with calendar scopes and offline access",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Signed in as a test student, not connected to Google Calendar; Google OAuth endpoints mocked; GOOGLE_OAUTH_* env vars set to test values",
+    "steps": [
+      "Open the home page and locate the \"Connect Google Calendar\" control (also check the account menu / settings)",
+      "Click \"Connect Google Calendar\"",
+      "Inspect the redirect URL to the (mocked) Google authorization endpoint"
+    ],
+    "expected": "Control is visible on the home 'Next lecture' card and in the account menu/settings. Redirect goes to Google's auth endpoint via /api/google/calendar/connect with client_id, redirect_uri, scope containing only calendar.events and calendar.readonly (or equivalent minimal set; no sign-in-only flow reuse), access_type=offline, prompt=consent, and a non-empty state parameter"
+  },
+  {
+    "id": "TC-02",
+    "ac": ["AC-1"],
+    "title": "Successful consent returns to LectureLoop showing connected email",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "As TC-01; mocked token endpoint returns access + refresh token; mocked userinfo returns test.student@example.com",
+    "steps": [
+      "Click \"Connect Google Calendar\" and approve on the mocked consent screen",
+      "Let the callback /api/google/calendar/callback complete",
+      "Observe the home page / settings"
+    ],
+    "expected": "User lands back in LectureLoop and sees \"Google Calendar connected · test.student@example.com\"; a connection row exists for this user only; no error toast"
+  },
+  {
+    "id": "TC-03",
+    "ac": ["AC-1"],
+    "title": "Denying or cancelling consent shows a clear message and stores nothing",
+    "type": "Negative",
+    "priority": "High",
+    "preconditions": "Signed in, not connected; mocked Google returns callback with error=access_denied",
+    "steps": [
+      "Click \"Connect Google Calendar\"",
+      "Deny / cancel on the mocked consent screen (callback receives error=access_denied, no code)",
+      "Observe the app; query google_calendar_connections as service role"
+    ],
+    "expected": "User returns to LectureLoop with a clear message (e.g. 'Google Calendar was not connected'); \"Connect Google Calendar\" is still shown; no connection row, token or synced events stored; no crash"
+  },
+  {
+    "id": "TC-04",
+    "ac": ["AC-1", "AC-7"],
+    "title": "Callback rejects tampered or mismatched state (CSRF)",
+    "type": "Security",
+    "priority": "High",
+    "preconditions": "Two test students A and B; mocked Google token endpoint",
+    "steps": [
+      "As A, start connect and capture the state value",
+      "Call /api/google/calendar/callback with a valid mocked code but a modified state, and separately as user B with A's state"
+    ],
+    "expected": "Callback refuses both requests with an error message; no tokens exchanged/stored for either user; nothing attached to the wrong account"
+  },
+  {
+    "id": "TC-05",
+    "ac": ["AC-2"],
+    "title": "After connecting, 'LectureLoop classes' calendar and weekly recurring events are created",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Test student enrolled in 2 classes with saved times: 'Intro to Psychology (PSYCH-UA 1)' Mon/Wed 9:30-10:45 and 'Data Structures (CSCI-UA 102)' Tue/Thu 14:00-15:15; term dates known (e.g. 2027-01-20 to 2027-05-10); one more class without times; mocked Google Calendar API records requests",
+    "steps": [
+      "Connect Google Calendar (mocked approve)",
+      "Inspect the mocked Calendar API requests (calendars.insert, events.insert)"
+    ],
+    "expected": "Exactly one calendar named \"LectureLoop classes\" is created; exactly two events are created in it (none for the class without times); titles \"Intro to Psychology (PSYCH-UA 1)\" and \"Data Structures (CSCI-UA 102)\"; start/end dateTime with timeZone America/New_York at 09:30-10:45 and 14:00-15:15 on the first matching day on/after term start"
+  },
+  {
+    "id": "TC-06",
+    "ac": ["AC-2", "AC-9"],
+    "title": "RRULE has correct BYDAY and UNTIL from term end; no UNTIL when term dates unknown",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "As TC-05 plus a third class with times Fri 11:00-12:00 and no known term dates",
+    "steps": [
+      "Trigger sync (connect or save)",
+      "Inspect recurrence of each created event"
+    ],
+    "expected": "Psych: RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=<term end, end of day NY expressed correctly>; CS: BYDAY=TU,TH with same UNTIL; Fri class: FREQ=WEEKLY;BYDAY=FR with no UNTIL (or documented sensible default). Day mapping 0=Mon is honoured (no off-by-one to Sunday). Unit test for recurrence building passes"
+  },
+  {
+    "id": "TC-07",
+    "ac": ["AC-2"],
+    "title": "Class with different times on different days is represented correctly",
+    "type": "Edge case",
+    "priority": "Medium",
+    "preconditions": "Class with meetings Mon 9:00-10:15 and Wed 13:00-14:15 (different times)",
+    "steps": ["Trigger sync", "Inspect created Google events"],
+    "expected": "Each distinct time slot produces correct recurring event(s) (e.g. one per slot) so that Mon 9:00 and Wed 13:00 both appear correctly in America/New_York; no event at a wrong day/time"
+  },
+  {
+    "id": "TC-08",
+    "ac": ["AC-3"],
+    "title": "Setting times on a class creates its Google event on save",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Connected; class with no saved times",
+    "steps": ["Open the class, set times Tue 10:00-11:15, save", "Inspect mocked Calendar API calls"],
+    "expected": "One events.insert in the LectureLoop calendar with correct title, time and RRULE, made during the save; class→event mapping stored"
+  },
+  {
+    "id": "TC-09",
+    "ac": ["AC-3"],
+    "title": "Changing a class's times updates the existing Google event (no duplicate)",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Connected; class with synced event (Mon/Wed 9:30-10:45)",
+    "steps": ["Change times to Mon/Wed 11:00-12:15 and save", "Inspect mocked API calls and events in the LectureLoop calendar"],
+    "expected": "The existing event is updated (patch/update on the same google_event_id) with new times; no second event created"
+  },
+  {
+    "id": "TC-10",
+    "ac": ["AC-3"],
+    "title": "Clearing times or removing a class deletes its Google event",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Connected; two classes with synced events",
+    "steps": ["Clear all times on class 1 and save", "Remove (unenroll/delete) class 2", "Inspect mocked API calls and mapping table"],
+    "expected": "events.delete is called for both events; mapping rows removed; no orphan events remain in the LectureLoop calendar; a 404/410 from Google on delete is tolerated without error"
+  },
+  {
+    "id": "TC-11",
+    "ac": ["AC-3", "AC-8"],
+    "title": "Saving class times when Google is unavailable still saves the class",
+    "type": "Negative",
+    "priority": "Medium",
+    "preconditions": "Connected; mocked Calendar API returns 500 on events.insert/patch",
+    "steps": ["Change a class's times and save"],
+    "expected": "Class times are saved in LectureLoop; a non-blocking warning appears (or status shows a sync problem); no crash; next successful sync applies the change"
+  },
+  {
+    "id": "TC-12",
+    "ac": ["AC-4"],
+    "title": "Primary-calendar events for next 14 days appear in 'Coming up' merged with classes",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Connected; mocked events.list on primary returns: 'Advisor meeting' tomorrow 10:00-10:30, 'Study group' in 3 days 18:00, 'Far event' in 20 days; student has classes in the next days",
+    "steps": ["Open the home page", "Inspect the 'Coming up' list and the events.list request"],
+    "expected": "Request uses calendarId=primary, singleEvents=true, timeMin=now, timeMax=now+14 days. 'Coming up' shows Google meetings and upcoming classes in ascending time order; Google items show time, title and a 'Google' badge; class items link to their class page; 'Far event' is not shown"
+  },
+  {
+    "id": "TC-13",
+    "ac": ["AC-4"],
+    "title": "All-day events show 'All day'; cancelled events are hidden",
+    "type": "Edge case",
+    "priority": "High",
+    "preconditions": "Connected; mocked primary events: all-day 'Holiday' (start.date only) in 2 days; 'Cancelled sync' with status=cancelled tomorrow; recurring meeting instance cancelled",
+    "steps": ["Open the home page / press Refresh", "Inspect 'Coming up'"],
+    "expected": "'Holiday' shows 'All day' (no fake midnight time, correct date in NY); cancelled events/instances not shown and not left in stored events"
+  },
+  {
+    "id": "TC-14",
+    "ac": ["AC-4"],
+    "title": "LectureLoop class events are not duplicated in 'Coming up'",
+    "type": "Edge case",
+    "priority": "High",
+    "preconditions": "Connected; classes synced to the 'LectureLoop classes' calendar; mocked Calendar API holds those class events (and, as an edge case, returns them if the app lists that calendar)",
+    "steps": ["Open the home page and Refresh", "Count entries for each class in 'Coming up'"],
+    "expected": "Each class occurrence appears once (as a class item, no 'Google' badge); events from the LectureLoop calendar are excluded from fetched Google events; repeated refreshes do not create duplicate rows (unique user_id+google_event_id)"
+  },
+  {
+    "id": "TC-15",
+    "ac": ["AC-4"],
+    "title": "'Next lecture' countdown stays classes-only",
+    "type": "Regression",
+    "priority": "Medium",
+    "preconditions": "Connected; a Google meeting starts in 30 min, next class in 2 hours",
+    "steps": ["Open the home page"],
+    "expected": "'Next lecture' card counts down to the class (2 hours), not the meeting; meeting appears in 'Coming up' only"
+  },
+  {
+    "id": "TC-16",
+    "ac": ["AC-5"],
+    "title": "Auto refresh on load only when older than ~5 minutes; manual Refresh works",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Connected; mocked events.list counts calls; last_synced_at set to 2 minutes ago, then 10 minutes ago",
+    "steps": [
+      "With last sync 2 min ago, load the home page; count events.list calls",
+      "Set last sync to 10 min ago, reload; count calls",
+      "Change mocked data (add 'New meeting'), click 'Refresh'"
+    ],
+    "expected": "No fetch at 2 min; one fetch at 10 min; Refresh fetches immediately and 'New meeting' appears; last-synced time updates"
+  },
+  {
+    "id": "TC-17",
+    "ac": ["AC-5"],
+    "title": "Server-side refresh function requires the scheduler secret",
+    "type": "Security",
+    "priority": "High",
+    "preconditions": "Two connected test users; scheduler secret configured to a test value",
+    "steps": [
+      "Call the server-side refresh endpoint/function without a secret",
+      "Call with a wrong secret",
+      "Call with the correct secret"
+    ],
+    "expected": "Missing/wrong secret: 401/403 and no Google calls; correct secret: events refreshed for all connected users (calendar_events updated, last_synced_at advanced); response contains no tokens"
+  },
+  {
+    "id": "TC-18",
+    "ac": ["AC-6"],
+    "title": "Disconnect revokes token, deletes tokens and events, keeps calendar when declined",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Connected with synced events and class events; mocked revoke endpoint",
+    "steps": ["Click 'Disconnect'", "When asked whether to delete the 'LectureLoop classes' calendar, choose No/keep", "Inspect mocked API calls and DB"],
+    "expected": "Confirmation dialog asks about deleting the calendar; oauth2 revoke called with the token; connection row/tokens, calendar_events and class mapping for this user deleted; no calendars.delete call; UI shows 'Connect Google Calendar' and 'Coming up' shows classes only; later class saves make no Google calls"
+  },
+  {
+    "id": "TC-19",
+    "ac": ["AC-6"],
+    "title": "Disconnect with calendar deletion removes the 'LectureLoop classes' calendar",
+    "type": "Functional",
+    "priority": "Medium",
+    "preconditions": "Connected; mocked API",
+    "steps": ["Click 'Disconnect' and choose to also delete the calendar"],
+    "expected": "calendars.delete called for the LectureLoop calendar id, then token revoked and stored data deleted; if revoke fails (mock 400), local data is still deleted and the user sees disconnected state"
+  },
+  {
+    "id": "TC-20",
+    "ac": ["AC-7"],
+    "title": "Refresh token never reaches the browser, network responses or logs; stored encrypted",
+    "type": "Security",
+    "priority": "High",
+    "preconditions": "Connected via mocked flow where refresh token = 'test-refresh-TOKEN-123' and access token = 'test-access-ABC'",
+    "steps": [
+      "Record all browser network responses (HAR) during connect, home load, refresh, disconnect",
+      "Search HAR, localStorage/sessionStorage, cookies and page HTML for the token strings",
+      "Search server logs for the token strings",
+      "Read google_calendar_connections.encrypted_refresh_token as service role"
+    ],
+    "expected": "Token strings absent from all browser-visible data and logs; stored value is ciphertext (not the plain token, differs across two encryptions) that decrypts with TOKEN_ENCRYPTION_KEY via AES-GCM; encryption round-trip unit test passes"
+  },
+  {
+    "id": "TC-21",
+    "ac": ["AC-7"],
+    "title": "RLS: students read only their own events and status; tokens table unreadable",
+    "type": "Security",
+    "priority": "High",
+    "preconditions": "Test students A and B both connected with synced events",
+    "steps": [
+      "As A (anon key + A's JWT) select from google_calendar_connections",
+      "As A select calendar_events and class_calendar_events",
+      "As A attempt insert/update/delete on calendar_events",
+      "As A call the status RPC/server function"
+    ],
+    "expected": "google_calendar_connections returns no rows (service role only); calendar_events returns only A's rows, none of B's; writes by A rejected; status returns only A's safe fields (connected, email, status, last synced) with no token"
+  },
+  {
+    "id": "TC-22",
+    "ac": ["AC-8"],
+    "title": "Revoked/expired token shows 'Reconnect Google Calendar' and app keeps working",
+    "type": "Negative",
+    "priority": "High",
+    "preconditions": "Connected; mocked token refresh returns 400 invalid_grant; separately Calendar API returns 500",
+    "steps": [
+      "Open the home page / press Refresh with invalid_grant mock",
+      "Open a class, edit notes, save class times",
+      "Repeat with 500 errors from the Calendar API",
+      "Click 'Reconnect Google Calendar' and complete mocked consent"
+    ],
+    "expected": "'Reconnect Google Calendar' shown, no crash or blank screen; classes, notes and 'Next lecture' work; previously stored events either shown or cleanly hidden; after reconnect status returns to connected and sync resumes"
+  },
+  {
+    "id": "TC-23",
+    "ac": ["AC-9"],
+    "title": "Google Calendar UI in light/dark theme and at 390 px",
+    "type": "UI",
+    "priority": "Medium",
+    "preconditions": "Connected with several Google events (long titles) and classes",
+    "steps": [
+      "View home ('Next lecture' card, connect/connected status, 'Coming up' list) and the account menu/settings in light theme at desktop width",
+      "Switch to dark theme",
+      "Resize to 390 px wide",
+      "Also view disconnected and 'Reconnect' states and the disconnect dialog"
+    ],
+    "expected": "Readable contrast in both themes (badge, times, text); no horizontal scroll at 390 px; long titles truncate/wrap; buttons usable; dialog fits screen"
+  },
+  {
+    "id": "TC-24",
+    "ac": ["AC-9"],
+    "title": "Typecheck, unit tests and build pass",
+    "type": "Build",
+    "priority": "High",
+    "preconditions": "Branch claude/google-calendar-sync checked out, dependencies installed",
+    "steps": ["bun run typecheck", "Run unit tests (recurrence rule building, event merging/sorting, encryption round-trip)", "bun run build"],
+    "expected": "All commands exit 0; unit tests exist for the three named areas and pass; no *.server.ts imported from client code"
+  },
+  {
+    "id": "TC-25",
+    "ac": ["AC-10"],
+    "title": "Setup documented in DEPLOYMENT.md and .env.example",
+    "type": "Documentation",
+    "priority": "Medium",
+    "preconditions": "Branch checked out",
+    "steps": ["Read DEPLOYMENT.md Google Calendar section", "Read .env.example"],
+    "expected": "Docs cover creating the Google Cloud OAuth client, redirect URIs for prod and pre-prod (lectureloop-preprod.vercel.app), enabling the Calendar API, consent-screen scopes plus test users / verification note, running the migration before merge, and env vars GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, GOOGLE_OAUTH_REDIRECT_URI, TOKEN_ENCRYPTION_KEY and the scheduler secret; .env.example lists them with placeholder (non-secret) values"
+  }
+]
