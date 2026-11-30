@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-30-google-calendar-two-way-sync            |
-| Status       | Ready for build   |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-11-30          |
 | Branch       | `claude/google-calendar-sync` |
@@ -95,7 +95,88 @@ also feed the push reminders (REQ-2026-11-30-class-and-meeting-push-reminders).
 
 ## 7. Build summary (developer)
 
-What was changed and how each acceptance criterion is met.
+**New files**
+
+- `supabase/migrations/20261130120000_google_calendar.sql` — additive: `google_calendar_connections`
+  (RLS on, no policies, no grants to `authenticated`: service role only; refresh + access tokens
+  encrypted), `calendar_events` (RLS select own; server writes), `class_calendar_events`
+  (server only; one row per class time slot), function `my_google_calendar_status()` (safe
+  fields only). **Product owner must run it in Supabase before merge.**
+- `src/lib/crypto.server.ts` — AES-256-GCM `encryptSecret`/`decryptSecret` (`TOKEN_ENCRYPTION_KEY`),
+  HMAC-signed expiring OAuth `state`, constant-time compare.
+- `src/lib/google-calendar.ts` — pure, client-safe: meetings → RRULE (`FREQ=WEEKLY;BYDAY=…;UNTIL=…Z`,
+  0 = Monday, America/New_York), class event bodies (title "<Subject> (<Code>)"), Google event
+  parsing (skips cancelled, LectureLoop's own, working-location), "Coming up" occurrences/merge/sort
+  and labels.
+- `src/lib/google-calendar.server.ts` — plain `fetch` to Google (token, revoke, Calendar v3) with
+  `setGoogleHttpFetch()` and base-URL env overrides for mocks; token refresh/caching, "LectureLoop
+  classes" calendar (re)creation, per-class create/update/delete, primary events (14 days,
+  paginated), disconnect. Exports for the reminders build: `refreshGoogleEventsForUser(userId,
+  { maxAgeMs })`, `refreshStaleConnections({ maxAgeMs, limit })`, `listStoredEvents(userId)`.
+- `src/lib/google-calendar.functions.ts` — server functions `getGoogleCalendar({refresh:
+  "auto"|"force"|"none"})`, `startGoogleCalendarConnect()`, `syncGoogleClass({classId})`,
+  `disconnectGoogleCalendar({deleteCalendar})`.
+- `src/routes/api/google/calendar/callback.ts` — OAuth redirect target; verifies signed state +
+  HttpOnly CSRF cookie, exchanges code, requires both calendar scopes and a refresh token (else
+  revokes and stores nothing), stores encrypted tokens, runs first sync, redirects to
+  `/?gcal=connected|denied|scopes|expired|error|unavailable#coming-up`.
+- `src/routes/api/google/calendar/refresh.ts` — scheduler endpoint `POST` with
+  `Authorization: Bearer <CALENDAR_REFRESH_SECRET or REMINDERS_CRON_SECRET>`.
+- `src/components/GoogleCalendarCard.tsx` — home "Coming up" card (connect/connected/reconnect,
+  Refresh, Disconnect dialog, merged list).
+- Tests: `src/lib/google-calendar.test.ts`, `src/lib/crypto.server.test.ts`,
+  `src/lib/google-calendar.server.test.ts`.
+
+**Changed files**: `src/lib/class-sections.ts` (`saveSection`/`deleteSection` call
+`syncClassToGoogle`, never throws; `GOOGLE_CALENDAR_KEY`), `SemesterSubjectsDialog.tsx` and
+`dashboard.tsx` (class removal → event deleted via `deleteSection`; status re-read),
+`WelcomeHome.tsx` (card under "Next lecture", which stays classes-only), `AuthenticatedHeader.tsx`
+(account menu + mobile menu "Google Calendar" → `/#coming-up`), `types.ts` (hand-updated),
+`DEPLOYMENT.md` (section 3c), `.env.example`. No CSP change needed: the browser never calls Google
+(top-level redirect to accounts.google.com only; all API calls are server-side).
+
+**How each AC is met**
+
+| AC | How |
+| -- | --- |
+| AC-1 | "Connect Google Calendar" (`gcal-connect`) → `startGoogleCalendarConnect` returns Google's consent URL (`access_type=offline&prompt=consent`, scopes `openid email …/calendar.app.created …/calendar.events.readonly`) with signed state bound to the user + CSRF cookie. Callback stores tokens and returns to home showing "Google Calendar connected · <email>" (`gcal-connected`, `gcal-email`) + toast. Deny → `?gcal=denied` toast "access was cancelled or denied. Nothing was saved."; unticked calendar scopes → `?gcal=scopes`, token revoked, nothing stored. |
+| AC-2 | On connect (and on every sync), the "LectureLoop classes" calendar is created if missing (timeZone America/New_York) and each class with saved times gets one weekly recurring event per time slot (normally one per class): title "<Subject> (<Code>)", start on first meeting day ≥ term start, `RRULE:FREQ=WEEKLY;BYDAY=…;UNTIL=<last day 23:59:59 NY in UTC>`. |
+| AC-3 | `saveSection` / `deleteSection` (used by the section picker save/clear, the subjects form, and both class-removal flows) await `syncGoogleClass` → PUT (update), POST (create, also if deleted in Google) or DELETE (cleared / removed / class deleted). |
+| AC-4 | Primary calendar only, `singleEvents=true`, now → +14 days; stored in `calendar_events`; shown merged with class occurrences in time order with day headings; `coming-up-google-badge` "Google"; all-day → "All day"; cancelled skipped; events carrying LectureLoop's marker are skipped (and the LC calendar is never read). Class items link to the class. |
+| AC-5 | Home load calls `getGoogleCalendar({refresh:"auto"})` → refresh when `last_synced_at` > 5 min (and every 5 min while open); `gcal-refresh` forces refresh + re-sync of all classes; `POST /api/google/calendar/refresh` with the secret, and `refreshGoogleEventsForUser` / `refreshStaleConnections` for the reminders scheduler. |
+| AC-6 | `gcal-disconnect` → dialog (`gcal-disconnect-dialog`) with checkbox `gcal-delete-calendar` ("Also delete the "LectureLoop classes" calendar"); confirm (`gcal-disconnect-confirm`) deletes the calendar if ticked, revokes the token at Google, deletes connection, mappings and synced events (local deletion happens even if Google is unreachable). |
+| AC-7 | Tokens only in `*.server.ts`, encrypted AES-256-GCM with random IV; table has no grants/policies for `authenticated`; server functions return only email/status/last-synced; no token/code/header is logged (only error names). `calendar_events` RLS select own; status via server function or `my_google_calendar_status()`. |
+| AC-8 | `invalid_grant`, 401 after a forced refresh, or 403 permission errors → status `needs_reconnect`; other Google failures → `error`; both show `gcal-reconnect-banner` with "Reconnect Google Calendar" (`gcal-reconnect`). Section saves/removals never fail because of Google; classes list keeps working. |
+| AC-9 | Uses home theme tokens (light/dark); rows wrap at 390 px. `bun run typecheck`, `bun test src` (138 pass, incl. RRULE, merge/sort, crypto round-trip, token refresh with mocked fetch) and `bun run build` pass. |
+| AC-10 | DEPLOYMENT.md §3c + `.env.example`: Calendar API, consent screen scopes, test users/verification, OAuth client and the four redirect URIs, env vars, migration, scheduler. |
+
+**Env vars** (server-only): `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`,
+`TOKEN_ENCRYPTION_KEY` (`openssl rand -base64 32`), optional `CALENDAR_REFRESH_SECRET` (falls back
+to `REMINDERS_CRON_SECRET`), optional `GOOGLE_OAUTH_REDIRECT_URI`, `GOOGLE_OAUTH_ALLOWED_ORIGINS`,
+`APP_URL`; test-only overrides `GOOGLE_OAUTH_BASE_URL`, `GOOGLE_ACCOUNTS_BASE_URL`,
+`GOOGLE_API_BASE_URL`. `SUPABASE_SERVICE_ROLE_KEY` is required. Without the first three the
+Connect button is hidden (`data-gcal-state="unavailable"`) and "Coming up" shows classes only.
+
+**Owner setup**: (1) run the migration in Supabase; (2) Google Cloud: enable Calendar API,
+consent screen with the four scopes + test users (publish/verify for everyone), Web OAuth client
+with redirect URIs `https://lectureloop.org/api/google/calendar/callback`,
+`https://www.lectureloop.org/api/google/calendar/callback`,
+`https://lectureloop-preprod.vercel.app/api/google/calendar/callback`,
+`http://localhost:8080/api/google/calendar/callback`; (3) add the env vars in Vercel (Production +
+Preview) and redeploy.
+
+**Tester notes**: Google isn't reachable from the container: point `GOOGLE_OAUTH_BASE_URL`,
+`GOOGLE_ACCOUNTS_BASE_URL` and `GOOGLE_API_BASE_URL` at a local mock (consent at
+`/o/oauth2/v2/auth`, token at `/token`, revoke at `/revoke`, Calendar at `/calendar/v3/...`), or use
+`setGoogleHttpFetch()` in unit tests. Callback: `GET /api/google/calendar/callback?code&state`
+(needs cookie `lc_gcal_state` = state nonce). Test ids: `coming-up-card` (`data-gcal-state`
+unavailable/disconnected/connected/reconnect), `gcal-invite`, `gcal-connect`, `gcal-connected`,
+`gcal-email`, `gcal-refresh`, `gcal-disconnect`, `gcal-disconnect-dialog`, `gcal-delete-calendar`,
+`gcal-disconnect-cancel`, `gcal-disconnect-confirm`, `gcal-reconnect-banner`,
+`gcal-reconnect-message`, `gcal-reconnect`, `coming-up-list`, `coming-up-day`, `coming-up-item`
+(`data-kind` class/google, `data-all-day`), `coming-up-time`, `coming-up-title`,
+`coming-up-google-badge`, `coming-up-empty`, `coming-up-show-all`, `menu-google-calendar`,
+`mobile-menu-google-calendar`.
 
 ## 8. Test summary (tester)
 
@@ -125,3 +206,5 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | ---------- | ---- | ------ | ------- |
 | 2026-11-30T18:14:46Z | Requirement analyst | Requirement created | Google Calendar two-way sync |
 | 2026-11-30T18:15:37Z | Requirement analyst | Requirement ready for build | 10 ACs; two-way sync chosen by product owner; migration + Google OAuth setup needed |
+| 2026-11-30T18:17:09Z | Test master | Test cases written | 25 cases covering AC-1..AC-10 |
+| 2026-11-30T18:28:09Z | Developer | Build complete | Google OAuth (offline, signed state+CSRF cookie), AES-GCM encrypted tokens, LectureLoop classes calendar with weekly RRULE events synced on section save/clear/class removal, 14-day primary events in home Coming up card, refresh endpoint + refreshGoogleEventsForUser, disconnect/reconnect UI; migration 20261130120000_google_calendar.sql; typecheck, 138 tests and build pass |

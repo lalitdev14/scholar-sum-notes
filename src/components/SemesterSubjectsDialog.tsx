@@ -45,7 +45,12 @@ import { prefersReducedMotion } from "@/lib/motion";
 import { NYU_SCHOOLS, groupBySchool, programsFor, schoolById } from "@/lib/nyu-schools";
 import type { NyuSection } from "@/lib/nyu-courses.functions";
 import { ClassSectionButton, PendingSectionsList } from "@/components/SectionPicker";
-import { CLASS_SECTIONS_KEY, deleteSection, savePendingSections } from "@/lib/class-sections";
+import {
+  CLASS_SECTIONS_KEY,
+  GOOGLE_CALENDAR_KEY,
+  deleteSection,
+  savePendingSections,
+} from "@/lib/class-sections";
 
 export type CurrentClass = { id: string; subject: string; code: string };
 
@@ -315,6 +320,7 @@ export function SemesterSubjectsDialog({
         if (notSaved)
           toast.error(`${notSaved} section${notSaved === 1 ? "" : "s"} couldn't be saved`);
         void queryClient.invalidateQueries({ queryKey: CLASS_SECTIONS_KEY });
+        void queryClient.invalidateQueries({ queryKey: GOOGLE_CALENDAR_KEY });
       }
       refreshLists();
       const text = summary(counts);
@@ -338,6 +344,7 @@ export function SemesterSubjectsDialog({
       if (error) throw error;
       await deleteSection(removeTarget.id, userId);
       void queryClient.invalidateQueries({ queryKey: CLASS_SECTIONS_KEY });
+      void queryClient.invalidateQueries({ queryKey: GOOGLE_CALENDAR_KEY });
       toast.success("Class removed from your dashboard");
       setRemoveTarget(null);
       refreshLists();

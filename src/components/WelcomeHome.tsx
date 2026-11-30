@@ -4,6 +4,7 @@ import { ArrowRight, BookPlus, LayoutGrid, Lock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SemesterSubjectsDialog } from "@/components/SemesterSubjectsDialog";
 import { NextLectureCard } from "@/components/NextLectureCard";
+import { GoogleCalendarCard } from "@/components/GoogleCalendarCard";
 import { supabase } from "@/integrations/supabase/client";
 import { pickGreeting, rememberGreeting } from "@/lib/greetings";
 import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
@@ -345,6 +346,9 @@ export function WelcomeHome() {
             }}
           />
         )}
+
+        {/* Classes and Google Calendar events for the next 14 days */}
+        {userId && <GoogleCalendarCard classes={classes} />}
 
         {/* On to the dashboard */}
         <Link

@@ -10,7 +10,7 @@ import { formatFullName } from "@/lib/format-name";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { CLASS_SECTIONS_KEY, deleteSection } from "@/lib/class-sections";
+import { CLASS_SECTIONS_KEY, GOOGLE_CALENDAR_KEY, deleteSection } from "@/lib/class-sections";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -201,6 +201,7 @@ function Dashboard() {
       if (error) throw error;
       await deleteSection(classId, userId);
       queryClient.invalidateQueries({ queryKey: CLASS_SECTIONS_KEY });
+      queryClient.invalidateQueries({ queryKey: GOOGLE_CALENDAR_KEY });
       toast.success(
         deleteMyData ? "Class and your notes removed" : "Class removed from your dashboard",
       );
