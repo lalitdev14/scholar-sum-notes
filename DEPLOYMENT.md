@@ -93,6 +93,7 @@ Copy them from `.env.example`. Set each one for **Production, Preview and Develo
 | one AI key (see below) | AI note summaries, handwriting transcription, slide overviews |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY` | Google Calendar sync (optional, see 3c) |
 | `CALENDAR_REFRESH_SECRET` (or `REMINDERS_CRON_SECRET`) | scheduled Google Calendar refresh (optional, see 3c) |
+| `VITE_VAPID_PUBLIC_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `REMINDERS_CRON_SECRET` | class and meeting push reminders (optional, see 3d) |
 
 ### AI key (pluggable)
 
@@ -225,6 +226,156 @@ read). Redeploy after adding them.
   shows "Reconnect Google Calendar"; everything else keeps working.
 - "Disconnect" revokes the grant with Google, deletes the stored tokens and synced events, and
   optionally deletes the "LectureLoop classes" calendar.
+
+## 3d. Class and meeting push reminders (optional)
+
+Students can turn on reminders on the home page ("Reminders" card, or account menu → Reminders).
+Each device they turn it on for gets a push notification **15 and 5 minutes before** each class
+with saved times (New York time, within term dates) and each timed Google Calendar event (3c),
+even when LectureLoop isn't open. It uses Web Push (a service worker, `public/sw.js`, and VAPID
+keys); no third-party push service account is needed. Without the env vars below the card says
+"Reminders aren't available yet" and nothing is sent.
+
+On iPhone/iPad, Web Push works only after **Add to Home Screen** (iOS 16.4+); the card explains
+this, and `public/manifest.webmanifest` + `public/icons/` make the site installable.
+
+### Database
+
+Run `supabase/migrations/20261130130000_push_reminders.sql` in the Supabase SQL editor **before**
+merging into `preprod`. It only adds tables: `push_subscriptions` (one row per device; students
+see/add/delete only their own), `reminder_settings` (Classes / Meetings toggles) and
+`reminder_log` (server only; its unique key makes every reminder go out once).
+
+### VAPID keys (one time)
+
+```sh
+npx web-push generate-vapid-keys
+```
+
+It prints a public and a private key. Keep both in your password manager. **Use the same keys
+on Production and Preview and don't change them later:** each device's subscription is tied to
+the public key, so new keys stop all existing reminders until students turn them on again (and
+lectureloop.org and pre-prod share the database, so they share the subscriptions too).
+
+### Environment variables (Vercel → Settings → Environment Variables; Production + Preview)
+
+| Variable                | Value                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| `VITE_VAPID_PUBLIC_KEY` | the public key (browser; needs a redeploy because it's built into the page)                 |
+| `VAPID_PUBLIC_KEY`      | the same public key (server)                                                                |
+| `VAPID_PRIVATE_KEY`     | the private key (server only, never `VITE_`)                                                |
+| `VAPID_SUBJECT`         | a contact for the push services, e.g. `mailto:you@example.com` or `https://lectureloop.org` |
+| `REMINDERS_CRON_SECRET` | `openssl rand -hex 32`; protects the scheduler endpoint below                               |
+
+`SUPABASE_SERVICE_ROLE_KEY` must also be set. Redeploy after adding them.
+
+### Scheduler: Supabase pg_cron + pg_net, every minute
+
+Vercel Hobby crons run only once a day, so the database calls the app instead:
+`POST https://lectureloop.org/api/reminders/tick` with `Authorization: Bearer
+<REMINDERS_CRON_SECRET>`. Each call refreshes Google events older than 10 minutes, works out
+which reminders are due, records them in `reminder_log` (so a reminder is never sent twice, even
+if two calls overlap), sends them, and deletes devices the push service reports as gone
+(404/410). It tolerates being up to ~2 minutes late. It also replaces a separate schedule for
+`/api/google/calendar/refresh`.
+
+In the Supabase dashboard → **SQL editor**, run once (replace the placeholder with the same value
+as `REMINDERS_CRON_SECRET` in Vercel, right there in the editor; **never put the secret in this
+repo**):
+
+```sql
+-- 1. Extensions (also under Database → Extensions).
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+-- 2. Keep the secret in Supabase Vault (encrypted), not in the job text.
+select vault.create_secret(
+  '<paste REMINDERS_CRON_SECRET here>',
+  'reminders_cron_secret',
+  'Bearer secret for POST /api/reminders/tick'
+);
+
+-- 3. Every minute, call the live site. The secret is read from Vault on each run.
+select cron.schedule(
+  'lectureloop-reminders-tick',
+  '* * * * *',
+  $$
+  select net.http_post(
+    url := 'https://lectureloop.org/api/reminders/tick',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (
+        select decrypted_secret from vault.decrypted_secrets
+         where name = 'reminders_cron_secret'
+      )
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 30000
+  );
+  $$
+);
+```
+
+Check it's working (a row a minute, status 200, a JSON summary such as `{"sent":0,...}`):
+
+```sql
+select jobname, status, start_time from cron.job_run_details
+ order by start_time desc limit 5;
+select status_code, content, created from net._http_response
+ order by created desc limit 5;
+```
+
+Change the secret later: `select vault.update_secret((select id from vault.secrets where name =
+'reminders_cron_secret'), '<new value>');` and update Vercel. Stop it:
+`select cron.unschedule('lectureloop-reminders-tick');`
+
+**Pre-prod.** Pre-prod shares the live database, so the job above already sends reminders to
+devices registered on pre-prod (with the same VAPID keys), and `reminder_log` stops the two sites
+from both sending the same reminder. To exercise pre-prod's own code, call its endpoint by hand,
+or add a second job only while testing. Vercel Deployment Protection blocks
+`lectureloop-preprod.vercel.app`, so create a bypass secret (Vercel → Settings → Deployment
+Protection → **Protection Bypass for Automation**), store it in Vault as well and send it:
+
+```sql
+select vault.create_secret('<paste the Vercel bypass secret here>', 'preprod_bypass_secret');
+
+select cron.schedule(
+  'lectureloop-reminders-tick-preprod',
+  '* * * * *',
+  $$
+  select net.http_post(
+    url := 'https://lectureloop-preprod.vercel.app/api/reminders/tick',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (
+        select decrypted_secret from vault.decrypted_secrets where name = 'reminders_cron_secret'
+      ),
+      'x-vercel-protection-bypass', (
+        select decrypted_secret from vault.decrypted_secrets where name = 'preprod_bypass_secret'
+      )
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 30000
+  );
+  $$
+);
+-- When done: select cron.unschedule('lectureloop-reminders-tick-preprod');
+```
+
+(This assumes Preview uses the same `REMINDERS_CRON_SECRET`; if not, store a second secret.)
+
+### How it behaves
+
+- "Turn on reminders" asks for notification permission only when pressed, then saves the
+  device's subscription. "Turn off", or signing out on that device, deletes only that device.
+  "Send test notification" pushes to the current device.
+- Notification text: `<Subject> starts in 15 min · 9:30 am · <Code>` (opens the class page) and
+  `<Title> starts in 15 min · 4:00 pm` (opens the home page). Clicking focuses an open
+  LectureLoop tab if there is one.
+- The server only sends to the browsers' own push services (Google FCM, Mozilla, Apple, Windows).
+- Testing locally: with `REMINDERS_TEST_MODE=1` (never on Vercel) the tick accepts a fake clock,
+  `{"now":"2026-11-30T14:15:00Z","refreshGoogle":false}`, and devices with `http://localhost`
+  endpoints (a mock push service).
 
 ## 4. Post-deploy checklist
 

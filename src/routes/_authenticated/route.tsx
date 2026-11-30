@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, redirect, useNavigate } from "@tanstack/react-
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { UpdatesPopup } from "@/components/UpdatesPopup";
+import { removeDeviceBeforeSignOut } from "@/lib/push-client";
 
 // Sign out after 30 days without using the app (audit L5). Supabase's own session
 // timeout needs a paid plan, so the app enforces it on this device.
@@ -38,6 +39,7 @@ export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async () => {
     const last = readLastActive();
     if (last && Date.now() - last > INACTIVITY_LIMIT_MS) {
+      await removeDeviceBeforeSignOut();
       await supabase.auth.signOut();
       try {
         localStorage.removeItem(LAST_ACTIVE_KEY);
@@ -75,7 +77,9 @@ function AuthenticatedLayout() {
       if (document.visibilityState !== "visible") return; // leaving the page isn't activity
       const stamp = readLastActive();
       if (stamp && Date.now() - stamp > INACTIVITY_LIMIT_MS) {
-        void supabase.auth.signOut().then(() => navigate({ to: "/auth" }));
+        void removeDeviceBeforeSignOut()
+          .then(() => supabase.auth.signOut())
+          .then(() => navigate({ to: "/auth" }));
         return;
       }
       if (Date.now() - last < 60_000) return;

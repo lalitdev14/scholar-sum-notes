@@ -22,7 +22,9 @@ const CONTENT_SECURITY_POLICY = [
   "img-src 'self' data: blob: https://*.supabase.co https://*.googleusercontent.com",
   // PDF Studio's converter makes the exact PDF copy of uploaded PowerPoint decks.
   "connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://pdf-studio-api-xy4g.onrender.com",
+  // Service worker for push reminders (public/sw.js) and the web app manifest.
   "worker-src 'self' blob:",
+  "manifest-src 'self'",
   "media-src 'self' blob:",
   // PDF Studio (merge, split, convert PDFs) is embedded in My notes.
   "frame-src 'self' blob: https://pdfstudioapp.vercel.app",
