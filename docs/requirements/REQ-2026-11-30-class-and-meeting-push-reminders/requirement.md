@@ -3,11 +3,11 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-30-class-and-meeting-push-reminders            |
-| Status       | Approved          |
+| Status       | PR raised |
 | Requested by | Product owner     |
 | Created      | 2026-11-30          |
 | Branch       | `claude/push-reminders` |
-| PR           | (added in step 6) |
+| PR           | https://github.com/lalitdev14/scholar-sum-notes/pull/91 |
 
 Status values: Draft → Ready for build → In build → In test → In PM review → Changes requested
 → Approved → PR raised → Merged to preprod → Released.
@@ -262,3 +262,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-30T22:39:29Z | Tester | Tests executed | 24 passed, 0 failed, 0 blocked; local prod build with mocked Supabase, mock push service (decrypted payloads), mock Google; RLS on local Postgres 16 |
 | 2026-11-30T22:39:29Z | Tester | Evidence generated | test-results.json, 59 evidence images, test-evidence.xlsx |
 | 2026-11-30T22:41:52Z | Product manager | Approved | AC-1..AC-11 met on 24/24 passing tests and evidence; headless proxies for TC-05/13/15/20 accepted; 2.5-min late window and shared 15/5 tag accepted; minor follow-up: test notification body to mention meetings |
+| 2026-11-30T22:42:36Z | Release | PR raised | lalitdev14/scholar-sum-notes#91 into preprod (stacked on #90) |
