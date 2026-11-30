@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-30-class-and-meeting-push-reminders            |
-| Status       | In test           |
+| Status       | In PM review      |
 | Requested by | Product owner     |
 | Created      | 2026-11-30          |
 | Branch       | `claude/push-reminders` |
@@ -192,7 +192,28 @@ vault.decrypted_secrets …))` — exact SQL in DEPLOYMENT.md §3d.
 
 | Total | Pass | Fail | Blocked | Evidence             |
 | ----- | ---- | ---- | ------- | -------------------- |
-|       |      |      |         | `test-evidence.xlsx` |
+| 24    | 24   | 0    | 0       | `test-evidence.xlsx` |
+
+Run against a local production build of `claude/push-reminders` (localhost:8101, `REMINDERS_TEST_MODE=1`,
+throwaway VAPID keys and test cron secret) with **mocks only**: an in-memory Supabase REST/auth mock shared
+by server and browser, a localhost mock push service that records and decrypts each Web Push (replying
+201/404/410/500 as needed), and a mock Google OAuth/Calendar API for the meeting sync. No live database,
+real push service or real student data was used. Headless Chromium (new headless) with Playwright; the
+browser's `PushManager.subscribe` was stubbed to return a localhost subscription with real P-256 keys.
+RLS (TC-22) and concurrent dedupe were checked on the migration applied unchanged to a throwaway local
+PostgreSQL 16 cluster.
+
+Notes for the PM:
+
+- TC-05/TC-13/TC-15: the OS notification banner and a real click can't be produced headless. Payloads
+  were delivered to the real service worker (CDP `ServiceWorker.deliverPushMessage`) and the shown
+  notifications read back via `getNotifications()`; the click was dispatched as a `notificationclick`
+  inside the service worker, with `focus()` recorded and a refused `openWindow()` replayed by the harness.
+- TC-20: Playwright's default context is incognito ("in-incognito" installability warning); a persistent
+  profile reports no installability errors.
+- Observed (not a failure): a first tick 3 minutes late does not send the T-15 reminder (window is 2.5 min,
+  within the "~2 minutes" requirement); the 15- and 5-min notifications of the same class share a tag, so
+  the 5-min one replaces the 15-min one in the notification tray.
 
 ## 9. Product manager verification
 
@@ -218,3 +239,5 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-30T18:15:37Z | Requirement analyst | Requirement ready for build | 11 ACs; classes + Google meetings via web push chosen by product owner; stacked on google-calendar-sync |
 | 2026-11-30T18:17:15Z | Test master | Test cases written | 24 cases covering AC-1..AC-11 |
 | 2026-11-30T18:41:06Z | Developer | Build complete | Web Push reminders (sw.js, manifest+icons, Reminders card, server fns, POST /api/reminders/tick with reminder_log dedupe and 404/410 cleanup), migration 20261130130000_push_reminders.sql, DEPLOYMENT.md 3d (VAPID, pg_cron+pg_net with Vault). typecheck, 169 unit tests, build pass |
+| 2026-11-30T22:39:29Z | Tester | Tests executed | 24 passed, 0 failed, 0 blocked; local prod build with mocked Supabase, mock push service (decrypted payloads), mock Google; RLS on local Postgres 16 |
+| 2026-11-30T22:39:29Z | Tester | Evidence generated | test-results.json, 59 evidence images, test-evidence.xlsx |

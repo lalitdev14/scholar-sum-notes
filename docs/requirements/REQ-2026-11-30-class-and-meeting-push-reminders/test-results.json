@@ -1,1 +1,277 @@
-[]
+[
+  {
+    "id": "TC-01",
+    "result": "Pass",
+    "actual": "Page load: card state \"off\", button \"Turn on reminders\", Notification.requestPermission calls on load: 0 (permission pre-granted by the test context, so Chromium shows no visual prompt; the call itself is what is counted). After pressing the button: 1 call (result granted), pushManager.subscribe called once (userVisibleOnly true, server key 65 bytes); push_subscriptions rows for the student: 1 (endpoint http://localhost:8103/push/ui01, p256dh set, auth set, user_agent \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l…\"). Card state \"on\", status \"Reminders on for this device · 15 and 5 minutes before each class or meeting.\", toast [\"Reminders on for this device\"]. 0 page errors.",
+    "evidence": [
+      "evidence/TC-01-1.png",
+      "evidence/TC-01-2.png",
+      "evidence/TC-01-3.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York; PushManager.subscribe stubbed in the page to return a localhost mock-push subscription with real P-256 keys",
+    "testedAt": "2026-11-30T22:36:24Z"
+  },
+  {
+    "id": "TC-02",
+    "result": "Pass",
+    "actual": "Permission before: \"default\"; pressing \"Turn on reminders\" → requestPermission resolved \"denied\" (headless Chromium answers the prompt with Block). Card state \"denied\", box: \"Notifications are blocked for LectureLoop on this device. Click the icon left of the address bar → Site settings → Notifications → Allow, then reload this page. I've allowed it — check again\"; toast [\"Notifications are blocked for LectureLoop.\"]; \"Reminders on for this device\" shown: false; push_subscriptions rows: 0. After reload still \"denied\". 0 page errors.",
+    "evidence": [
+      "evidence/TC-02-1.png",
+      "evidence/TC-02-2.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York; PushManager.subscribe stubbed in the page to return a localhost mock-push subscription with real P-256 keys",
+    "testedAt": "2026-11-30T22:36:34Z"
+  },
+  {
+    "id": "TC-03",
+    "result": "Pass",
+    "actual": "After enabling on A and B: 2 rows (ui03A, ui03B). After \"Turn off\" on A: rows ui03B; browser subscription unsubscribed on A (1x); Device A card \"off\" (toast [\"Reminders off for this device\"]); Device B after reload \"on\" — \"Reminders on for this device · 15 and 5 minutes before each class or meeting.\". 0 page errors (A), 0 page errors (B).",
+    "evidence": [
+      "evidence/TC-03-1.png",
+      "evidence/TC-03-2.png",
+      "evidence/TC-03-3.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York; PushManager.subscribe stubbed in the page to return a localhost mock-push subscription with real P-256 keys; two separate browser contexts = Device A and Device B",
+    "testedAt": "2026-11-30T22:36:46Z"
+  },
+  {
+    "id": "TC-04",
+    "result": "Pass",
+    "actual": "Before: ui04A, ui04B. Signed out on A via Account menu → Sign out (landed on /auth); after: ui04B. Tick at 14:15Z (9:30 class T-15) → pushes to: ui04B (\"Intro to Psychology starts in 15 min · 9:30 am · PSYCH-UA 1\").",
+    "evidence": [
+      "evidence/TC-04-1.png",
+      "evidence/TC-04-2.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York; PushManager.subscribe stubbed in the page to return a localhost mock-push subscription with real P-256 keys",
+    "testedAt": "2026-11-30T22:36:54Z"
+  },
+  {
+    "id": "TC-05",
+    "result": "Pass",
+    "actual": "\"Send test notification\" on Device A: mock push service received 1 POST (ui05A ← \"LectureLoop reminders are on\" (url /, tag test) [mock replied 201]) 51 ms after the click; Device B received nothing; toast [\"Test notification sent\",\"Reminders on for this device\"] after ~63 ms. Delivering that payload to A's service worker showed notification {\"title\":\"LectureLoop reminders are on\",\"body\":\"This is a test. You'll get a reminder 15 and 5 minutes before each class.\",\"tag\":\"test\"} (read via getNotifications; OS banner not capturable headless). With reminders off the test button is not shown (0 buttons, state off).",
+    "evidence": [
+      "evidence/TC-05-1.png",
+      "evidence/TC-05-2.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York; PushManager.subscribe stubbed in the page to return a localhost mock-push subscription with real P-256 keys",
+    "testedAt": "2026-11-30T22:37:04Z"
+  },
+  {
+    "id": "TC-06",
+    "result": "Pass",
+    "actual": "Ticks every minute 14:14Z–14:31Z on Mon 2026-11-30 (class 9:30 am EST = 14:30Z): 14:14Z → 0 pushes; 14:15Z → 2 pushes (devA:Intro to Psychology starts in 15 min · 9:30 am · PSYCH-UA 1; devB:Intro to Psychology starts in 15 min · 9:30 am · PSYCH-UA 1); 14:16Z–14:24Z → 0; 14:25Z → 2 pushes (devA:Intro to Psychology starts in 5 min · 9:30 am · PSYCH-UA 1; devB:Intro to Psychology starts in 5 min · 9:30 am · PSYCH-UA 1); 14:26Z, 14:31Z → 0. reminder_log: 2 rows (class 0c0001 starts 2026-11-30T14:30:00+00:00 offset 15 | class 0c0001 starts 2026-11-30T14:30:00+00:00 offset 5).",
+    "evidence": [
+      "evidence/TC-06-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only",
+    "testedAt": "2026-11-30T22:36:15Z"
+  },
+  {
+    "id": "TC-07",
+    "result": "Pass",
+    "actual": "Pushes per tick: 2026-10-26T13:15Z (EDT 09:15) → 1; 2026-11-02T13:15Z (EST 08:15) → 0; 2026-11-02T14:15Z (EST 09:15) → 1; 2027-03-15T13:15Z (EDT 09:15) → 1; 2027-03-15T14:15Z → 0. Unit tests filtered to DST:  4 pass  21 filtered out  0 fail Ran 4 tests across 1 file. [24.00ms].",
+    "evidence": [
+      "evidence/TC-07-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only",
+    "testedAt": "2026-11-30T22:36:15Z"
+  },
+  {
+    "id": "TC-08",
+    "result": "Pass",
+    "actual": "Tue 2026-12-01 14:15Z → 0 pushes; Wed 2026-12-16 (after term end) → 0; Mon 2026-08-31 13:15Z (before term start) → 0; Mon 2026-12-14 14:15Z (last Monday in term) → 1 (devA:Intro to Psychology starts in 15 min · 9:30 am · PSYCH-UA 1). Classes without saved times (empty meetings row / no row) never produced a push. Unit tests filtered to term dates:  2 pass  0 fail Ran 2 tests across 1 file. [12.00ms].",
+    "evidence": [
+      "evidence/TC-08-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only",
+    "testedAt": "2026-11-30T22:36:15Z"
+  },
+  {
+    "id": "TC-09",
+    "result": "Pass",
+    "actual": "14:15Z first tick: 2 pushes (one 15-min per device); immediate second 14:15Z tick: 0 (claimed 0); 14:16Z overlapping window: 0 (due 1, claimed 0); 5 concurrent 14:25Z ticks: 2 pushes in total (claimed per call 1,0,0,0,0). reminder_log: 2 rows, all keys unique. On the real migration in a local Postgres 16 cluster, two concurrent INSERT … ON CONFLICT (user_id,kind,ref_id,starts_at,offset_min) DO NOTHING RETURNING returned the row to exactly one session (RESULT: session1 returned 1 row(s), session2 returned 0 row(s)).",
+    "evidence": [
+      "evidence/TC-09-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only",
+    "testedAt": "2026-11-30T22:36:15Z"
+  },
+  {
+    "id": "TC-10",
+    "result": "Pass",
+    "actual": "First tick 14:17Z (2 min late for T-15 of the 9:30 class): 1 push \"Intro to Psychology starts in 15 min · 9:30 am · PSYCH-UA 1\"; 14:27Z (2 min late for T-5): 1 push \"Intro to Psychology starts in 5 min · 9:30 am · PSYCH-UA 1\"; 10:00 am class with no earlier ticks: 15:00:30Z → 0 pushes (due 0), 15:05Z → 0. Informational: a first tick 3 min late (14:18Z) sends 0 (window is 2.5 min).",
+    "evidence": [
+      "evidence/TC-10-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only",
+    "testedAt": "2026-11-30T22:36:16Z"
+  },
+  {
+    "id": "TC-11",
+    "result": "Pass",
+    "actual": "Tick at 20:45Z with refreshGoogle=true synced the mock Google calendar (google: {\"checked\":1,\"refreshed\":1,\"failed\":0}; stored: gstudy1 \"Study group\" 2026-11-30T21:00:00+00:00 all_day=false) and sent 2 pushes (devB:Study group starts in 15 min · 4:00 pm; devA:Study group starts in 15 min · 4:00 pm); 20:55Z → 2 pushes (devB:Study group starts in 5 min · 4:00 pm; devA:Study group starts in 5 min · 4:00 pm); repeated 20:55Z → 0. reminder_log: 2 rows, kinds meeting.",
+    "evidence": [
+      "evidence/TC-11-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only",
+    "testedAt": "2026-11-30T22:36:16Z"
+  },
+  {
+    "id": "TC-12",
+    "result": "Pass",
+    "actual": "Sync (tick with refreshGoogle=true) asked Google for timeMin..timeMax = 14.00 days; stored events: gallday \"All-day offsite\" 2026-12-01T05:00:00+00:00 all_day=true; g13days \"Thirteen days out\" 2026-12-13T21:00:00+00:00 all_day=false (cancelled not stored; 15-days-ahead outside the 14-day window not stored). Pushes: cancelled-event times 20:45Z/20:55Z → 0/0; all-day around midnight ET 04:45Z/04:55Z → 0/0; 13-days-ahead 12-13 20:45Z/20:55Z → 1/1 (devA:Thirteen days out starts in 15 min · 4:00 pm; devA:Thirteen days out starts in 5 min · 4:00 pm); 15-days-ahead (from the 11-30 snapshot) 12-15 20:45Z/20:55Z → 0/0.",
+    "evidence": [
+      "evidence/TC-12-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only",
+    "testedAt": "2026-11-30T22:36:16Z"
+  },
+  {
+    "id": "TC-13",
+    "result": "Pass",
+    "actual": "Decrypted payload titles: \"Intro to Psychology starts in 15 min · 9:30 am · PSYCH-UA 1\" | \"Intro to Psychology starts in 5 min · 9:30 am · PSYCH-UA 1\" | \"Linear Algebra starts in 15 min · 1:05 pm · MATH-UA 140\"; bodies: \"Tap to open your notes for this class.\" | \"Tap to open your notes for this class.\" | \"Tap to open your notes for this class.\"; urls /class/00000000-0000-4000-8000-0000000c0001, /class/00000000-0000-4000-8000-0000000c0001, /class/00000000-0000-4000-8000-0000000c0004. Screenshot TC-13-2: the payloads delivered to the real service worker (CDP ServiceWorker.deliverPushMessage) produced notifications titled \"Intro to Psychology starts in 15 min · 9:30 am · PSYCH-UA 1\", \"Intro to Psychology starts in 5 min · 9:30 am · PSYCH-UA 1\", \"Linear Algebra starts in 15 min · 1:05 pm · MATH-UA 140\" (each read back via registration.getNotifications() right after delivery; the 15- and 5-min reminders of the same class share a tag, so the 5-min one replaces the 15-min one in the tray — 2 notifications remain at the end; the OS banner itself can't be captured headless, so the card is a rendering of those notification objects).",
+    "evidence": [
+      "evidence/TC-13-1.png",
+      "evidence/TC-13-2.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only",
+    "testedAt": "2026-11-30T22:36:16Z"
+  },
+  {
+    "id": "TC-14",
+    "result": "Pass",
+    "actual": "Titles: \"Study group starts in 15 min · 4:00 pm\" | \"Study group starts in 5 min · 4:00 pm\"; urls /, /.",
+    "evidence": [
+      "evidence/TC-14-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only",
+    "testedAt": "2026-11-30T22:36:17Z"
+  },
+  {
+    "id": "TC-15",
+    "result": "Pass",
+    "actual": "1) No LectureLoop tab: SW clients.matchAll found none → openWindow([\"http://localhost:8101/class/00000000-0000-4000-8000-0000000c0001\"]), focus calls 0; Chrome refused the synthetic openWindow (InvalidAccessError: Not allowed to open a window.) so the harness opened that URL; notification closed (0 left); page now http://localhost:8101/class/00000000-0000-4000-8000-0000000c0001 2) Tab open on / : focus() on [\"http://localhost:8101/\"], openWindow []; tab navigated (SW postMessage → router) to /class/00000000-0000-4000-8000-0000000c0001; pages 2 → 2 3) Meeting reminder, tab on the class page: focus() [\"http://localhost:8101/\"], openWindow []; tab now /; pages 2 0 page errors. Note: the OS-level click is simulated inside the service worker (no notification UI headless); focus() is recorded rather than performed.",
+    "evidence": [
+      "evidence/TC-15-1.png",
+      "evidence/TC-15-2.png",
+      "evidence/TC-15-3.png",
+      "evidence/TC-15-4.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York; PushManager.subscribe stubbed in the page to return a localhost mock-push subscription with real P-256 keys",
+    "testedAt": "2026-11-30T22:38:51Z"
+  },
+  {
+    "id": "TC-16",
+    "result": "Pass",
+    "actual": "No header → 401 {\"error\":\"Unauthorized\"}; wrong secret → 401; secret without \"Bearer \" → 401; none of these sent a push or wrote reminder_log. GET with the secret → 405 {\"error\":\"Method not allowed\"}. POST with the secret → 200 {\"now\":\"2026-11-30T14:15:00.000Z\",\"google\":{\"skipped\":\"disabled\"},\"students\":1,\"due\":1,\"claimed\":1,\"sent\":1,\"failed\":0,\"removedSubscriptions\":0} (counts only, no secret), 1 push sent.",
+    "evidence": [
+      "evidence/TC-16-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only",
+    "testedAt": "2026-11-30T22:36:17Z"
+  },
+  {
+    "id": "TC-17",
+    "result": "Pass",
+    "actual": "Tick 14:15Z with mock replies 410/404/201: HTTP 200, due=1 claimed=1 sent=1 failed=2 removed=2; remaining subscriptions: ok201 (last_used_at 2026-11-30T14:15:00+00:00). Added a device answering 500, tick 14:25Z: HTTP 200, due=1 claimed=1 sent=1 failed=1 removed=0; remaining: ok201, err500 (500 kept). Extra: with the only device failing 500 the reminder_log row was released (0 rows) and the next tick delivered it (1 push, 1 row).",
+    "evidence": [
+      "evidence/TC-17-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only",
+    "testedAt": "2026-11-30T22:36:17Z"
+  },
+  {
+    "id": "TC-18",
+    "result": "Pass",
+    "actual": "Defaults: Classes true, Meetings true. Meetings off → after reload {\"classes\":\"true\",\"meetings\":\"false\"}, on A's second device {\"classes\":\"true\",\"meetings\":\"false\"}; row {\"classes\":true,\"meetings\":false,\"updated_at\":\"2026-11-30T22:37:08.388+00:00\",\"user_id\":\"00000000-0000-4000-8000-0000000000a1\"}. Tick 14:15Z (class + meeting both at 14:30Z; A's subscribed device): 1 pushes, all class (Intro to Psychology starts in 15 min · 9:30 am · PSYCH-UA 1). Meetings on + Classes off {\"classes\":\"false\",\"meetings\":\"true\"} → tick 14:25Z: 1 pushes (Advisor meeting starts in 5 min · 9:30 am). Student B: toggles {\"classes\":\"true\",\"meetings\":\"true\"}, no settings row (null) = defaults.",
+    "evidence": [
+      "evidence/TC-18-1.png",
+      "evidence/TC-18-2.png",
+      "evidence/TC-18-3.png",
+      "evidence/TC-18-4.png",
+      "evidence/TC-18-5.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York; PushManager.subscribe stubbed in the page to return a localhost mock-push subscription with real P-256 keys",
+    "testedAt": "2026-11-30T22:37:21Z"
+  },
+  {
+    "id": "TC-19",
+    "result": "Pass",
+    "actual": "Not installed: state \"ios-install\", guide \"On iPhone and iPad, reminders work once LectureLoop is on your Home Screen (iOS 16.4 or later): Tap the Share button in Safari. Choose Add to Home Screen , then Add. Open LectureLoop from the Home Screen and turn on reminders here.\", Turn on button present: false. Standalone (Home Screen) emulated: state \"off\", button \"Turn on reminders\", guide shown: false. 0 page errors, 0 page errors.",
+    "evidence": [
+      "evidence/TC-19-1.png",
+      "evidence/TC-19-2.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only; Chromium (Playwright, headless) 390x844, time zone America/New_York; PushManager.subscribe stubbed in the page to return a localhost mock-push subscription with real P-256 keys; iPhone Safari 17.5 user agent, touch; not installed: PushManager removed; installed: display-mode standalone + navigator.standalone emulated",
+    "testedAt": "2026-11-30T22:37:28Z"
+  },
+  {
+    "id": "TC-20",
+    "result": "Pass",
+    "actual": "Manifest 200, linked in head=true; name \"LectureLoop\", short_name \"LectureLoop\", start_url /, display standalone, 4 icons; /icons/icon-192.png: HTTP 200 image/png PNG 192x192; /icons/icon-512.png: HTTP 200 image/png PNG 512x512; /icons/maskable-192.png: HTTP 200 image/png PNG 192x192; /icons/maskable-512.png: HTTP 200 image/png PNG 512x512; /icons/apple-touch-icon.png: HTTP 200 image/png PNG 180x180. /sw.js 200, registered and activated. CSP worker-src/manifest-src 'self': true/true. DevTools manifest errors [], installability errors in a normal (persistent) profile [] (the only error in Playwright's default incognito context was \"in-incognito\", which is expected), CSP console errors 0.",
+    "evidence": [
+      "evidence/TC-20-1.png",
+      "evidence/TC-20-2.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York; PushManager.subscribe stubbed in the page to return a localhost mock-push subscription with real P-256 keys",
+    "testedAt": "2026-11-30T22:38:58Z"
+  },
+  {
+    "id": "TC-21",
+    "result": "Pass",
+    "actual": "Client assets (.output/public): private key absent, cron secret absent, service role key absent, public key present in 3 file(s). Secrets read only in server-only files (*.server.ts, server API routes): src/lib/push.server.test.ts, src/lib/push.server.ts, src/routes/api/google/calendar/refresh.ts, src/routes/api/reminders/tick.ts. Subscribe used the VITE_VAPID_PUBLIC_KEY bytes: true. .env.example: # REMINDERS_CRON_SECRET. Generate with: openssl rand -hex 32 | # VITE_VAPID_PUBLIC_KEY=\"\"        # the public key (browser) | # VAPID_PUBLIC_KEY=\"\"             # the same public key (server) | # VAPID_PRIVATE_KEY=\"\"            # the private key (server only) | # VAPID_SUBJECT=\"mailto:you@example.com\" | # REMINDERS_CRON_SECRET=\"\" | # REMINDERS_TEST_MODE=1.",
+    "evidence": [
+      "evidence/TC-21-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only",
+    "testedAt": "2026-11-30T22:39:03Z"
+  },
+  {
+    "id": "TC-22",
+    "result": "Pass",
+    "actual": "As student A (authenticated, sub=A): push_subscriptions and reminder_settings return only A's row; B's subscription invisible (0 rows); inserting a subscription or settings row for B → \"new row violates row-level security policy\"; DELETE of B's subscription → DELETE 0; UPDATE of B's settings → UPDATE 0 (B still meetings=false); UPDATE on push_subscriptions → permission denied (no grant); SELECT/INSERT reminder_log → permission denied; A can insert/delete own subscription. anon: permission denied on all three tables. service_role: sees both students' subscriptions, settings and reminder_log.",
+    "evidence": [
+      "evidence/TC-22-1.png"
+    ],
+    "environment": "Local throwaway PostgreSQL 16.15 cluster (scratch directory) with the migration applied unchanged on a minimal Supabase-like stub (roles anon/authenticated/service_role, auth.users, auth.uid() from request.jwt.claims); test user ids only",
+    "testedAt": "2026-11-30T22:39:03Z"
+  },
+  {
+    "id": "TC-23",
+    "result": "Pass",
+    "actual": "16 screenshots (light/dark × desktop/390 px × off/on/denied/iOS guide). light 1280px off: state=off minContrast=5.44 (\"REMINDERS\") hScroll=false (1280/1280) clippedButtons=0; light 1280px on: state=on minContrast=4.62 (\"Reminders on for this device · 15 and 5 \") hScroll=false (1280/1280) clippedButtons=0; light 1280px denied: state=denied minContrast=4.62 (\"Before each class with saved times\") hScroll=false (1280/1280) clippedButtons=0; light 1280px ios-install: state=ios-install minContrast=4.62 (\"Before each class with saved times\") hScroll=false (1280/1280) clippedButtons=0; light 390px off: state=off minContrast=4.62 (\"Before each class with saved times\") hScroll=false (390/390) clippedButtons=0; light 390px on: state=on minContrast=4.62 (\"Reminders on for this device · 15 and 5 \") hScroll=false (390/390) clippedButtons=0; light 390px denied: state=denied minContrast=4.62 (\"Before each class with saved times\") hScroll=false (390/390) clippedButtons=0; light 390px ios-install: state=ios-install minContrast=4.62 (\"Before each class with saved times\") hScroll=false (390/390) clippedButtons=0; dark 1280px off: state=off minContrast=6.57 (\"Before each class with saved times\") hScroll=false (1280/1280) clippedButtons=0; dark 1280px on: state=on minContrast=6.57 (\"Reminders on for this device · 15 and 5 \") hScroll=false (1280/1280) clippedButtons=0; dark 1280px denied: state=denied minContrast=5.95 (\"I've allowed it — check again\") hScroll=false (1280/1280) clippedButtons=0; dark 1280px ios-install: state=ios-install minContrast=6.57 (\"Before each class with saved times\") hScroll=false (1280/1280) clippedButtons=0; dark 390px off: state=off minContrast=6.57 (\"Before each class with saved times\") hScroll=false (390/390) clippedButtons=0; dark 390px on: state=on minContrast=6.57 (\"Reminders on for this device · 15 and 5 \") hScroll=false (390/390) clippedButtons=0; dark 390px denied: state=denied minContrast=5.95 (\"I've allowed it — check again\") hScroll=false (390/390) clippedButtons=0; dark 390px ios-install: state=ios-install minContrast=6.57 (\"Before each class with saved times\") hScroll=false (390/390) clippedButtons=0. Contrast = WCAG ratio of each text element in the card against its composited background (min reported).",
+    "evidence": [
+      "evidence/TC-23-0.png",
+      "evidence/TC-23-1.png",
+      "evidence/TC-23-2.png",
+      "evidence/TC-23-3.png",
+      "evidence/TC-23-4.png",
+      "evidence/TC-23-5.png",
+      "evidence/TC-23-6.png",
+      "evidence/TC-23-7.png",
+      "evidence/TC-23-8.png",
+      "evidence/TC-23-9.png",
+      "evidence/TC-23-10.png",
+      "evidence/TC-23-11.png",
+      "evidence/TC-23-12.png",
+      "evidence/TC-23-13.png",
+      "evidence/TC-23-14.png",
+      "evidence/TC-23-15.png",
+      "evidence/TC-23-16.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York; PushManager.subscribe stubbed in the page to return a localhost mock-push subscription with real P-256 keys; 1280x900 and 390x844, light and dark theme",
+    "testedAt": "2026-11-30T22:38:30Z"
+  },
+  {
+    "id": "TC-24",
+    "result": "Pass",
+    "actual": "typecheck exit 0; bun test src: 169 pass, 0 fail (reminders.test.ts covers DST, term dates, dedupe, classes, meetings); build OK. DEPLOYMENT.md checks: generate-vapid-keys=true, VAPID env vars=true, REMINDERS_CRON_SECRET=true, migration 20261130130000=true, pg_cron=true, pg_net=true, cron.schedule every minute=true, /api/reminders/tick=true, Vault=true, .env.example VAPID=true. Regression: home Coming up card present (Google Calendar state \"disconnected\"), class page loads (\"Intro to Psychology\"), 0 page errors.",
+    "evidence": [
+      "evidence/TC-24-1.png",
+      "evidence/TC-24-2.png",
+      "evidence/TC-24-3.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8101, branch claude/push-reminders @ 0ac79c7) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; real server functions, tick route and web-push encryption; Supabase auth/REST = local in-memory mock (localhost:8102) shared by server and browser; push service = local mock (localhost:8103) recording POSTs; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York; PushManager.subscribe stubbed in the page to return a localhost mock-push subscription with real P-256 keys",
+    "testedAt": "2026-11-30T22:39:10Z"
+  }
+]
