@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-30-class-and-meeting-push-reminders            |
-| Status       | In PM review      |
+| Status       | Approved          |
 | Requested by | Product owner     |
 | Created      | 2026-11-30          |
 | Branch       | `claude/push-reminders` |
@@ -217,17 +217,37 @@ Notes for the PM:
 
 ## 9. Product manager verification
 
-| Field       | Value                          |
-| ----------- | ------------------------------ |
-| Decision    | (Approved / Changes requested) |
-| Verified by | Product manager agent          |
-| Date        |                                |
+| Field       | Value                 |
+| ----------- | --------------------- |
+| Decision    | Approved              |
+| Verified by | Product manager agent |
+| Date        | 2026-11-30            |
 
 Notes per acceptance criterion:
 
-| AC   | Met? | Notes |
-| ---- | ---- | ----- |
-| AC-1 |      |       |
+| AC    | Met? | Notes |
+| ----- | ---- | ----- |
+| AC-1  | Yes  | TC-01/02/03: `requestPermission` 0 calls on load, 1 on press; subscription saved; "Reminders on for this device" shown with Classes/Meetings toggles (TC-01-2). Deny shows clear, actionable steps plus "I've allowed it — check again" (TC-02-2). |
+| AC-2  | Yes  | TC-03/04: Turn off removes only that device; sign-out removes that device first, the other device still gets the 9:30 reminder. |
+| AC-3  | Yes  | TC-05: push reached the mock push service 51 ms after the click, only to this device; shown by the real service worker. OS banner not capturable headless; SW `getNotifications()` read-back is an acceptable proxy. |
+| AC-4  | Yes  | TC-06–10: exactly T-15 (14:15Z) and T-5 (14:25Z) for a 9:30 EST class to both devices; DST fall-back/spring-forward and term dates correct; sequential, overlapping and 5 concurrent ticks send once (unique key verified on real Postgres). |
+| AC-5  | Yes  | TC-11/12: Google event reminders at T-15/T-5; all-day, cancelled and beyond-14-day events excluded; sync refreshed by the tick. |
+| AC-6  | Yes  | TC-13/14/15: decrypted titles match exactly ("Intro to Psychology starts in 15 min · 9:30 am · PSYCH-UA 1", "Study group starts in 15 min · 4:00 pm"). Click opens the class page / home and focuses + navigates an existing tab (dispatched inside the SW headless — acceptable). The 15- and 5-min notifications share a tag, so the 5-min one replaces the 15-min one with `renotify` (it still alerts): accepted as desired behaviour, avoids a cluttered tray. |
+| AC-7  | Yes  | TC-16/17/10: 401 without/wrong secret, 405 on GET; 404/410 subscriptions deleted, 500 kept and retried. Window [now−2.5 min, now+30 s] meets "~2 minutes late"; a first tick 3+ min late skips that T-15 (the T-5 still comes) — accepted, pg_cron runs every minute. |
+| AC-8  | Yes  | TC-18: both default on; saved per student across devices; each toggle stops only its reminders. |
+| AC-9  | Yes  | TC-19/20: iOS not-installed shows a clear 3-step Add to Home Screen guide (TC-19-1), standalone shows the normal button; manifest + 192/512/maskable/apple-touch icons valid (no installability errors in a persistent profile; the incognito warning is a test-harness artefact). |
+| AC-10 | Yes  | TC-21/22: private key, cron secret and service role key absent from client assets; public key via `VITE_VAPID_PUBLIC_KEY`; RLS owner-only on subscriptions/settings, `reminder_log` service-only. |
+| AC-11 | Yes  | TC-23/24: light/dark × 1280/390 px, no horizontal scroll, min contrast 4.62; typecheck, 169 unit tests, build pass. DEPLOYMENT.md §3d documents migration, VAPID keys, Vault secret and the pg_cron + pg_net SQL, and clearly states pre-prod and prod must use the **same VAPID keys** and that the single job on lectureloop.org serves devices from both (shared DB; `reminder_log` prevents double sends). |
+
+Copy: clear and consistent throughout. Non-blocking follow-up (no change required for this
+release): the test notification body says "…before each class." — could read "…before each
+class or meeting." to match the card.
+
+Before merge/release (owner actions, already documented in §3d): run migration
+`20261130130000_push_reminders.sql`; set the five VAPID/secret env vars with identical values
+in Vercel Production and Preview; create the Vault secret and the one `cron.schedule` job
+pointing at lectureloop.org. Until the release PR reaches `main`, that job hits production code
+without the endpoint, so schedule it after release (or temporarily point it at pre-prod per §3d).
 
 ## 10. Audit trail
 
@@ -241,3 +261,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-30T18:41:06Z | Developer | Build complete | Web Push reminders (sw.js, manifest+icons, Reminders card, server fns, POST /api/reminders/tick with reminder_log dedupe and 404/410 cleanup), migration 20261130130000_push_reminders.sql, DEPLOYMENT.md 3d (VAPID, pg_cron+pg_net with Vault). typecheck, 169 unit tests, build pass |
 | 2026-11-30T22:39:29Z | Tester | Tests executed | 24 passed, 0 failed, 0 blocked; local prod build with mocked Supabase, mock push service (decrypted payloads), mock Google; RLS on local Postgres 16 |
 | 2026-11-30T22:39:29Z | Tester | Evidence generated | test-results.json, 59 evidence images, test-evidence.xlsx |
+| 2026-11-30T22:41:52Z | Product manager | Approved | AC-1..AC-11 met on 24/24 passing tests and evidence; headless proxies for TC-05/13/15/20 accepted; 2.5-min late window and shared 15/5 tag accepted; minor follow-up: test notification body to mention meetings |
