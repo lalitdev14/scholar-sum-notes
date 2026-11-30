@@ -3,11 +3,11 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-30-google-calendar-two-way-sync            |
-| Status       | Approved          |
+| Status       | PR raised |
 | Requested by | Product owner     |
 | Created      | 2026-11-30          |
 | Branch       | `claude/google-calendar-sync` |
-| PR           | (added in step 6) |
+| PR           | https://github.com/lalitdev14/scholar-sum-notes/pull/90 |
 
 Status values: Draft → Ready for build → In build → In test → In PM review → Changes requested
 → Approved → PR raised → Merged to preprod → Released.
@@ -306,3 +306,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-30T22:33:27Z | Developer | Fix after test | TC-09: time changes update the existing Google event in place (pairSlots; only slot-count difference creates/deletes). TC-11: warning toast when Google update fails; failed class syncs persisted in new class_calendar_pending table (same unrun migration) and retried by page-load/scheduler refresh; pending note with Retry until synced. 149 tests, typecheck, build pass |
 | 2026-11-30T22:38:37Z | Tester | Re-test after fix | 7cbd227: TC-09, TC-11 now Pass; regressions TC-05/06/08/10/16/18 Pass; TC-21 RLS re-run on Postgres 16 incl. class_calendar_pending Pass; totals 25 pass, 0 fail, 0 blocked; 149 unit tests pass |
 | 2026-11-30T22:40:10Z | Product manager | Approved | AC-1..AC-10 met on 7cbd227 (25/25 tests, evidence reviewed). Accepted deviations: connect via server function (bearer-token auth), narrower scopes calendar.app.created + calendar.events.readonly. Non-blocking follow-ups: last-synced time, DEPLOYMENT table list missing class_calendar_pending, email wrap at 390px. Owner: Google app unverified warning until verification; run migration before merge |
+| 2026-11-30T22:41:08Z | Release | PR raised | lalitdev14/scholar-sum-notes#90 into preprod |
