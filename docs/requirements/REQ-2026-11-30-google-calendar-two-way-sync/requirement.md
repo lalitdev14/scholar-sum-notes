@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-30-google-calendar-two-way-sync            |
-| Status       | In PM review      |
+| Status       | Approved          |
 | Requested by | Product owner     |
 | Created      | 2026-11-30          |
 | Branch       | `claude/google-calendar-sync` |
@@ -244,17 +244,52 @@ no "last synced" time is shown in the UI.
 
 ## 9. Product manager verification
 
-| Field       | Value                          |
-| ----------- | ------------------------------ |
-| Decision    | (Approved / Changes requested) |
-| Verified by | Product manager agent          |
-| Date        |                                |
+| Field       | Value                 |
+| ----------- | --------------------- |
+| Decision    | Approved              |
+| Verified by | Product manager agent |
+| Date        | 2026-11-30            |
+
+The feature does what the product owner asked for ("sync Google Calendar to keep track of
+meetings and classes", two-way): classes go into a dedicated "LectureLoop classes" calendar and
+the student's Google meetings show next to their classes in "Coming up". Evidence: 25/25 test
+cases pass (23 in the first run on e013340; TC-09 and TC-11 failed and pass on 7cbd227, with
+regressions TC-05/06/08/10/16/18/21 re-run), 149 unit tests, typecheck and build pass. I
+reviewed the screenshots for connect, connected card, Coming up (Google badge, All day, Class
+items), disconnect dialog, reconnect banner, pending-sync note, and light/dark at 1280 px and
+390 px.
 
 Notes per acceptance criterion:
 
-| AC   | Met? | Notes |
-| ---- | ---- | ----- |
-| AC-1 |      |       |
+| AC    | Met? | Notes |
+| ----- | ---- | ----- |
+| AC-1  | Yes  | TC-01–04. Consent opens with `access_type=offline&prompt=consent`, separate from sign-in, and returns to "Google Calendar connected · <email>" with a toast; deny shows "access was cancelled or denied. Nothing was saved." and nothing is stored; tampered state or CSRF is rejected. **Accepted deviations:** (a) connect starts from a server function, not a `/api/google/calendar/connect` route. Section 6 said "server functions/routes", and the server function carries the user's bearer token, so the state is bound to the user. The callback is still a route. (b) The scopes are `calendar.app.created` + `calendar.events.readonly`, not `calendar.events` + `calendar.readonly`. AC-1 allows an "equivalent minimal set", and this set gives LectureLoop less access: it can only write to the calendar it created and can only read other events. The Connect button is on the home card; the account menu and mobile menu link to it, which matches "e.g." in the scope. |
+| AC-2  | Yes  | TC-05–07. One "LectureLoop classes" calendar (America/New_York). Event titles are "<Subject> (<Code>)" with a weekly RRULE and UNTIL at the term end, 23:59:59 New York time; there is no UNTIL when the term dates are unknown. A class with different times on different days gets one event per time slot. That is a correct way to show it. |
+| AC-3  | Yes  | TC-08–11. Save creates the event; a time change updates the same event (fixed in 7cbd227); clearing times or removing the class deletes the event. A Google failure never blocks the save. It shows a warning toast and is retried automatically. |
+| AC-4  | Yes  | TC-12–15. Primary calendar, next 14 days, merged in time order under day headings; "Google" badge vs "Class" badge; all-day events show "All day"; cancelled events are hidden; LectureLoop's own events are not duplicated; class items link to the class; "Next lecture" stays classes-only. |
+| AC-5  | Yes  | TC-16–17. Auto refresh on load only when the data is more than 5 minutes old; manual Refresh; the scheduler endpoint returns 401 without the secret and refreshes stale connections with it. No "last synced" time is shown. The AC doesn't ask for one; see follow-up 1. |
+| AC-6  | Yes  | TC-18–19. The dialog copy is clear and the "Also delete the "LectureLoop classes" calendar" checkbox is unticked by default. Disconnect revokes the token and deletes the stored tokens, mappings, events and pending rows. Revoke HTTP 400 is treated as already revoked, which is fine. |
+| AC-7  | Yes  | TC-20–21. No token in responses, storage, cookies, HTML or logs; tokens are encrypted with AES-256-GCM. On real Postgres, the connections table and `class_calendar_pending` give permission denied to `authenticated`, and students see only their own events. |
+| AC-8  | Yes  | TC-11, TC-22. Revoked access shows "Google Calendar access was revoked or has expired. Reconnect to keep syncing."; when Google can't be reached, the card shows "Couldn't reach Google Calendar. Try again, or reconnect."; classes, the countdown and notes keep working, and Reconnect restores the sync. The pending note "Some classes couldn't sync to Google · Retry" is clear. |
+| AC-9  | Yes  | TC-23–24. Light/dark at 1280 px and 390 px with no horizontal scroll; long titles wrap. Typecheck, unit tests (RRULE, merge/sort, crypto round-trip, slot pairing, sync with mocks) and build pass. The new pending note was captured in light at 1280 px only. It uses the same theme tokens, so this doesn't block. |
+| AC-10 | Yes  | TC-25. DEPLOYMENT.md §3c and `.env.example` cover the Calendar API, consent scopes, test users, verification, the OAuth client, the four redirect URIs, env vars, the migration and the scheduler. |
+
+**Copy:** Clear and consistent. The button and banner text are the same as in the ACs, and
+the disconnect dialog says what is removed and that classes and notes stay. No changes needed.
+
+**Release note (product owner, not a code change):** the Google Cloud app is set to _In
+production_ but is not verified yet. Until Google verifies it, students see Google's
+"unverified app" warning on the consent screen and the 100-user cap applies. The product owner
+knows this, and verification itself is out of scope (section 3). Before merge, run the migration,
+which now also creates `class_calendar_pending`, and set the env vars in Vercel.
+
+**Follow-ups (do not block the merge):**
+
+1. Consider showing "Updated <n> min ago" next to Refresh so students can tell how fresh the
+   meeting list is.
+2. DEPLOYMENT.md §3c lists the tables the migration adds but not `class_calendar_pending` (added in
+   the fix). Running the whole file creates it anyway; update the sentence when convenient.
+3. At 390 px a long email breaks mid-word in "Google Calendar connected · …" (cosmetic).
 
 ## 10. Audit trail
 
@@ -270,3 +305,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-30T18:51:33Z | Tester | Evidence generated | test-evidence.xlsx with 25 results and 73 evidence images in evidence/ |
 | 2026-11-30T22:33:27Z | Developer | Fix after test | TC-09: time changes update the existing Google event in place (pairSlots; only slot-count difference creates/deletes). TC-11: warning toast when Google update fails; failed class syncs persisted in new class_calendar_pending table (same unrun migration) and retried by page-load/scheduler refresh; pending note with Retry until synced. 149 tests, typecheck, build pass |
 | 2026-11-30T22:38:37Z | Tester | Re-test after fix | 7cbd227: TC-09, TC-11 now Pass; regressions TC-05/06/08/10/16/18 Pass; TC-21 RLS re-run on Postgres 16 incl. class_calendar_pending Pass; totals 25 pass, 0 fail, 0 blocked; 149 unit tests pass |
+| 2026-11-30T22:40:10Z | Product manager | Approved | AC-1..AC-10 met on 7cbd227 (25/25 tests, evidence reviewed). Accepted deviations: connect via server function (bearer-token auth), narrower scopes calendar.app.created + calendar.events.readonly. Non-blocking follow-ups: last-synced time, DEPLOYMENT table list missing class_calendar_pending, email wrap at 390px. Owner: Google app unverified warning until verification; run migration before merge |
