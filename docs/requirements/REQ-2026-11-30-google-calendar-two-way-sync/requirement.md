@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-30-google-calendar-two-way-sync            |
-| Status       | In test           |
+| Status       | In PM review      |
 | Requested by | Product owner     |
 | Created      | 2026-11-30          |
 | Branch       | `claude/google-calendar-sync` |
@@ -206,7 +206,24 @@ unavailable/disconnected/connected/reconnect), `gcal-invite`, `gcal-connect`, `g
 
 | Total | Pass | Fail | Blocked | Evidence             |
 | ----- | ---- | ---- | ------- | -------------------- |
-| 25    | 23   | 2    | 0       | `test-evidence.xlsx` |
+| 25    | 25   | 0    | 0       | `test-evidence.xlsx` |
+
+**Re-test after fix 7cbd227 (2026-11-30):** TC-09 and TC-11 (failed in the first run) now pass;
+regressions TC-05, TC-06, TC-08, TC-10, TC-16, TC-18 re-run and pass; TC-21 re-run on real
+PostgreSQL 16 with the updated migration (new `class_calendar_pending`: permission denied for
+authenticated/anon on select/insert/delete, service role only). `bun run typecheck` and
+`bun test src` (149 pass) pass; production build rebuilt from 7cbd227. Re-run cases carry
+`"retest"` in `test-results.json`; the other 16 results are from the first run (e013340).
+
+- **TC-09:** changing Mon/Wed 9:30 → 11:00–12:15 makes one `PUT …/events/ev1` (same id), no
+  insert/delete; the event has the new times and the mapping points at the same id. A days-only
+  change is also a PUT.
+- **TC-11:** with Google writes returning 500 the save succeeds with the toast "Saved your class
+  times for Intro to Psychology. Couldn't update Google Calendar — we'll retry"; a
+  `class_calendar_pending` row is stored; on the next home loads the events read succeeds but
+  `gcal-pending-note` ("Some classes couldn't sync to Google · Retry", `data-pending=1`) stays;
+  once Google recovers, a plain page reload (automatic refresh, no button) retries the PUT,
+  applies the new times, clears the pending row and hides the note.
 
 Environment: local production build (`node .output/server/index.mjs`, port 8099) with the real
 server functions and API routes; Google OAuth + Calendar v3 served by a local mock server
@@ -214,20 +231,10 @@ server functions and API routes; Google OAuth + Calendar v3 served by a local mo
 REST served by a local in-memory mock shared by the server (service role) and the browser;
 Chromium (Playwright), time zone America/New_York, 1280 px and 390 px, light and dark. RLS
 (TC-21) was tested on a real local PostgreSQL 16 with the migration applied unchanged on
-Supabase-like roles. Unit tests: `bun test src` 138 pass. Test accounts and mock data only.
+Supabase-like roles. Test accounts and mock data only.
 
-**Failures (back to the developer):**
-
-- **TC-09 (AC-3)** — changing a class's *times* deletes the old Google event and inserts a new one
-  (new `google_event_id`) instead of updating the existing event, because events are keyed by
-  time slot (`start-end`). The end state is correct (one event, new times, no duplicate);
-  changing only the days at the same time does update in place (PUT).
-- **TC-11 (AC-3/AC-8)** — when Google fails on the class-event write, the save succeeds with no
-  warning, and the connection is marked `error`; but the next home-page load runs the automatic
-  events refresh, which succeeds (reads work) and resets the status to `connected`. The sync
-  problem then disappears from the UI while the Google event keeps the old times; the automatic
-  refresh does not retry class sync, so the change is applied only by a manual Refresh (verified)
-  or another save.
+First run (e013340): 23 pass, 2 fail (TC-09 time change re-created the event; TC-11 Google write
+failure not surfaced and not retried automatically) — both fixed in 7cbd227.
 
 Observations (not failures): the Connect button is on the home "Coming up" card under "Next
 lecture" (account/mobile menu links to it); the connect start is a server function, not the
@@ -262,3 +269,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-30T18:51:32Z | Tester | Tests executed | 25 run on local production build with mocked Google + Supabase (RLS on real local Postgres 16): 23 passed, 2 failed (TC-09 time change re-creates event instead of updating; TC-11 Google write failure not surfaced and not retried by auto refresh) |
 | 2026-11-30T18:51:33Z | Tester | Evidence generated | test-evidence.xlsx with 25 results and 73 evidence images in evidence/ |
 | 2026-11-30T22:33:27Z | Developer | Fix after test | TC-09: time changes update the existing Google event in place (pairSlots; only slot-count difference creates/deletes). TC-11: warning toast when Google update fails; failed class syncs persisted in new class_calendar_pending table (same unrun migration) and retried by page-load/scheduler refresh; pending note with Retry until synced. 149 tests, typecheck, build pass |
+| 2026-11-30T22:38:37Z | Tester | Re-test after fix | 7cbd227: TC-09, TC-11 now Pass; regressions TC-05/06/08/10/16/18 Pass; TC-21 RLS re-run on Postgres 16 incl. class_calendar_pending Pass; totals 25 pass, 0 fail, 0 blocked; 149 unit tests pass |

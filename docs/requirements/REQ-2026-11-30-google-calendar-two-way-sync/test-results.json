@@ -47,23 +47,25 @@
   {
     "id": "TC-05",
     "result": "Pass",
-    "actual": "After consent: 1 calendars.insert (\"LectureLoop classes\", timeZone America/New_York); 2 events.insert in it: \"Intro to Psychology (PSYCH-UA 1)\" 2027-01-20T09:30:00→10:45:00 America/New_York RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270511T035959Z; \"Data Structures (CSCI-UA 102)\" 2027-01-21T14:00:00→15:15:00 America/New_York RRULE:FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20270511T035959Z. No event for \"Ethics Seminar\" (no saved times). Term 2027-01-20 (Wed)…2027-05-10: Mon/Wed class starts Wed 2027-01-20, Tue/Thu class starts Thu 2027-01-21. 0 page errors.",
+    "actual": "RE-RUN regression after fix 7cbd227: After consent: 1 calendars.insert (\"LectureLoop classes\", timeZone America/New_York); 2 events.insert in it: \"Intro to Psychology (PSYCH-UA 1)\" 2027-01-20T09:30:00→10:45:00 America/New_York RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270511T035959Z; \"Data Structures (CSCI-UA 102)\" 2027-01-21T14:00:00→15:15:00 America/New_York RRULE:FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20270511T035959Z. No event for \"Ethics Seminar\" (no saved times). Term 2027-01-20 (Wed)…2027-05-10: Mon/Wed class starts Wed 2027-01-20, Tue/Thu class starts Thu 2027-01-21. 0 page errors.",
     "evidence": [
       "evidence/TC-05-1.png",
       "evidence/TC-05-2.png"
     ],
-    "environment": "Local production build (node .output/server/index.mjs on localhost:8099, branch claude/google-calendar-sync @ e013340); real server functions and API routes; Google OAuth + Calendar v3 served by a local mock (localhost:8199, via GOOGLE_*_BASE_URL); Supabase auth/REST served by a local in-memory mock (localhost:8198) shared by server (service role) and browser; Chromium 1280x900, time zone America/New_York; test student accounts only",
-    "testedAt": "2026-11-30T18:36:39Z"
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8099, branch claude/google-calendar-sync @ 7cbd227); real server functions and API routes; Google OAuth + Calendar v3 served by a local mock (localhost:8199, via GOOGLE_*_BASE_URL); Supabase auth/REST served by a local in-memory mock (localhost:8198) shared by server (service role) and browser; Chromium 1280x900, time zone America/New_York; test student accounts only",
+    "testedAt": "2026-11-30T22:36:14Z",
+    "retest": "Re-run after developer fix 7cbd227"
   },
   {
     "id": "TC-06",
     "result": "Pass",
-    "actual": "Psych: RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270511T035959Z; CS: RRULE:FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20270511T035959Z; Friday class (no term dates): RRULE:FREQ=WEEKLY;BYDAY=FR (no UNTIL), first instance 2026-12-04T11:00:00 (a Friday). UNTIL 20270511T035959Z = 2027-05-10 23:59:59 New York (EDT). Day mapping 0=Mon honoured (MO,WE / TU,TH / FR). Unit tests src/lib/google-calendar.test.ts: 19 pass 0 fail (exit 0). 0 page errors.",
+    "actual": "RE-RUN regression after fix 7cbd227: Psych: RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270511T035959Z; CS: RRULE:FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20270511T035959Z; Friday class (no term dates): RRULE:FREQ=WEEKLY;BYDAY=FR (no UNTIL), first instance 2026-12-04T11:00:00 (a Friday). UNTIL 20270511T035959Z = 2027-05-10 23:59:59 New York (EDT). Day mapping 0=Mon honoured (MO,WE / TU,TH / FR). Unit tests src/lib/google-calendar.test.ts: 24 pass 0 fail (exit 0). 0 page errors.",
     "evidence": [
       "evidence/TC-06-1.png"
     ],
-    "environment": "Local production build (node .output/server/index.mjs on localhost:8099, branch claude/google-calendar-sync @ e013340); real server functions and API routes; Google OAuth + Calendar v3 served by a local mock (localhost:8199, via GOOGLE_*_BASE_URL); Supabase auth/REST served by a local in-memory mock (localhost:8198) shared by server (service role) and browser; Chromium 1280x900, time zone America/New_York; test student accounts only",
-    "testedAt": "2026-11-30T18:36:44Z"
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8099, branch claude/google-calendar-sync @ 7cbd227); real server functions and API routes; Google OAuth + Calendar v3 served by a local mock (localhost:8199, via GOOGLE_*_BASE_URL); Supabase auth/REST served by a local in-memory mock (localhost:8198) shared by server (service role) and browser; Chromium 1280x900, time zone America/New_York; test student accounts only",
+    "testedAt": "2026-11-30T22:36:19Z",
+    "retest": "Re-run after developer fix 7cbd227"
   },
   {
     "id": "TC-07",
@@ -78,51 +80,56 @@
   {
     "id": "TC-08",
     "result": "Pass",
-    "actual": "Class \"Ethics Seminar\" (no times) → section picker → \"Enter times manually\" Tue 10:00–11:15 → Save. Section saved (meetings [{\"day\":1,\"start\":600,\"end\":675}]); during the save: 1 events.insert into lc-cal-1@group.calendar.google.com: \"Ethics Seminar (PHIL-UA 5)\" 2026-12-01T10:00:00–11:15:00 America/New_York, RRULE:FREQ=WEEKLY;BYDAY=TU; mapping row stored (slot 600-675 → ev3). 0 page errors.",
+    "actual": "RE-RUN regression after fix 7cbd227: Class \"Ethics Seminar\" (no times) → section picker → \"Enter times manually\" Tue 10:00–11:15 → Save. Section saved (meetings [{\"day\":1,\"start\":600,\"end\":675}]); during the save: 1 events.insert into lc-cal-1@group.calendar.google.com: \"Ethics Seminar (PHIL-UA 5)\" 2026-12-01T10:00:00–11:15:00 America/New_York, RRULE:FREQ=WEEKLY;BYDAY=TU; mapping row stored (slot 600-675 → ev3). 0 page errors.",
     "evidence": [
       "evidence/TC-08-1.png",
       "evidence/TC-08-2.png",
       "evidence/TC-08-3.png"
     ],
-    "environment": "Local production build (node .output/server/index.mjs on localhost:8099, branch claude/google-calendar-sync @ e013340); real server functions and API routes; Google OAuth + Calendar v3 served by a local mock (localhost:8199, via GOOGLE_*_BASE_URL); Supabase auth/REST served by a local in-memory mock (localhost:8198) shared by server (service role) and browser; Chromium 1280x900, time zone America/New_York; test student accounts only",
-    "testedAt": "2026-11-30T18:38:25Z"
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8099, branch claude/google-calendar-sync @ 7cbd227); real server functions and API routes; Google OAuth + Calendar v3 served by a local mock (localhost:8199, via GOOGLE_*_BASE_URL); Supabase auth/REST served by a local in-memory mock (localhost:8198) shared by server (service role) and browser; Chromium 1280x900, time zone America/New_York; test student accounts only",
+    "testedAt": "2026-11-30T22:36:31Z",
+    "retest": "Re-run after developer fix 7cbd227"
   },
   {
     "id": "TC-09",
-    "result": "Fail",
-    "actual": "Before: event ev1 Mon/Wed 09:30. Saved Mon/Wed 11:00–12:15 → calls: GET calendars/lc-cal-1@group.calendar.google.com, POST lc-cal-1@group.calendar.google.com/events, DELETE events/ev1. Result: 1 event for the class in the LectureLoop calendar (ev3 \"Intro to Psychology (PSYCH-UA 1)\" 2027-01-20T11:00:00→12:15:00 RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270511T035959Z), so no duplicate is left, but the old event was deleted and a new one inserted (new google_event_id) because the implementation keys events by time slot (\"start-end\" minutes). Changing only the days at the same time does update in place (PUT on the same id: 1 PUT, 1 event, RRULE:FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20270511T035959Z). 0 page errors. ISSUES: time change was done as events.insert of a NEW event (1 insert, id ev3) + events.delete of the old event ev1 (1 delete), not an update (patch/update) of the same google_event_id (0 PUT/PATCH)",
+    "result": "Pass",
+    "actual": "RE-TEST (7cbd227): before ev1 Mon/Wed 09:30–10:45. Saved Mon/Wed 11:00–12:15 → calls: GET calendars/lc-cal-1@group.calendar.google.com, PUT events/ev1 — a single PUT on the same event id ev1, no events.insert, no events.delete. Event now ev1 \"Intro to Psychology (PSYCH-UA 1)\" 2027-01-20T11:00:00→12:15:00 RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270511T035959Z; mapping 660-735→ev1; toast [\"Saved your class times for Intro to Psychology\"]. Extra: changing days only (Tue/Thu) also a PUT on ev1 (GET, PUT). 0 page errors. (First run 2026-11-30T18:38:40Z: Fail.)",
     "evidence": [
       "evidence/TC-09-1.png",
       "evidence/TC-09-2.png",
       "evidence/TC-09-3.png"
     ],
-    "environment": "Local production build (node .output/server/index.mjs on localhost:8099, branch claude/google-calendar-sync @ e013340); real server functions and API routes; Google OAuth + Calendar v3 served by a local mock (localhost:8199, via GOOGLE_*_BASE_URL); Supabase auth/REST served by a local in-memory mock (localhost:8198) shared by server (service role) and browser; Chromium 1280x900, time zone America/New_York; test student accounts only",
-    "testedAt": "2026-11-30T18:38:40Z"
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8099, branch claude/google-calendar-sync @ 7cbd227); real server functions and API routes; Google OAuth + Calendar v3 served by a local mock (localhost:8199, via GOOGLE_*_BASE_URL); Supabase auth/REST served by a local in-memory mock (localhost:8198) shared by server (service role) and browser; Chromium 1280x900, time zone America/New_York; test student accounts only",
+    "testedAt": "2026-11-30T22:35:43Z",
+    "retest": "Re-run after developer fix 7cbd227"
   },
   {
     "id": "TC-10",
     "result": "Pass",
-    "actual": "Clear times (section-clear) on class 1 → DELETE ev1 (1). Removing class 2 from the dashboard (\"Remove class\") → DELETE ev2 answered 404 by the mock (event already gone) and tolerated: toast [\"Class removed from your dashboard\"], connection status stays \"connected\". Mapping rows left: 0; events left in the LectureLoop calendar: 0. 0 page errors.",
+    "actual": "RE-RUN regression after fix 7cbd227: Clear times (section-clear) on class 1 → DELETE ev1 (1). Removing class 2 from the dashboard (\"Remove class\") → DELETE ev2 answered 404 by the mock (event already gone) and tolerated: toast [\"Class removed from your dashboard\"], connection status stays \"connected\". Mapping rows left: 0; events left in the LectureLoop calendar: 0. 0 page errors.",
     "evidence": [
       "evidence/TC-10-1.png",
       "evidence/TC-10-2.png",
       "evidence/TC-10-3.png",
       "evidence/TC-10-4.png"
     ],
-    "environment": "Local production build (node .output/server/index.mjs on localhost:8099, branch claude/google-calendar-sync @ e013340); real server functions and API routes; Google OAuth + Calendar v3 served by a local mock (localhost:8199, via GOOGLE_*_BASE_URL); Supabase auth/REST served by a local in-memory mock (localhost:8198) shared by server (service role) and browser; Chromium 1280x900, time zone America/New_York; test student accounts only",
-    "testedAt": "2026-11-30T18:38:58Z"
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8099, branch claude/google-calendar-sync @ 7cbd227); real server functions and API routes; Google OAuth + Calendar v3 served by a local mock (localhost:8199, via GOOGLE_*_BASE_URL); Supabase auth/REST served by a local in-memory mock (localhost:8198) shared by server (service role) and browser; Chromium 1280x900, time zone America/New_York; test student accounts only",
+    "testedAt": "2026-11-30T22:36:47Z",
+    "retest": "Re-run after developer fix 7cbd227"
   },
   {
     "id": "TC-11",
-    "result": "Fail",
-    "actual": "Mock Calendar API returns 500 on writes. Saved Mon/Wed 11:00–12:15 for Intro to Psychology: picker closed normally, section saved in LectureLoop (meetings start 660 min), toasts [\"Saved your class times for Intro to Psychology\"]; no crash. Right after the save the connection row had status \"error\", but opening the home page ran the automatic events refresh (calls: GET primary/events), which succeeded (reads still work) and reset the status to \"connected\": home shows data-gcal-state=connected, no warning or sync-problem indication, while the Google event still has the OLD time (2027-01-20T09:30:00); the automatic refresh does not retry class sync.  After the mock recovered, manual Refresh (visible) re-synced: event now ev3 \"Intro to Psychology (PSYCH-UA 1)\" 2027-01-20T11:00:00→12:15:00 RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270511T035959Z; state connected. 0 page errors. ISSUES: no non-blocking warning on save and the sync problem is no longer shown once the home page auto-refresh succeeds, although the Google event still has the old time; only a manual Refresh (or another save) applies the change",
+    "result": "Pass",
+    "actual": "RE-TEST (7cbd227): 1) Calendar writes → 500. Save Mon/Wed 11:00–12:15: section saved (start 660); toasts [\"Saved your class times for Intro to Psychology. Couldn't update Google Calendar — we'll retry\"]; calls GET lc-cal-1%40group.calendar.google.com, PUT ev1; class_calendar_pending rows: [{\"class\":\"1\",\"attempts\":1}]; connection status error | 2) Home load (writes still 500, reads OK): calls GET /calendars/lc-cal-1@group.calendar.google.com, PUT /calendars/lc-cal-1@group.calendar.google.com/events/ev1, GET /calendars/primary/events; state=connected; gcal-pending-note visible=true \"Some classes couldn't sync to Google · Retry\" data-pending=1; pending attempts 2; Google event still 2027-01-20T09:30:00 | 3) Another reload, still failing: note visible=true | 4) Google recovered → page reload (automatic refresh, no button): calls GET /calendars/lc-cal-1@group.calendar.google.com, PUT /calendars/lc-cal-1@group.calendar.google.com/events/ev1, GET /calendars/primary/events; event now ev1 \"Intro to Psychology (PSYCH-UA 1)\" 2027-01-20T11:00:00→12:15:00 RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270511T035959Z; pending rows 0; note visible=false; state=connected. 0 page errors. (First run 2026-11-30T18:40:43Z: Fail.)",
     "evidence": [
       "evidence/TC-11-1.png",
       "evidence/TC-11-2.png",
-      "evidence/TC-11-3.png"
+      "evidence/TC-11-3.png",
+      "evidence/TC-11-4.png"
     ],
-    "environment": "Local production build (node .output/server/index.mjs on localhost:8099, branch claude/google-calendar-sync @ e013340); real server functions and API routes; Google OAuth + Calendar v3 served by a local mock (localhost:8199, via GOOGLE_*_BASE_URL); Supabase auth/REST served by a local in-memory mock (localhost:8198) shared by server (service role) and browser; Chromium 1280x900, time zone America/New_York; test student accounts only",
-    "testedAt": "2026-11-30T18:40:43Z"
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8099, branch claude/google-calendar-sync @ 7cbd227); real server functions and API routes; Google OAuth + Calendar v3 served by a local mock (localhost:8199, via GOOGLE_*_BASE_URL); Supabase auth/REST served by a local in-memory mock (localhost:8198) shared by server (service role) and browser; Chromium 1280x900, time zone America/New_York; test student accounts only",
+    "testedAt": "2026-11-30T22:36:03Z",
+    "retest": "Re-run after developer fix 7cbd227"
   },
   {
     "id": "TC-12",
@@ -170,14 +177,15 @@
   {
     "id": "TC-16",
     "result": "Pass",
-    "actual": "last sync 2 min ago → reload → events.list calls: 0. last sync 10 min ago → reload → events.list calls: 1; last_synced_at now 2026-11-30T18:42:38.124Z. Refresh click → events.list calls: 1; \"New meeting\" shown: true; last_synced_at 2026-11-30T18:42:38.124Z → 2026-11-30T18:42:41.462Z; toast [\"Google Calendar refreshed\"]. (No last-synced time is displayed in the UI; the stored last_synced_at advances.) 0 page errors.",
+    "actual": "RE-RUN regression after fix 7cbd227: last sync 2 min ago → reload → events.list calls: 0. last sync 10 min ago → reload → events.list calls: 1; last_synced_at now 2026-11-30T22:36:56.776Z. Refresh click → events.list calls: 1; \"New meeting\" shown: true; last_synced_at 2026-11-30T22:36:56.776Z → 2026-11-30T22:37:00.165Z; toast [\"Google Calendar refreshed\"]. (No last-synced time is displayed in the UI; the stored last_synced_at advances.) 0 page errors.",
     "evidence": [
       "evidence/TC-16-1.png",
       "evidence/TC-16-2.png",
       "evidence/TC-16-3.png"
     ],
-    "environment": "Local production build (node .output/server/index.mjs on localhost:8099, branch claude/google-calendar-sync @ e013340); real server functions and API routes; Google OAuth + Calendar v3 served by a local mock (localhost:8199, via GOOGLE_*_BASE_URL); Supabase auth/REST served by a local in-memory mock (localhost:8198) shared by server (service role) and browser; Chromium 1280x900, time zone America/New_York; test student accounts only",
-    "testedAt": "2026-11-30T18:42:43Z"
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8099, branch claude/google-calendar-sync @ 7cbd227); real server functions and API routes; Google OAuth + Calendar v3 served by a local mock (localhost:8199, via GOOGLE_*_BASE_URL); Supabase auth/REST served by a local in-memory mock (localhost:8198) shared by server (service role) and browser; Chromium 1280x900, time zone America/New_York; test student accounts only",
+    "testedAt": "2026-11-30T22:37:02Z",
+    "retest": "Re-run after developer fix 7cbd227"
   },
   {
     "id": "TC-17",
@@ -192,14 +200,15 @@
   {
     "id": "TC-18",
     "result": "Pass",
-    "actual": "Disconnect → dialog \"Disconnect Google Calendar? LectureLoop will stop syncing, remove its access to your Google account and delete the Google events it copied. Your classes and notes stay as they are. Also delete the \"LectureLoop classes\" calendar fr…\" with checkbox (default unchecked). Confirm without ticking → calls: POST /revoke (revoke with the stored refresh token); no calendars.delete (calendar kept). before: connections=1, calendar_events=1, class_calendar_events=2 → after: connections=0, calendar_events=0, class_calendar_events=0; calendar still in Google: true. Toast [\"Google Calendar disconnected\"]; card data-gcal-state=disconnected with \"Connect Google Calendar\"; \"Coming up\" shows classes only (8 class items, 0 Google). A later class-time save made 0 Google calls. 0 page errors.",
+    "actual": "RE-RUN regression after fix 7cbd227: Disconnect → dialog \"Disconnect Google Calendar? LectureLoop will stop syncing, remove its access to your Google account and delete the Google events it copied. Your classes and notes stay as they are. Also delete the \"LectureLoop classes\" calendar fr…\" with checkbox (default unchecked). Confirm without ticking → calls: POST /revoke (revoke with the stored refresh token); no calendars.delete (calendar kept). before: connections=1, calendar_events=1, class_calendar_events=2 → after: connections=0, calendar_events=0, class_calendar_events=0; calendar still in Google: true. Toast [\"Google Calendar disconnected\"]; card data-gcal-state=disconnected with \"Connect Google Calendar\"; \"Coming up\" shows classes only (8 class items, 0 Google). A later class-time save made 0 Google calls. 0 page errors.",
     "evidence": [
       "evidence/TC-18-1.png",
       "evidence/TC-18-2.png",
       "evidence/TC-18-3.png"
     ],
-    "environment": "Local production build (node .output/server/index.mjs on localhost:8099, branch claude/google-calendar-sync @ e013340); real server functions and API routes; Google OAuth + Calendar v3 served by a local mock (localhost:8199, via GOOGLE_*_BASE_URL); Supabase auth/REST served by a local in-memory mock (localhost:8198) shared by server (service role) and browser; Chromium 1280x900, time zone America/New_York; test student accounts only",
-    "testedAt": "2026-11-30T18:44:50Z"
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8099, branch claude/google-calendar-sync @ 7cbd227); real server functions and API routes; Google OAuth + Calendar v3 served by a local mock (localhost:8199, via GOOGLE_*_BASE_URL); Supabase auth/REST served by a local in-memory mock (localhost:8198) shared by server (service role) and browser; Chromium 1280x900, time zone America/New_York; test student accounts only",
+    "testedAt": "2026-11-30T22:37:16Z",
+    "retest": "Re-run after developer fix 7cbd227"
   },
   {
     "id": "TC-19",
@@ -227,12 +236,13 @@
   {
     "id": "TC-21",
     "result": "Pass",
-    "actual": "Method: real Postgres RLS test (psql). As student A (authenticated): SELECT google_calendar_connections → \"permission denied\" (no grants, RLS on, no policies; stronger than \"no rows\"); SELECT calendar_events → only A's 1 row (B's row hidden); SELECT class_calendar_events → permission denied; INSERT/UPDATE/DELETE on calendar_events → permission denied; my_google_calendar_status() → one row for A only with google_email, status, last_synced_at, connected_at (no token columns). As anon: calendar_events and the status function → permission denied. Service role reads all rows (only encrypted values stored). Server function getGoogleCalendar (TC-20 HAR) returns status {configured, connected, status, email, lastSyncedAt, message} + events; no token fields.",
+    "actual": "RE-TEST with the updated migration (7cbd227, adds class_calendar_pending). Method: real Postgres RLS test (psql). As student A (authenticated): SELECT google_calendar_connections → \"permission denied\" (no grants, RLS on, no policies; stronger than \"no rows\"); SELECT calendar_events → only A's 1 row (B's row hidden); SELECT class_calendar_events → permission denied; SELECT/INSERT/DELETE class_calendar_pending → permission denied (server-only, like class_calendar_events); INSERT/UPDATE/DELETE on calendar_events → permission denied; my_google_calendar_status() → one row for A only with google_email, status, last_synced_at, connected_at (no token columns). As anon: calendar_events, class_calendar_pending and the status function → permission denied. Service role reads all rows (incl. 2 pending rows) (only encrypted values stored). Server function getGoogleCalendar (TC-20 HAR) returns status {configured, connected, status, email, lastSyncedAt, message} + events; no token fields.",
     "evidence": [
       "evidence/TC-21-1.png"
     ],
     "environment": "Local PostgreSQL 16.15 (real RLS/grants) with Supabase-like stub roles and auth.uid(); migration 20261130120000_google_calendar.sql applied unchanged; psql sessions with SET ROLE authenticated + request.jwt.claims sub = student A",
-    "testedAt": "2026-11-30T18:48:02Z"
+    "testedAt": "2026-11-30T22:37:50Z",
+    "retest": "Re-run after developer fix 7cbd227"
   },
   {
     "id": "TC-22",
