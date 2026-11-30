@@ -236,4 +236,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-30T18:17:09Z | Test master | Test cases written | 25 cases covering AC-1..AC-10 |
 | 2026-11-30T18:28:09Z | Developer | Build complete | Google OAuth (offline, signed state+CSRF cookie), AES-GCM encrypted tokens, LectureLoop classes calendar with weekly RRULE events synced on section save/clear/class removal, 14-day primary events in home Coming up card, refresh endpoint + refreshGoogleEventsForUser, disconnect/reconnect UI; migration 20261130120000_google_calendar.sql; typecheck, 138 tests and build pass |
 | 2026-11-30T18:51:32Z | Tester | Tests executed | 25 run on local production build with mocked Google + Supabase (RLS on real local Postgres 16): 23 passed, 2 failed (TC-09 time change re-creates event instead of updating; TC-11 Google write failure not surfaced and not retried by auto refresh) |
-| 2026-11-30T18:51:33Z | Tester | Evidence generated | test-evidence.xlsx with 25 results and 74 evidence images in evidence/ |
+| 2026-11-30T18:51:33Z | Tester | Evidence generated | test-evidence.xlsx with 25 results and 73 evidence images in evidence/ |
