@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-30-class-and-meeting-push-reminders            |
-| Status       | Ready for build   |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-11-30          |
 | Branch       | `claude/push-reminders` |
@@ -89,7 +89,104 @@ computer, even when LectureLoop isn't open.
 
 ## 7. Build summary (developer)
 
-What was changed and how each acceptance criterion is met.
+**New files**
+
+- `supabase/migrations/20261130130000_push_reminders.sql` — additive: `push_subscriptions`
+  (endpoint unique; RLS select/insert/delete own; grants SELECT/INSERT/DELETE to
+  `authenticated`), `reminder_settings` (user_id PK, `classes`/`meetings` default true; RLS
+  select/insert/update own), `reminder_log` (unique `(user_id, kind, ref_id, starts_at,
+  offset_min)`, kind 'class'|'meeting', offset 5|15; RLS on, no policies, no grants: service role
+  only). **Product owner must run it in Supabase before merge.**
+- `src/lib/reminders.ts` — pure, client-safe: `computeDueReminders({classes, events, settings,
+  now})`, `isReminderDue` (reminder time in [now − 2.5 min, now + 30 s] and start not passed),
+  `classStartsSoon` (New York days covering now…now+16 min, term dates, DST via
+  `zonedTimeToUtc`), notification text, `reminderKey` (dedupe key), `testPayload`.
+- `src/lib/push.server.ts` — `web-push` `generateRequestDetails` (aes128gcm + VAPID) sent with
+  `fetch`; `setPushSender()` / `setPushHttpFetch()` for tests; `sendPush` never throws, `gone` on
+  404/410; endpoint allowlist (FCM, Mozilla, Apple, Windows push hosts; `http://localhost` only
+  with `REMINDERS_TEST_MODE=1`).
+- `src/lib/reminders.server.ts` — save/delete/count subscriptions, settings, test push,
+  `runReminderTick()`: refresh stale Google events (`refreshStaleConnections`, 10 min, max 10,
+  20 s budget) → load students with devices + settings + `class_sections` + `classes` (not
+  deleted) + `calendar_events` (not all-day, starting within 16 min) → due reminders → insert into
+  `reminder_log` with `ignoreDuplicates` and send only the rows this tick inserted → delete 404/410
+  devices, set `last_used_at`; if every device failed temporarily the log row is released so the
+  next tick retries; trims log rows older than 30 days hourly.
+- `src/lib/reminders.functions.ts` — server functions `getReminderStatus({endpoint})`,
+  `savePushSubscription`, `deletePushSubscription`, `saveReminderSettings`, `sendTestNotification`
+  (all `requireSupabaseAuth`; rows always scoped to the signed-in user).
+- `src/routes/api/reminders/tick.ts` — `POST` with `Authorization: Bearer
+  <REMINDERS_CRON_SECRET>` (constant-time compare; 401 otherwise, 503 if unset; GET → 405);
+  returns counts only. Test mode body `{now, refreshGoogle:false}`.
+- `src/lib/push-client.ts` — browser only: support detection (iOS not standalone →
+  `ios-needs-install`), SW registration, subscribe (permission asked only on the button press;
+  re-subscribes if the VAPID key changed), unsubscribe, `removeDeviceBeforeSignOut`.
+- `src/components/RemindersCard.tsx` — home "Reminders" card under "Coming up".
+- `public/sw.js` (push → `showNotification` with tag/renotify; `notificationclick` focuses an open
+  same-origin tab and asks it to navigate via `postMessage`, else `openWindow`; no caching),
+  `public/manifest.webmanifest`, `public/icons/` (icon 192/512, maskable 192/512,
+  apple-touch-icon 180, badge 96 — white GraduationCap on NYU violet `#57068c`).
+- Tests: `src/lib/reminders.test.ts` (25), `src/lib/push.server.test.ts` (6).
+
+**Changed files**: `__root.tsx` (manifest, apple-touch-icon, theme-color and Apple web-app meta;
+registers the SW in the browser; listens for the SW's navigate message), `vite.config.ts` (CSP
+`manifest-src 'self'`; `worker-src 'self' blob:` already there), `WelcomeHome.tsx` (card),
+`AuthenticatedHeader.tsx` (account menu + mobile menu "Reminders" → `/#reminders`; sign-out
+removes this device first), `_authenticated/route.tsx` (inactivity sign-out removes this device
+too), `types.ts` (hand-updated), `package.json`/`bun.lock` (`web-push` ^4.0.0, `@types/web-push`),
+`DEPLOYMENT.md` (§3d + env table), `.env.example`.
+
+**How each AC is met**
+
+| AC | How |
+| -- | --- |
+| AC-1 | `reminders-enable` → `Notification.requestPermission()` only in the click handler (nothing on load) → `pushManager.subscribe` with `VITE_VAPID_PUBLIC_KEY` → `savePushSubscription` (endpoint, p256dh, auth, user agent). Shows `reminders-status` "Reminders on for this device". Denied → `reminders-denied` with per-browser steps (Chrome/Edge, Firefox, Safari, iOS Settings). |
+| AC-2 | `reminders-disable` → deletes this endpoint for this user and unsubscribes the browser; other devices untouched. Sign-out (menu, mobile menu, inactivity) calls `removeDeviceBeforeSignOut()` first (3 s budget). |
+| AC-3 | `reminders-test` → `sendTestNotification({endpoint})` pushes "LectureLoop reminders are on" to this device only (TTL 120 s); toast "Test notification sent". |
+| AC-4 | `classStartsSoon` + `isReminderDue` per class meeting (NY wall time per day → instant, so DST is right; days outside `start_date`…`end_date` skipped); sent to every device of the student; `reminder_log` unique key inserted before sending (ON CONFLICT DO NOTHING + returning) so repeated/concurrent ticks don't resend. |
+| AC-5 | `calendar_events` with `all_day = false` starting within 16 min (cancelled events are never stored by the sync; the pure function also skips `cancelled`), only when `meetings` is on; Google events are refreshed by the tick when older than 10 min. The sync stores only the next 14 days. |
+| AC-6 | Title `<Subject> starts in 15 min · 9:30 am · <Code>` (code omitted if empty) / `<Title> starts in 15 min · 4:00 pm` (New York time); body is a short hint; `url` `/class/<id>` or `/`; SW focuses an existing tab and navigates it (router `history.push`) or opens a new window. |
+| AC-7 | Bearer secret check (401/503/405); due window [now−2.5 min, now+30 s] (a tick at 14:14 doesn't send a 14:15 reminder; 2 min late still sends; never after start); 404/410 → subscription deleted, 5xx/network errors kept. |
+| AC-8 | `reminders-toggle-classes` / `reminders-toggle-meetings` (Switch) → `saveReminderSettings` upsert into `reminder_settings`; no row = both on; tick filters by them. |
+| AC-9 | iOS/iPadOS not standalone → `reminders-ios-guide` (Share → Add to Home Screen, iOS 16.4+); standalone → normal button. Manifest (name, short_name, id, start_url, scope, display standalone, theme/background colors, 192/512 any + maskable icons) + apple-touch-icon linked in the head. |
+| AC-10 | `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`, `REMINDERS_CRON_SECRET` read only in `*.server.ts` / server route; browser gets `VITE_VAPID_PUBLIC_KEY`. RLS: subscriptions/settings own rows only; `reminder_log` service role only. |
+| AC-11 | Home theme tokens (`home-*`, amber banner with dark variants); rows stack/wrap at 390 px. `bun run typecheck`, `bun test src` (169 pass), `bun run build` pass; prettier/eslint clean on new files. DEPLOYMENT.md §3d documents migration, VAPID generation, Vercel env vars, and pg_cron + pg_net SQL with the secret in Supabase Vault (plus optional pre-prod job with Vercel protection bypass). |
+
+**Env vars**: `VITE_VAPID_PUBLIC_KEY` (browser), `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
+`VAPID_SUBJECT`, `REMINDERS_CRON_SECRET` (server only); `SUPABASE_SERVICE_ROLE_KEY` required;
+`REMINDERS_TEST_MODE=1` for local tests only (fake clock + localhost endpoints). Without VAPID
+vars the card shows "Reminders aren't available yet" (`data-reminders-state="unavailable"`) and
+the tick sends nothing.
+
+**Owner setup**: (1) run the migration; (2) `npx web-push generate-vapid-keys` and set the five
+env vars in Vercel for Production + Preview with the **same** keys, redeploy; (3) in the Supabase
+SQL editor: enable `pg_cron` + `pg_net`, `vault.create_secret('<secret>',
+'reminders_cron_secret')`, and `cron.schedule('lectureloop-reminders-tick', '* * * * *', …
+net.http_post('https://lectureloop.org/api/reminders/tick', Authorization from
+vault.decrypted_secrets …))` — exact SQL in DEPLOYMENT.md §3d.
+
+**Tester notes**
+
+- Test ids: `reminders-card` (`data-reminders-state` loading / off / on / denied / ios-install /
+  unsupported / unavailable), `reminders-enable`, `reminders-status`, `reminders-test`,
+  `reminders-disable`, `reminders-denied`, `reminders-ios-guide`, `reminders-unsupported`,
+  `reminders-unavailable`, `reminders-settings`, `reminders-toggle-classes`,
+  `reminders-toggle-meetings`, `menu-reminders`, `mobile-menu-reminders`. Home `/#reminders`
+  scrolls to the card.
+- Local tick with a fake clock: run with `REMINDERS_TEST_MODE=1 REMINDERS_CRON_SECRET=… VAPID_*`
+  and `POST /api/reminders/tick` body `{"now":"2026-11-30T14:15:00Z","refreshGoogle":false}`.
+  Response: `{now, google, students, due, claimed, sent, failed, removedSubscriptions}`.
+- Mock push service: in test mode, subscriptions with `http://localhost:<port>/…` endpoints are
+  accepted; the server POSTs the encrypted body there with `Authorization: vapid …`,
+  `Content-Encoding: aes128gcm`, `TTL`, `Urgency: high` — reply 201 / 404 / 410 / 500 to test
+  cleanup. p256dh must be a real P-256 public key (65 bytes, base64url) and auth 16 random bytes
+  (e.g. Node `crypto.createECDH('prime256v1')`), as in `src/lib/push.server.test.ts`. Unit tests
+  can use `setPushSender()` / `setPushHttpFetch()`.
+- A real Chrome subscription (FCM) needs network access to fcm.googleapis.com; to test
+  `notificationclick`, use DevTools → Application → Service workers → Push with a JSON payload
+  like `{"title":"X starts in 5 min · 9:30 am","url":"/class/<id>","tag":"t"}`.
+- `reminder_log` rows written with a fake clock stay in the shared DB; delete test rows after
+  testing (they're keyed by test user ids).
 
 ## 8. Test summary (tester)
 
@@ -120,3 +217,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-30T18:14:46Z | Requirement analyst | Requirement created | Class and meeting push reminders |
 | 2026-11-30T18:15:37Z | Requirement analyst | Requirement ready for build | 11 ACs; classes + Google meetings via web push chosen by product owner; stacked on google-calendar-sync |
 | 2026-11-30T18:17:15Z | Test master | Test cases written | 24 cases covering AC-1..AC-11 |
+| 2026-11-30T18:41:06Z | Developer | Build complete | Web Push reminders (sw.js, manifest+icons, Reminders card, server fns, POST /api/reminders/tick with reminder_log dedupe and 404/410 cleanup), migration 20261130130000_push_reminders.sql, DEPLOYMENT.md 3d (VAPID, pg_cron+pg_net with Vault). typecheck, 169 unit tests, build pass |
