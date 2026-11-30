@@ -170,6 +170,29 @@ export function buildClassEvents(
   return out;
 }
 
+/** Start minute of a slot key "840-915" (for ordering). */
+const slotStart = (slot: string) => Number(slot.split("-")[0]) || 0;
+
+/**
+ * How a class's existing Google events (by slot) map onto its new slots, so changed times
+ * update events in place instead of creating new ones: identical slots stay; the remaining old
+ * and new slots pair up in time order (each pair is one event updated with the new times);
+ * only the difference in count is created or deleted.
+ */
+export function pairSlots(
+  existing: string[],
+  wanted: string[],
+): { update: { from: string; to: string }[]; create: string[]; remove: string[] } {
+  const want = new Set(wanted);
+  const have = new Set(existing);
+  const update = wanted.filter((w) => have.has(w)).map((w) => ({ from: w, to: w }));
+  const oldLeft = existing.filter((e) => !want.has(e)).sort((a, b) => slotStart(a) - slotStart(b));
+  const newLeft = wanted.filter((w) => !have.has(w)).sort((a, b) => slotStart(a) - slotStart(b));
+  const n = Math.min(oldLeft.length, newLeft.length);
+  for (let i = 0; i < n; i++) update.push({ from: oldLeft[i]!, to: newLeft[i]! });
+  return { update, create: newLeft.slice(n), remove: oldLeft.slice(n) };
+}
+
 /** A Google event resource as read from `events.list` (fields LectureLoop uses). */
 export type GoogleEventResource = {
   id?: string;

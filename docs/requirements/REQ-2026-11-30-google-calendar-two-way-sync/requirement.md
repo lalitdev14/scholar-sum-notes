@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-30-google-calendar-two-way-sync            |
-| Status       | In PM review      |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-11-30          |
 | Branch       | `claude/google-calendar-sync` |
@@ -178,6 +178,30 @@ unavailable/disconnected/connected/reconnect), `gcal-invite`, `gcal-connect`, `g
 `coming-up-google-badge`, `coming-up-empty`, `coming-up-show-all`, `menu-google-calendar`,
 `mobile-menu-google-calendar`.
 
+**Fix after test (TC-09, TC-11)**
+
+- TC-09: changed class times now update the existing Google event in place. New pure
+  `pairSlots()` in `src/lib/google-calendar.ts` keeps identical slots, pairs the remaining old and
+  new slots in time order (PUT on the existing event id with new times/RRULE), and only creates or
+  deletes events for the difference in slot count. "Different times on different days → one event
+  per slot" is unchanged.
+- TC-11: (a) a class change that saved but couldn't update Google now shows a warning toast
+  "<Saved …>. Couldn't update Google Calendar — we'll retry" (section picker, subjects form, both
+  class-removal flows); `saveSection`/`deleteSection` return `"ok" | "failed" | "not_connected"`.
+  (b) Failed class syncs are stored in the new server-only table `class_calendar_pending` (added to
+  the same migration `20261130120000_google_calendar.sql`, still unrun; types.ts updated);
+  `refreshGoogleEventsForUser` (page load and the scheduler/reminders tick) retries pending
+  classes before reading events and skips the "fresh" shortcut while any are pending;
+  `refreshStaleConnections` also picks students with pending classes; Refresh/Retry re-syncs all.
+  (c) A successful events read no longer hides it: status carries `pendingClassSyncs` and
+  `message` "Some classes couldn't sync to Google Calendar." until the retries succeed; the card
+  shows "Some classes couldn't sync to Google · Retry" (`gcal-pending-note`, `data-pending`,
+  `gcal-pending-retry`). Disconnect also clears pending rows.
+- Tests: `pairSlots` cases in `google-calendar.test.ts`; new `google-calendar.sync.test.ts` runs the
+  class sync against mocked Google and an in-memory Supabase stand-in (create, in-place time change,
+  1→2 slots, clear → delete, failed write stays pending through a read refresh and is retried,
+  disconnect clears pending). 149 tests pass; typecheck and build pass.
+
 ## 8. Test summary (tester)
 
 | Total | Pass | Fail | Blocked | Evidence             |
@@ -237,3 +261,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-30T18:28:09Z | Developer | Build complete | Google OAuth (offline, signed state+CSRF cookie), AES-GCM encrypted tokens, LectureLoop classes calendar with weekly RRULE events synced on section save/clear/class removal, 14-day primary events in home Coming up card, refresh endpoint + refreshGoogleEventsForUser, disconnect/reconnect UI; migration 20261130120000_google_calendar.sql; typecheck, 138 tests and build pass |
 | 2026-11-30T18:51:32Z | Tester | Tests executed | 25 run on local production build with mocked Google + Supabase (RLS on real local Postgres 16): 23 passed, 2 failed (TC-09 time change re-creates event instead of updating; TC-11 Google write failure not surfaced and not retried by auto refresh) |
 | 2026-11-30T18:51:33Z | Tester | Evidence generated | test-evidence.xlsx with 25 results and 73 evidence images in evidence/ |
+| 2026-11-30T22:33:27Z | Developer | Fix after test | TC-09: time changes update the existing Google event in place (pairSlots; only slot-count difference creates/deletes). TC-11: warning toast when Google update fails; failed class syncs persisted in new class_calendar_pending table (same unrun migration) and retried by page-load/scheduler refresh; pending note with Retry until synced. 149 tests, typecheck, build pass |

@@ -22,6 +22,7 @@ import {
   LC_CALENDAR_NAME,
   buildClassEvents,
   nyToday,
+  pairSlots,
   parseGoogleEvent,
   type GoogleEventBody,
   type GoogleEventResource,
@@ -470,6 +471,8 @@ export type GoogleCalendarStatus = {
   email: string;
   lastSyncedAt: string | null;
   message: string | null;
+  /** Classes whose last Google write failed and are waiting for a retry. */
+  pendingClassSyncs: number;
 };
 
 async function loadConnection(userId: string): Promise<ConnectionRow | null> {
@@ -501,16 +504,25 @@ export async function getStatusForUser(userId: string): Promise<GoogleCalendarSt
       email: "",
       lastSyncedAt: null,
       message: null,
+      pendingClassSyncs: 0,
     };
   }
   const conn = await loadConnection(userId);
+  const pending = conn ? (await pendingClassIds(userId)).length : 0;
   return {
     configured,
     connected: !!conn,
     status: (conn?.status as ConnectionStatus | undefined) ?? null,
     email: conn?.google_email ?? "",
     lastSyncedAt: conn?.last_synced_at ?? null,
-    message: conn?.status === "connected" ? null : (conn?.last_error ?? null),
+    // A successful read doesn't hide a class that still failed to sync.
+    message:
+      conn?.status && conn.status !== "connected"
+        ? conn.last_error
+        : pending
+          ? CLASS_SYNC_MESSAGE
+          : null,
+    pendingClassSyncs: pending,
   };
 }
 
@@ -578,11 +590,7 @@ async function withAccess<T>(
     }
     return result;
   } catch (err) {
-    const reconnect =
-      err instanceof GoogleReconnectError ||
-      (err instanceof GoogleApiError &&
-        (err.status === 401 ||
-          (err.status === 403 && /insufficient|forbidden|scope/i.test(err.reason))));
+    const reconnect = isGrantError(err);
     await updateConnection(userId, {
       status: reconnect ? "needs_reconnect" : "error",
       last_error: reconnect ? RECONNECT_MESSAGE : ERROR_MESSAGE,
@@ -665,68 +673,187 @@ async function syncClassWithToken(
   const userId = conn.user_id;
   const klass = await loadClassForSync(userId, classId);
   const wanted = klass ? buildClassEvents(klass, nyToday(new Date()), appUrl()) : [];
-  const { data: mapped } = await supabaseAdmin
+  const { data: mapped, error: mapError } = await supabaseAdmin
     .from("class_calendar_events")
     .select("slot, google_event_id")
     .eq("user_id", userId)
     .eq("class_id", classId);
+  if (mapError) throw new Error(`Could not read class events: ${mapError.message}`);
   const existing = new Map((mapped ?? []).map((m) => [m.slot, m.google_event_id]));
   if (!wanted.length && !existing.size) return "none";
   const { id: calendarId, recreated } = await ensureLcCalendar(token, conn);
   if (recreated) existing.clear();
-  if (!wanted.length && !existing.size) return "deleted";
+
+  // Changed times update the existing event(s) in place; only a change in the number of time
+  // slots creates or deletes events.
+  const plan = pairSlots(
+    [...existing.keys()],
+    wanted.map((w) => w.slot),
+  );
+  const bodyFor = new Map(wanted.map((w) => [w.slot, w.body]));
+  const final = new Map<string, string>();
   let created = false;
-  for (const w of wanted) {
-    const id = await putEvent(token, calendarId, existing.get(w.slot) ?? null, w.body);
-    if (!existing.has(w.slot)) created = true;
-    if (existing.get(w.slot) !== id) {
-      await supabaseAdmin
-        .from("class_calendar_events")
-        .upsert(
-          { user_id: userId, class_id: classId, slot: w.slot, google_event_id: id },
-          { onConflict: "user_id,class_id,slot" },
-        );
-    }
-    existing.delete(w.slot);
+  for (const { from, to } of plan.update) {
+    const id = await putEvent(token, calendarId, existing.get(from)!, bodyFor.get(to)!);
+    final.set(to, id);
   }
-  // Slots no longer wanted (times changed or cleared, class removed).
-  for (const [slot, eventId] of existing) {
-    await deleteEvent(token, calendarId, eventId);
+  for (const slot of plan.create) {
+    final.set(slot, await putEvent(token, calendarId, null, bodyFor.get(slot)!));
+    created = true;
+  }
+  for (const slot of plan.remove) await deleteEvent(token, calendarId, existing.get(slot)!);
+
+  // Store the final slot → event links, then drop links to slots no longer used.
+  if (final.size) {
+    const { error } = await supabaseAdmin.from("class_calendar_events").upsert(
+      [...final].map(([slot, google_event_id]) => ({
+        user_id: userId,
+        class_id: classId,
+        slot,
+        google_event_id,
+      })),
+      { onConflict: "user_id,class_id,slot" },
+    );
+    if (error) throw new Error(`Could not save class events: ${error.message}`);
+  }
+  const stale = [...existing.keys()].filter((slot) => !final.has(slot));
+  if (stale.length) {
     await supabaseAdmin
       .from("class_calendar_events")
       .delete()
       .eq("user_id", userId)
       .eq("class_id", classId)
-      .eq("slot", slot);
+      .in("slot", stale);
   }
   if (!wanted.length) return "deleted";
-  return created ? "created" : "updated";
+  return created && !plan.update.length ? "created" : "updated";
+}
+
+/** True for errors that mean the whole grant is unusable (not just this one class). */
+function isGrantError(err: unknown): boolean {
+  return (
+    err instanceof GoogleReconnectError ||
+    (err instanceof GoogleApiError &&
+      (err.status === 401 ||
+        (err.status === 403 && /insufficient|forbidden|scope/i.test(err.reason))))
+  );
+}
+
+const CLASS_SYNC_MESSAGE = "Some classes couldn't sync to Google Calendar.";
+
+/** Marks a class as needing a retry (its last Google write failed). */
+async function markPending(userId: string, classId: string, err: unknown) {
+  const { data } = await supabaseAdmin
+    .from("class_calendar_pending")
+    .select("attempts")
+    .eq("user_id", userId)
+    .eq("class_id", classId)
+    .maybeSingle();
+  const { error } = await supabaseAdmin.from("class_calendar_pending").upsert(
+    {
+      user_id: userId,
+      class_id: classId,
+      attempts: (data?.attempts ?? 0) + 1,
+      last_error: err instanceof Error ? err.message.slice(0, 500) : "error",
+      failed_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id,class_id" },
+  );
+  if (error) console.error("[gcal] could not mark class for retry", error.message);
+}
+
+async function clearPending(userId: string, classId: string) {
+  await supabaseAdmin
+    .from("class_calendar_pending")
+    .delete()
+    .eq("user_id", userId)
+    .eq("class_id", classId);
+}
+
+async function pendingClassIds(userId: string): Promise<string[]> {
+  const { data } = await supabaseAdmin
+    .from("class_calendar_pending")
+    .select("class_id")
+    .eq("user_id", userId);
+  return (data ?? []).map((r) => r.class_id);
+}
+
+/**
+ * Syncs each class, recording failures as pending (retried later) and clearing pending on
+ * success. A grant error (revoked / expired / no permission) stops and is rethrown, after
+ * marking the remaining classes pending.
+ */
+async function syncClassesWithToken(
+  token: string,
+  conn: ConnectionRow,
+  classIds: string[],
+): Promise<{ synced: number; failed: number }> {
+  let synced = 0;
+  let failed = 0;
+  for (let i = 0; i < classIds.length; i++) {
+    const id = classIds[i]!;
+    try {
+      if ((await syncClassWithToken(token, conn, id)) !== "none") synced++;
+      await clearPending(conn.user_id, id);
+    } catch (err) {
+      if (err instanceof GoogleApiError && err.status === 401) throw err; // withAccess retries
+      if (isGrantError(err)) {
+        for (const rest of classIds.slice(i)) await markPending(conn.user_id, rest, err);
+        throw err;
+      }
+      failed++;
+      await markPending(conn.user_id, id, err);
+      console.warn("[gcal] class sync failed", err instanceof Error ? err.name : "error");
+    }
+  }
+  return { synced, failed };
 }
 
 /**
  * Creates, updates or deletes the Google event(s) of one class for the student to match its
- * saved times. Null when not connected.
+ * saved times. Null when not connected. On failure the class is marked pending (retried by the
+ * automatic refresh) and the error is rethrown.
  */
 export async function syncClassForUser(userId: string, classId: string) {
-  return withAccess(userId, (token, conn) => syncClassWithToken(token, conn, classId));
+  try {
+    const result = await withAccess(userId, async (token, conn) => {
+      const r = await syncClassWithToken(token, conn, classId);
+      await clearPending(userId, classId);
+      return r;
+    });
+    return result;
+  } catch (err) {
+    await markPending(userId, classId, err);
+    throw err;
+  }
 }
 
-/** Syncs every class of the student (and removes events of classes no longer theirs). */
-export async function syncAllClassesForUser(userId: string): Promise<number | null> {
+/** Retries the student's pending class syncs. Null when not connected. */
+export async function retryPendingClassSyncs(userId: string) {
+  const ids = await pendingClassIds(userId);
+  if (!ids.length) return { synced: 0, failed: 0 };
+  return withAccess(userId, (token, conn) => syncClassesWithToken(token, conn, ids));
+}
+
+/**
+ * Syncs every class of the student (and removes events of classes no longer theirs), including
+ * pending retries. Per-class failures are recorded as pending, not thrown.
+ */
+export async function syncAllClassesForUser(
+  userId: string,
+): Promise<{ synced: number; failed: number } | null> {
   return withAccess(userId, async (token, conn) => {
-    const [{ data: sections }, { data: mapped }] = await Promise.all([
+    const [{ data: sections }, { data: mapped }, pending] = await Promise.all([
       supabaseAdmin.from("class_sections").select("class_id").eq("user_id", userId),
       supabaseAdmin.from("class_calendar_events").select("class_id").eq("user_id", userId),
+      pendingClassIds(userId),
     ]);
     const ids = new Set([
       ...(sections ?? []).map((s) => s.class_id),
       ...(mapped ?? []).map((m) => m.class_id),
+      ...pending,
     ]);
-    let n = 0;
-    for (const id of ids) {
-      if ((await syncClassWithToken(token, conn, id)) !== "none") n++;
-    }
-    return n;
+    return syncClassesWithToken(token, conn, [...ids]);
   });
 }
 
@@ -763,8 +890,9 @@ export type RefreshResult =
   | { status: "refreshed"; count: number; lastSyncedAt: string };
 
 /**
- * Copies the student's primary-calendar events for the next 14 days into `calendar_events`,
- * unless they were refreshed less than `maxAgeMs` ago (pass 0 to force). Server-side, callable
+ * Retries the student's pending class syncs (classes whose last Google write failed), then
+ * copies their primary-calendar events for the next 14 days into `calendar_events`, unless
+ * nothing is pending and events were refreshed less than `maxAgeMs` ago (pass 0 to force). Server-side, callable
  * by the reminders scheduler. Throws GoogleReconnectError / GoogleApiError on Google failures
  * (and marks the connection), so callers should catch.
  */
@@ -776,7 +904,9 @@ export async function refreshGoogleEventsForUser(
   if (!isGoogleCalendarConfigured()) return { status: "not_connected" };
   const peek = await loadConnection(userId);
   if (!peek) return { status: "not_connected" };
+  const pending = await pendingClassIds(userId);
   if (
+    !pending.length &&
     maxAge > 0 &&
     peek.status === "connected" &&
     peek.last_synced_at &&
@@ -784,7 +914,9 @@ export async function refreshGoogleEventsForUser(
   ) {
     return { status: "fresh", lastSyncedAt: peek.last_synced_at };
   }
-  const result = await withAccess(userId, async (token) => {
+  const result = await withAccess(userId, async (token, conn) => {
+    // Classes whose Google write failed earlier are retried first.
+    if (pending.length) await syncClassesWithToken(token, conn, pending);
     const events = await listPrimaryEvents(token);
     await storeEvents(userId, events);
     const lastSyncedAt = new Date().toISOString();
@@ -812,18 +944,33 @@ export async function refreshStaleConnections(
     .order("last_synced_at", { ascending: true, nullsFirst: true })
     .limit(opts.limit ?? 50);
   if (error) throw new Error(`Could not list Google connections: ${error.message}`);
+  // Students with class syncs waiting for a retry are refreshed even when their events are fresh.
+  const { data: pending } = await supabaseAdmin
+    .from("class_calendar_pending")
+    .select("user_id")
+    .order("failed_at", { ascending: true })
+    .limit(opts.limit ?? 50);
+  const pendingIds = [...new Set((pending ?? []).map((r) => r.user_id))];
+  const { data: retryable } = pendingIds.length
+    ? await supabaseAdmin
+        .from("google_calendar_connections")
+        .select("user_id")
+        .in("user_id", pendingIds)
+        .in("status", ["connected", "error"])
+    : { data: [] };
+  const userIds = [...new Set([...(data ?? []), ...(retryable ?? [])].map((r) => r.user_id))];
   let refreshed = 0;
   let failed = 0;
-  for (const row of data ?? []) {
+  for (const userId of userIds) {
     try {
-      const r = await refreshGoogleEventsForUser(row.user_id, { maxAgeMs: maxAge });
+      const r = await refreshGoogleEventsForUser(userId, { maxAgeMs: maxAge });
       if (r.status === "refreshed") refreshed++;
     } catch (err) {
       failed++;
       console.warn("[gcal] scheduled refresh failed", err instanceof Error ? err.name : "error");
     }
   }
-  return { checked: data?.length ?? 0, refreshed, failed };
+  return { checked: userIds.length, refreshed, failed };
 }
 
 /** The student's stored Google events (for the home page). */
@@ -883,6 +1030,7 @@ export async function disconnectUser(
     }
   }
   await supabaseAdmin.from("class_calendar_events").delete().eq("user_id", userId);
+  await supabaseAdmin.from("class_calendar_pending").delete().eq("user_id", userId);
   await supabaseAdmin.from("calendar_events").delete().eq("user_id", userId);
   const { error } = await supabaseAdmin
     .from("google_calendar_connections")

@@ -27,16 +27,30 @@ export const CLASS_SECTIONS_KEY = ["class-sections"] as const;
 export const GOOGLE_CALENDAR_KEY = ["google-calendar"] as const;
 
 /**
+ * Outcome of updating Google Calendar after a class change: "failed" means the class was saved
+ * but Google wasn't updated (the server retries it automatically).
+ */
+export type GoogleSyncOutcome = "ok" | "failed" | "not_connected";
+
+/** Warning shown when a class change saved but Google Calendar couldn't be updated. */
+export const GOOGLE_SYNC_WARNING = "Couldn't update Google Calendar — we'll retry";
+
+/**
  * Brings the class's event in the student's "LectureLoop classes" Google calendar in line with
  * its saved times (create / update / delete). Does nothing when Google Calendar isn't
  * connected. Never throws: saving or removing a class must not fail because of Google.
  */
-export async function syncClassToGoogle(classId: string): Promise<void> {
+export async function syncClassToGoogle(classId: string): Promise<GoogleSyncOutcome> {
   try {
     const r = await syncGoogleClass({ data: { classId } });
-    if (!r.ok) console.warn("[sections] Google Calendar sync failed");
+    if (!r.ok) {
+      console.warn("[sections] Google Calendar sync failed");
+      return "failed";
+    }
+    return r.result === "not_connected" ? "not_connected" : "ok";
   } catch (err) {
     console.warn("[sections] Google Calendar sync failed", err);
+    return "failed";
   }
 }
 
@@ -88,8 +102,14 @@ export function useRefreshSections() {
   };
 }
 
-/** Saves (or replaces) the student's section for a class, then syncs it to Google Calendar. */
-export async function saveSection(classId: string, section: NyuSection): Promise<void> {
+/**
+ * Saves (or replaces) the student's section for a class, then syncs it to Google Calendar.
+ * Throws only if saving fails; returns whether Google was updated.
+ */
+export async function saveSection(
+  classId: string,
+  section: NyuSection,
+): Promise<GoogleSyncOutcome> {
   const userId = await currentUserId();
   if (!userId) throw new Error("Not signed in");
   const { error } = await supabase.from("class_sections").upsert(
@@ -107,7 +127,7 @@ export async function saveSection(classId: string, section: NyuSection): Promise
     { onConflict: "user_id,class_id" },
   );
   if (error) throw error;
-  await syncClassToGoogle(classId);
+  return syncClassToGoogle(classId);
 }
 
 /**
@@ -115,10 +135,10 @@ export async function saveSection(classId: string, section: NyuSection): Promise
  * the class was removed). Never throws: removing a class must not fail because of this (the
  * database also removes the section when the enrollment is deleted).
  */
-export async function deleteSection(classId: string, userId?: string): Promise<void> {
+export async function deleteSection(classId: string, userId?: string): Promise<GoogleSyncOutcome> {
   try {
     const uid = userId ?? (await currentUserId());
-    if (!uid) return;
+    if (!uid) return "not_connected";
     const { error } = await supabase
       .from("class_sections")
       .delete()
@@ -128,20 +148,22 @@ export async function deleteSection(classId: string, userId?: string): Promise<v
   } catch (err) {
     console.warn("[sections] could not delete saved section", err);
   }
-  await syncClassToGoogle(classId);
+  return syncClassToGoogle(classId);
 }
 
 /**
  * Saves sections picked for courses just added in the subjects form, finding each class by
- * its code among the student's enrollments. Returns how many could not be saved.
+ * its code among the student's enrollments. Returns how many could not be saved, and how many
+ * saved but couldn't be updated in Google Calendar.
  */
 export async function savePendingSections(
   userId: string,
   pending: { code: string; section: NyuSection }[],
-): Promise<number> {
-  if (!pending.length) return 0;
+): Promise<{ failed: number; googleFailed: number }> {
+  if (!pending.length) return { failed: 0, googleFailed: 0 };
   const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
   let failed = 0;
+  let googleFailed = 0;
   try {
     const { data: enrollments, error } = await supabase
       .from("enrollments")
@@ -160,7 +182,7 @@ export async function savePendingSections(
         continue;
       }
       try {
-        await saveSection(klass.id, p.section);
+        if ((await saveSection(klass.id, p.section)) === "failed") googleFailed++;
       } catch (err) {
         console.error("[sections] could not save", p.code, err);
         failed++;
@@ -168,7 +190,7 @@ export async function savePendingSections(
     }
   } catch (err) {
     console.error("[sections] could not save sections", err);
-    return pending.length;
+    return { failed: pending.length, googleFailed };
   }
-  return failed;
+  return { failed, googleFailed };
 }
