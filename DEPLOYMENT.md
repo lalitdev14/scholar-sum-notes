@@ -91,6 +91,8 @@ Copy them from `.env.example`. Set each one for **Production, Preview and Develo
 | `SUPABASE_PUBLISHABLE_KEY` | server functions (auth middleware) |
 | `SUPABASE_SERVICE_ROLE_KEY` | admin panel (user directory, roles, class management) |
 | one AI key (see below) | AI note summaries, handwriting transcription, slide overviews |
+| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY` | Google Calendar sync (optional, see 3c) |
+| `CALENDAR_REFRESH_SECRET` (or `REMINDERS_CRON_SECRET`) | scheduled Google Calendar refresh (optional, see 3c) |
 
 ### AI key (pluggable)
 
@@ -145,6 +147,84 @@ These are the steps used to set it up, for reference or for a new environment:
 6. If you did not restore a backup, sign up and set roles in the `user_roles` table
    for the first admin.
 
+
+## 3c. Google Calendar sync (optional)
+
+Students can connect their Google Calendar on the home page ("Coming up" card, or account menu →
+Google Calendar). Their classes are added to a **"LectureLoop classes"** calendar in their Google
+account (weekly recurring events, New York time, within term dates), and their primary-calendar
+events for the next 14 days are shown in LectureLoop. This uses its **own** Google OAuth consent
+(not the Google sign-in in 3a). Without the env vars below the Connect button is simply hidden.
+
+### Database
+
+Run `supabase/migrations/20261130120000_google_calendar.sql` in the Supabase SQL editor
+**before** merging into `preprod` (pre-prod shares the live database). It only adds tables
+(`google_calendar_connections`, `calendar_events`, `class_calendar_events`) and the function
+`my_google_calendar_status()`.
+
+### Google Cloud setup (one time)
+
+1. [console.cloud.google.com](https://console.cloud.google.com) → pick (or create) the project
+   that owns your Google sign-in client, or a new one, e.g. `lectureloop`.
+2. **APIs & Services → Library → Google Calendar API → Enable.**
+3. **APIs & Services → OAuth consent screen** (Google Auth Platform → Branding / Audience / Data
+   access):
+   - User type **External**; app name LectureLoop, support email, logo optional; app domain
+     `https://lectureloop.org`, privacy policy `https://lectureloop.org/privacy`, terms
+     `https://lectureloop.org/terms`; authorised domain `lectureloop.org` (and `vercel.app` for
+     pre-prod).
+   - **Data access → Add scopes:** `openid`, `.../auth/userinfo.email` (shown as "email"),
+     `https://www.googleapis.com/auth/calendar.app.created` (create and manage the "LectureLoop
+     classes" calendar and its events — nothing else in the student's calendars) and
+     `https://www.googleapis.com/auth/calendar.events.readonly` (read events, used for the primary
+     calendar only).
+   - **Audience → Test users:** while the app is in _Testing_, add every Google account that
+     should be able to connect (up to 100). Test-mode grants expire after 7 days, after which the
+     app shows "Reconnect Google Calendar".
+   - **Publishing / verification:** to let any student connect, click _Publish app_. The calendar
+     scopes are "sensitive", so Google asks for verification (a short video of the Connect flow
+     and an explanation of each scope; usually a few days to a few weeks). Until verified,
+     students see an "unverified app" warning and the 100-user cap applies.
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type **Web
+   application**, name `LectureLoop Calendar`. **Authorised redirect URIs** (exactly):
+   - `https://lectureloop.org/api/google/calendar/callback`
+   - `https://www.lectureloop.org/api/google/calendar/callback`
+   - `https://lectureloop-preprod.vercel.app/api/google/calendar/callback`
+   - `http://localhost:8080/api/google/calendar/callback` (local development)
+
+   No JavaScript origins are needed (the browser never calls Google directly). Copy the client ID
+   and client secret.
+
+### Environment variables (Vercel → Settings → Environment Variables; Production + Preview)
+
+| Variable                     | Value                                                                                                                                                                                    |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GOOGLE_OAUTH_CLIENT_ID`     | the client ID from step 4                                                                                                                                                                |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | the client secret from step 4                                                                                                                                                            |
+| `TOKEN_ENCRYPTION_KEY`       | `openssl rand -base64 32` (32 random bytes). Encrypts stored Google tokens (AES-256-GCM). Keep it in your password manager and don't change it: a new key makes every student reconnect. |
+| `CALENDAR_REFRESH_SECRET`    | optional, `openssl rand -hex 32`; protects the scheduler endpoint below (falls back to `REMINDERS_CRON_SECRET`)                                                                          |
+| `GOOGLE_OAUTH_REDIRECT_URI`  | optional; only to force one redirect URI. By default it's `<site>/api/google/calendar/callback` for the four addresses above.                                                            |
+
+`SUPABASE_SERVICE_ROLE_KEY` must also be set (tokens live in a table only the service role can
+read). Redeploy after adding them.
+
+### How it behaves
+
+- Refresh tokens never reach the browser or the logs; they are stored encrypted. Students can
+  read only their own synced events (RLS) and their connection status.
+- Saving, changing or clearing a class's times, or removing the class, updates its Google event
+  straight away. Events are re-read on home page load when older than 5 minutes, with the
+  "Refresh" button, and by the scheduler.
+- **Scheduler:** `POST /api/google/calendar/refresh` with header
+  `Authorization: Bearer <CALENDAR_REFRESH_SECRET>` refreshes every connected student whose
+  events are older than 10 minutes (body `{"maxAgeMinutes": 10}` to change it, or
+  `{"userId": "<uuid>"}` for one student). The push reminders tick calls the same server code
+  (`refreshGoogleEventsForUser` / `refreshStaleConnections` in `src/lib/google-calendar.server.ts`).
+- If a student revokes access in their Google account (or a test-mode grant expires), the card
+  shows "Reconnect Google Calendar"; everything else keeps working.
+- "Disconnect" revokes the grant with Google, deletes the stored tokens and synced events, and
+  optionally deletes the "LectureLoop classes" calendar.
 
 ## 4. Post-deploy checklist
 

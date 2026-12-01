@@ -45,7 +45,13 @@ import { prefersReducedMotion } from "@/lib/motion";
 import { NYU_SCHOOLS, groupBySchool, programsFor, schoolById } from "@/lib/nyu-schools";
 import type { NyuSection } from "@/lib/nyu-courses.functions";
 import { ClassSectionButton, PendingSectionsList } from "@/components/SectionPicker";
-import { CLASS_SECTIONS_KEY, deleteSection, savePendingSections } from "@/lib/class-sections";
+import {
+  CLASS_SECTIONS_KEY,
+  GOOGLE_CALENDAR_KEY,
+  GOOGLE_SYNC_WARNING,
+  deleteSection,
+  savePendingSections,
+} from "@/lib/class-sections";
 
 export type CurrentClass = { id: string; subject: string; code: string };
 
@@ -311,10 +317,12 @@ export function SemesterSubjectsDialog({
         .filter((c) => pendingSections[c.code])
         .map((c) => ({ code: c.code, section: pendingSections[c.code]! }));
       if (pending.length) {
-        const notSaved = await savePendingSections(userId, pending);
+        const { failed: notSaved, googleFailed } = await savePendingSections(userId, pending);
         if (notSaved)
           toast.error(`${notSaved} section${notSaved === 1 ? "" : "s"} couldn't be saved`);
+        if (googleFailed) toast.warning(`Sections saved. ${GOOGLE_SYNC_WARNING}`);
         void queryClient.invalidateQueries({ queryKey: CLASS_SECTIONS_KEY });
+        void queryClient.invalidateQueries({ queryKey: GOOGLE_CALENDAR_KEY });
       }
       refreshLists();
       const text = summary(counts);
@@ -336,9 +344,11 @@ export function SemesterSubjectsDialog({
         .eq("class_id", removeTarget.id)
         .eq("user_id", userId);
       if (error) throw error;
-      await deleteSection(removeTarget.id, userId);
+      const google = await deleteSection(removeTarget.id, userId);
       void queryClient.invalidateQueries({ queryKey: CLASS_SECTIONS_KEY });
-      toast.success("Class removed from your dashboard");
+      void queryClient.invalidateQueries({ queryKey: GOOGLE_CALENDAR_KEY });
+      if (google === "failed") toast.warning(`Class removed. ${GOOGLE_SYNC_WARNING}`);
+      else toast.success("Class removed from your dashboard");
       setRemoveTarget(null);
       refreshLists();
     } catch (err) {

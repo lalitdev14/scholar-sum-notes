@@ -230,6 +230,109 @@ export type Database = {
           },
         ]
       }
+      calendar_events: {
+        Row: {
+          all_day: boolean
+          ends_at: string | null
+          google_event_id: string
+          html_link: string | null
+          id: string
+          location: string | null
+          starts_at: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          all_day?: boolean
+          ends_at?: string | null
+          google_event_id: string
+          html_link?: string | null
+          id?: string
+          location?: string | null
+          starts_at: string
+          title?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          all_day?: boolean
+          ends_at?: string | null
+          google_event_id?: string
+          html_link?: string | null
+          id?: string
+          location?: string | null
+          starts_at?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      class_calendar_events: {
+        Row: {
+          class_id: string
+          created_at: string
+          google_event_id: string
+          slot: string
+          user_id: string
+        }
+        Insert: {
+          class_id: string
+          created_at?: string
+          google_event_id: string
+          slot?: string
+          user_id: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          google_event_id?: string
+          slot?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_calendar_events_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      class_calendar_pending: {
+        Row: {
+          attempts: number
+          class_id: string
+          failed_at: string
+          last_error: string | null
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          class_id: string
+          failed_at?: string
+          last_error?: string | null
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          class_id?: string
+          failed_at?: string
+          last_error?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_calendar_pending_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       class_sections: {
         Row: {
           class_id: string
@@ -495,6 +598,51 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      google_calendar_connections: {
+        Row: {
+          access_token_expires_at: string | null
+          created_at: string
+          encrypted_access_token: string | null
+          encrypted_refresh_token: string
+          google_email: string
+          last_error: string | null
+          last_synced_at: string | null
+          lc_calendar_id: string | null
+          scopes: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          access_token_expires_at?: string | null
+          created_at?: string
+          encrypted_access_token?: string | null
+          encrypted_refresh_token: string
+          google_email?: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          lc_calendar_id?: string | null
+          scopes?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          access_token_expires_at?: string | null
+          created_at?: string
+          encrypted_access_token?: string | null
+          encrypted_refresh_token?: string
+          google_email?: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          lc_calendar_id?: string | null
+          scopes?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       handwriting_pages: {
         Row: {
@@ -779,6 +927,15 @@ export type Database = {
       consume_ai_quota: { Args: { _feature: string }; Returns: boolean }
       consume_summary_quota: { Args: never; Returns: string }
       my_plan: { Args: never; Returns: Json }
+      my_google_calendar_status: {
+        Args: never
+        Returns: {
+          connected_at: string
+          google_email: string
+          last_synced_at: string | null
+          status: string
+        }[]
+      }
       current_university_id: { Args: never; Returns: string }
       has_role: {
         Args: {
