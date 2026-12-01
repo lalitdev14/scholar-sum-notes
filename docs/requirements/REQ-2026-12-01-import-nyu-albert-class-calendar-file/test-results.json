@@ -1,1 +1,293 @@
-[]
+[
+  {
+    "id": "TC-01",
+    "result": "Pass",
+    "actual": "Subjects dialog (\"Your subjects this semester\") shows a panel at the top: \"Have your Albert class calendar? Import all your classes, times and rooms at once. In Albert: Student Center → Class Calendar → Download (.ics). Import from Albert (.ics)\".",
+    "evidence": [
+      "evidence/TC-01-1.png",
+      "evidence/TC-01-2.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:40:49Z"
+  },
+  {
+    "id": "TC-02",
+    "result": "Pass",
+    "actual": "Home card status \"invite\": shows \"Set your sections\" and \"Import from Albert (.ics)\" with hint \"Have your NYU Albert class calendar? Import it to set up every class at once (Albert → Student Center → Class Calendar → Download).\" Clicking opens the import dialog (stage=upload, drop zone + \"Choose file\", description includes \"In Albert: Student Center → Class Calendar → Download (.ics).\"). Class page → \"Set your section\" → section picker shows the link \"Import from Albert (.ics)\" next to the section list; clicking it opens the same import dialog over the picker (stage=upload, same hint in its description). Note: inside the section picker the hint text is shown in the import dialog that the link opens, not beside the link itself.",
+    "evidence": [
+      "evidence/TC-02-1.png",
+      "evidence/TC-02-2.png",
+      "evidence/TC-02-3.png",
+      "evidence/TC-02-4.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:40:55Z"
+  },
+  {
+    "id": "TC-03",
+    "result": "Pass",
+    "actual": "Subjects dialog → Import from Albert (.ics) → \"Choose file\" (file input set with albert-fall-2026.ics, 4 VEVENTs, CRLF, malformed X-WR-CALDESC). No error; file name \"albert-fall-2026.ics\" shown; preview heading \"3 courses found · Fall 2026\":\nFundamental Algorithms: [Mon 4:55–6:55 pm · Warren Weaver 109 | Fri 2:45–3:35 pm · Silver Center 207] Sep 4 – Dec 14 · 2 skipped dates (Oct 12, Nov 27) → nyu:CSCI-GA 1170 (Adds CSCI-GA 1170 · Fundamental Algorithms)\nDatabase Systems: [Thu 4:55–6:55 pm · 60 Fifth Ave C15] Sep 3 – Dec 14 · 1 skipped date (Nov 26) → nyu:CSCI-UA 60 (Adds CSCI-UA 60 · Database Systems)\nFoundations of Finance: [Wed 6:00–9:00 pm · KMC 2-60] Sep 2 – Dec 14 · 0 skipped dates → nyu:FINC-GB 2302 (Adds FINC-GB 2302 · Foundations of Finance)",
+    "evidence": [
+      "evidence/TC-03-1.png",
+      "evidence/TC-03-2.png",
+      "evidence/TC-03-3.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:40:58Z"
+  },
+  {
+    "id": "TC-04",
+    "result": "Pass",
+    "actual": "DataTransfer with albert-fall-2026.ics dispatched as dragenter/dragover on the drop zone: drop zone switched to its active state (data-dragging=true, primary border + tint, screenshot 1). After drop the same preview as TC-03 appeared:\nFundamental Algorithms: [Mon 4:55–6:55 pm · Warren Weaver 109 | Fri 2:45–3:35 pm · Silver Center 207] Sep 4 – Dec 14 · 2 skipped dates (Oct 12, Nov 27) → nyu:CSCI-GA 1170 (Adds CSCI-GA 1170 · Fundamental Algorithms)\nDatabase Systems: [Thu 4:55–6:55 pm · 60 Fifth Ave C15] Sep 3 – Dec 14 · 1 skipped date (Nov 26) → nyu:CSCI-UA 60 (Adds CSCI-UA 60 · Database Systems)\nFoundations of Finance: [Wed 6:00–9:00 pm · KMC 2-60] Sep 2 – Dec 14 · 0 skipped dates → nyu:FINC-GB 2302 (Adds FINC-GB 2302 · Foundations of Finance)",
+    "evidence": [
+      "evidence/TC-04-1.png",
+      "evidence/TC-04-2.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:41:02Z"
+  },
+  {
+    "id": "TC-05",
+    "result": "Pass",
+    "actual": "schedule.pdf (picker): \"Choose an .ics file — the Class Calendar download from Albert.\", stage=upload\ncalendar.txt (drop): \"Choose an .ics file — the Class Calendar download from Albert.\", stage=upload\nbig.ics 1.5 MB (picker): \"This file is larger than 1 MB. Choose your Albert .ics file.\", stage=upload\nthen albert-fall-2026.ics: error shown=false, stage=preview, 3 courses\nNo database writes during these attempts (0). Error box has role=\"alert\".",
+    "evidence": [
+      "evidence/TC-05-1.png",
+      "evidence/TC-05-2.png",
+      "evidence/TC-05-3.png",
+      "evidence/TC-05-4.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:41:07Z"
+  },
+  {
+    "id": "TC-06",
+    "result": "Pass",
+    "actual": "empty.ics: \"We couldn't find classes in this file\", stage=upload\ngarbage.ics: \"We couldn't find classes in this file\", stage=upload\nnoevents.ics: \"We couldn't find classes in this file\", stage=upload\nNo preview, no page errors (0), nothing saved (0 writes).",
+    "evidence": [
+      "evidence/TC-06-1.png",
+      "evidence/TC-06-2.png",
+      "evidence/TC-06-3.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:41:12Z"
+  },
+  {
+    "id": "TC-07",
+    "result": "Pass",
+    "actual": "CRLF sample and albert-lf-folded.ics (LF endings, LOCATION \"Warren Wea\"/\" ver 109\" folded, SUMMARY \"Foundations of\"/\"  Finance\" folded, same malformed X-WR-CALDESC) give identical previews (titles, meetings, rooms, dates): true.\nLF/folded preview:\nFundamental Algorithms: [Mon 4:55–6:55 pm · Warren Weaver 109 | Fri 2:45–3:35 pm · Silver Center 207] Sep 4 – Dec 14 · 2 skipped dates (Oct 12, Nov 27) → nyu:CSCI-GA 1170 (Adds CSCI-GA 1170 · Fundamental Algorithms)\nDatabase Systems: [Thu 4:55–6:55 pm · 60 Fifth Ave C15] Sep 3 – Dec 14 · 1 skipped date (Nov 26) → nyu:CSCI-UA 60 (Adds CSCI-UA 60 · Database Systems)\nFoundations of Finance: [Wed 6:00–9:00 pm · KMC 2-60] Sep 2 – Dec 14 · 0 skipped dates → nyu:FINC-GB 2302 (Adds FINC-GB 2302 · Foundations of Finance)",
+    "evidence": [
+      "evidence/TC-07-1.png",
+      "evidence/TC-07-2.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:41:16Z"
+  },
+  {
+    "id": "TC-08",
+    "result": "Pass",
+    "actual": "Browser time zone Europe/London / offset -60. Preview times unchanged New York times: Fundamental Algorithms Mon 4:55–6:55 pm · Warren Weaver 109, Fri 2:45–3:35 pm · Silver Center 207; Database Systems Thu 4:55–6:55 pm · 60 Fifth Ave C15; Foundations of Finance Wed 6:00–9:00 pm · KMC 2-60. Term ends Dec 14 for every course; skipped: Fundamental Algorithms 2 skipped dates (Oct 12, Nov 27); Database Systems 1 skipped date (Nov 26); Foundations of Finance 0 skipped dates.",
+    "evidence": [
+      "evidence/TC-08-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium 1280x900, time zone Europe/London",
+    "testedAt": "2026-12-01T04:41:19Z"
+  },
+  {
+    "id": "TC-09",
+    "result": "Pass",
+    "actual": "Preview heading \"3 courses found · Fall 2026\"; exactly 3 courses, Fundamental Algorithms once with 2 meetings:\nFundamental Algorithms: [Mon 4:55–6:55 pm · Warren Weaver 109 | Fri 2:45–3:35 pm · Silver Center 207] Sep 4 – Dec 14 · 2 skipped dates (Oct 12, Nov 27) → nyu:CSCI-GA 1170 (Adds CSCI-GA 1170 · Fundamental Algorithms)\nDatabase Systems: [Thu 4:55–6:55 pm · 60 Fifth Ave C15] Sep 3 – Dec 14 · 1 skipped date (Nov 26) → nyu:CSCI-UA 60 (Adds CSCI-UA 60 · Database Systems)\nFoundations of Finance: [Wed 6:00–9:00 pm · KMC 2-60] Sep 2 – Dec 14 · 0 skipped dates → nyu:FINC-GB 2302 (Adds FINC-GB 2302 · Foundations of Finance)\nTerm dates are shown as \"Sep 2/3/4 – Dec 14\" (year given by the \"Fall 2026\" heading); each course states what happens on import (match status line).\nAlso imported the repo fixture src/lib/__fixtures__/albert-class-calendar.ics (8 VEVENTs, owner-file structure): \"3 courses found · Fall 2026\" —\nFoundations of Finance: [Wed 6:00–9:00 pm · Tisch Hall LC-12] Sep 16 – Dec 9 · 1 skipped date (Nov 25) → nyu:FINC-GB 2302 (Adds FINC-GB 2302 · Foundations of Finance)\nFundamental Algorithms: [Mon 4:55–6:55 pm · Warren Weaver 109 | Fri 2:45–3:35 pm · 19 W 4th St Room 101] Sep 4 – Dec 14 · 2 skipped dates (Oct 12, Nov 27) → nyu:CSCI-GA 1170 (Adds CSCI-GA 1170 · Fundamental Algorithms)\nDatabase Systems: [Thu 4:55–6:55 pm · 60 Fifth Ave Room 110] Sep 3 – Dec 14 · 1 skipped date (Nov 26) → nyu:CSCI-UA 60 (Adds CSCI-UA 60 · Database Systems)",
+    "evidence": [
+      "evidence/TC-09-1.png",
+      "evidence/TC-09-2.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:41:22Z"
+  },
+  {
+    "id": "TC-10",
+    "result": "Pass",
+    "actual": "Student enrolled in class \"  fundamental   ALGORITHMS \" (00000000-0000-4000-8000-0000000c0001). Preview: Fundamental Algorithms → existing:00000000-0000-4000-8000-0000000c0001 (\"Matches your class — its times will be replaced\", select shows \"fundamental   ALGORITHMS  (CSCI-GA 1170)\"); Database Systems → nyu:CSCI-UA 60 (\"Adds CSCI-UA 60 · Database Systems\"); Foundations of Finance → nyu:FINC-GB 2302 (\"Adds FINC-GB 2302 · Foundations of Finance\").",
+    "evidence": [
+      "evidence/TC-10-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:41:25Z"
+  },
+  {
+    "id": "TC-11",
+    "result": "Fail",
+    "actual": "A) Graduate CS student (app school \"Courant\" — the app has no GRAD/UGRD career, the closest school for a GRAD student taking CSCI-GA courses). Search requests: \"Fundamental Algorithms\" srcdb=1268, \"Database Systems\" srcdb=1268, \"Foundations of Finance\" srcdb=1268 (1268 = Fall 2026 in the mock term list). Mock returns Database Systems: CSCI-UA 60 then CSCI-GA 2433; Finance: FINC-GB 2302.\n   Database Systems → nyu:CSCI-UA 60 (\"Adds CSCI-UA 60 · Database Systems\"); Foundations of Finance → nyu:FINC-GB 2302.\nB) Control: Stern student, mock returns Database Systems CSCI-UA 60 (Courant) then INFO-GB 2335 (Stern) → nyu:INFO-GB 2335 — own school first works when the two results belong to different schools. ISSUES: Database Systems matched to CSCI-UA 60 (undergraduate, first result) instead of the GRAD result CSCI-GA 2433: the app's \"own school\" is the NYU school, and CSCI-UA and CSCI-GA are both Courant, so nothing prefers the graduate course for a GRAD student",
+    "evidence": [
+      "evidence/TC-11-1.png",
+      "evidence/TC-11-2.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:41:31Z"
+  },
+  {
+    "id": "TC-12",
+    "result": "Pass",
+    "actual": "Default Database Systems match was nyu:CSCI-UA 60 (see TC-11: CSCI-UA 60 is the default for a Courant student, so the step was run the other way round — changed to the other search result CSCI-GA 2433). After changing: Database Systems → nyu:CSCI-GA 2433 (\"Adds CSCI-GA 2433 · Database Systems\"); Foundations of Finance → skip (\"Won't be imported\", card dimmed); button \"Import 2 classes\". After Import: toast [\"Imported 2 classes\"]; student enrolled in [\"CSCI-GA 1170\",\"CSCI-GA 2433\"] (not CSCI-UA 60, not FINC-GB 2302).",
+    "evidence": [
+      "evidence/TC-12-1.png",
+      "evidence/TC-12-2.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:42:36Z"
+  },
+  {
+    "id": "TC-13",
+    "result": "Pass",
+    "actual": "NYU mock returns 500 for search and the term page. Preview still shown; each course: Fundamental Algorithms → code (\"NYU class search isn't responding — enter the course code\"); Database Systems → code (\"NYU class search isn't responding — enter the course code\"); Foundations of Finance → code (\"NYU class search isn't responding — enter the course code\") with a \"Course code\" field. Skipped two courses, typed CSCI-GA 2433 for Database Systems, button \"Import 1 class\". Toast: [\"Imported 1 class\"]. DB: class {\"subject\":\"Database Systems\",\"code\":\"CSCI-GA 2433\",\"term\":\"Fall 2026\"}, enrolled=true, section {\"section_no\":\"Albert\",\"schedule_type\":\"ALBERT\",\"meets\":\"Thu 4:55–6:55 pm\",\"meetings\":[{\"day\":3,\"start\":1015,\"end\":1135,\"location\":\"60 Fifth Ave C15\"}],\"start_date\":\"2026-09-03\",\"end_date\":\"2026-12-14\",\"skip_dates\":[\"2026-11-26\"]}. No page errors (0).",
+    "evidence": [
+      "evidence/TC-13-1.png",
+      "evidence/TC-13-2.png",
+      "evidence/TC-13-3.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:41:38Z"
+  },
+  {
+    "id": "TC-14",
+    "result": "Pass",
+    "actual": "Button \"Import 3 classes\" → toast [\"Imported 3 classes\"]. Enrolled in 3 classes, all created: Fundamental Algorithms (CSCI-GA 1170, term Fall 2026), Database Systems (CSCI-UA 60, term Fall 2026), Foundations of Finance (FINC-GB 2302, term Fall 2026). Fundamental Algorithms class_sections row: section_no Albert, schedule_type ALBERT, meets \"Mon 4:55–6:55 pm, Fri 2:45–3:35 pm\", meetings [{\"day\":0,\"start\":1015,\"end\":1135,\"location\":\"Warren Weaver 109\"},{\"day\":4,\"start\":885,\"end\":935,\"location\":\"Silver Center 207\"}], start 2026-09-04, end 2026-12-14, skip_dates [\"2026-10-12\",\"2026-11-27\"]. Labels: class page section button \"From Albert · Mon 4:55–6:55 pm, Fri 2:45–3:35 pm\"; subjects dialog \"From Albert · Mon 4:55–6:55 pm, Fri 2:45–3:35 pm\"; section picker opened from it shows the NYU section list (Albert schedule has no NYU section selected) with \"Enter times manually\" and \"Import from Albert (.ics)\"; home countdown at fake now Mon Nov 30 7:00 pm NY: \"Wed 6:00 pm · KMC 2-60 · FINC-GB 2302 · From Albert · Wed 6:00–9:00 pm\".",
+    "evidence": [
+      "evidence/TC-14-1.png",
+      "evidence/TC-14-2.png",
+      "evidence/TC-14-3.png",
+      "evidence/TC-14-4.png",
+      "evidence/TC-14-5.png",
+      "evidence/TC-14-6.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:43:32Z"
+  },
+  {
+    "id": "TC-15",
+    "result": "Pass",
+    "actual": "Before: Database Systems \"Section 002 · T 2-4:30p\", Finance \"Your times · Mon 9:00–10:00 am\". Import (both matched to existing classes: Database Systems, Foundations of Finance; Fundamental Algorithms skipped) → toast [\"Imported 2 classes\"]. After: \"From Albert · Thu 4:55–6:55 pm\", \"From Albert · Wed 6:00–9:00 pm\"; one class_sections row per class, old ones replaced: 01 Albert/ALBERT [{\"day\":3,\"start\":1015,\"end\":1135,\"location\":\"60 Fifth Ave C15\"}] skip [\"2026-11-26\"]; 02 Albert/ALBERT [{\"day\":2,\"start\":1080,\"end\":1260,\"location\":\"KMC 2-60\"}] skip []. Home countdown (fake now Mon Nov 30 7:00 pm NY): \"Wed 6:00 pm · KMC 2-60 · FINC-GB 2302 · From Albert · Wed 6:00–9:00 pm\". Then class page → section picker → Enter times manually → Tue 10:00–11:00 → Save: toast [\"Saved your class times for Database Systems\"], label \"Your times · Tue 10:00–11:00 am\", row Manual/MANUAL skip_dates []; home countdown \"Database Systems starts in\" · \"Tue 10:00 am · CSCI-GA 2433 · Your times · Tue 10:00–11:00 am\".",
+    "evidence": [
+      "evidence/TC-15-1.png",
+      "evidence/TC-15-2.png",
+      "evidence/TC-15-3.png",
+      "evidence/TC-15-4.png",
+      "evidence/TC-15-5.png",
+      "evidence/TC-15-6.png",
+      "evidence/TC-15-7.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:43:06Z"
+  },
+  {
+    "id": "TC-16",
+    "result": "Pass",
+    "actual": "Classes as saved by the TC-14 import. Countdown at fake clock (page.clock.install):\nMon Oct 12 3:00 pm NY → \"Foundations of Finance starts in\" / \"Wed 6:00 pm · KMC 2-60 · FINC-GB 2302 · From Albert · Wed 6:00–9:00 pm\"\n   (Coming up card on this branch, informational: \"COMING UP Today 4:55 – 6:55 pm Fundamental Algorithms CSCI-GA 1170 Class Wed, Oct 14 6:00 – 9:00 pm Foundations of Finance FINC-GB 2302 Class Thu, Oct 15 4:55 – 6:55 pm Database Systems CSCI-UA 60 Class Fri, Oct 16 2:45 \")\nWed Oct 14 9:30 pm NY → \"Database Systems starts in\" / \"Thu 4:55 pm · 60 Fifth Ave C15 · CSCI-UA 60 · From Albert · Thu 4:55–6:55 pm\"\nThu Oct 15 7:00 pm NY → \"Fundamental Algorithms starts in\" / \"Fri 2:45 pm · Silver Center 207 · CSCI-GA 1170 · From Albert · Mon 4:55–6:55 pm, Fri 2:45–3:35 pm\"\nFri Oct 16 4:00 pm NY → \"Fundamental Algorithms starts in\" / \"Mon 4:55 pm · Warren Weaver 109 · CSCI-GA 1170 · From Albert · Mon 4:55–6:55 pm, Fri 2:45–3:35 pm\"\nMon Oct 12 4:55 pm (skipped) is not shown; the next Monday shown is Oct 19 with the room. Coming-up-list part: Not run — out of scope after the product owner removed Google Calendar sync (the \"Coming up\" list is part of the Google Calendar card being removed).",
+    "evidence": [
+      "evidence/TC-16-1.png",
+      "evidence/TC-16-2.png",
+      "evidence/TC-16-3.png",
+      "evidence/TC-16-4.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:44:30Z"
+  },
+  {
+    "id": "TC-17",
+    "result": "Pass",
+    "actual": "Countdown at fake clock:\nWed Nov 25 9:30 pm NY → status later: \"Fundamental Algorithms starts in\" / \"Mon 4:55 pm · Warren Weaver 109 · CSCI-GA 1170 · From Albert · Mon 4:55–6:55 pm, Fri 2:45–3:35 pm\"\n   digits: Fundamental Algorithms starts in 4 4 4 4 days 1 1 1 1 9 9 9 9 : 2 2 2 2 4 4 4 4 : 5 5 5 5 8 9 9 8 Mon 4:55 pm · Warren Weaver 109 · CSCI-GA 1170 · From Albert · Mon 4:55–6:55 pm, Fri 2:45–3:35 pm\nThu Nov 26 12:00 pm NY → status later: \"Fundamental Algorithms starts in\" / \"Mon 4:55 pm · Warren Weaver 109 · CSCI-GA 1170 · From Albert · Mon 4:55–6:55 pm, Fri 2:45–3:35 pm\"\n   digits: Fundamental Algorithms starts in 4 4 4 4 days 0 0 0 0 4 4 4 4 : 5 5 5 5 4 4 4 4 : 5 5 5 5 8 9 9 8 Mon 4:55 pm · Warren Weaver 109 · CSCI-GA 1170 · From Albert · Mon 4:55–6:55 pm, Fri 2:45–3:35 pm\nFri Dec 11 4:00 pm NY → status later: \"Fundamental Algorithms starts in\" / \"Mon 4:55 pm · Warren Weaver 109 · CSCI-GA 1170 · From Albert · Mon 4:55–6:55 pm, Fri 2:45–3:35 pm\"\nMon Dec 14 7:00 pm (after last class, UNTIL Dec 14) NY → status none: \"\" / \"\"\nDatabase Systems Thu Nov 26 and the Fri Nov 27 recitation are skipped; nothing after Dec 14 (\"No upcoming lectures\"). Coming-up part: Not run — out of scope (Google Calendar card removed).",
+    "evidence": [
+      "evidence/TC-17-1.png",
+      "evidence/TC-17-2.png",
+      "evidence/TC-17-3.png",
+      "evidence/TC-17-4.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:45:39Z"
+  },
+  {
+    "id": "TC-18",
+    "result": "Not run",
+    "actual": "Not run — out of scope after product owner removed Google Calendar sync (scope change in requirement section 7: no Google Calendar code changed on this branch; EXDATE/location on Google events dropped from AC-7).",
+    "evidence": [],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only",
+    "testedAt": "2026-12-01T04:45:39Z"
+  },
+  {
+    "id": "TC-19",
+    "result": "Pass",
+    "actual": "Test student with one push subscription (mock push service) and the three classes as saved by the TC-14 import (skip_dates FA [2026-10-12, 2026-11-27], DB [2026-11-26]).\nMon Oct 12 4:40 pm EDT (FA lecture 4:55, skipped): tick 200 {\"now\":\"2026-10-12T20:40:00.000Z\",\"google\":{\"skipped\":\"disabled\"},\"students\":1,\"due\":0,\"claimed\":0,\"sent\":0,\"failed\":0,\" → pushes: none\nThu Nov 26 4:40 pm EST (Database Systems 4:55, skipped): tick 200 {\"now\":\"2026-11-26T21:40:00.000Z\",\"google\":{\"skipped\":\"disabled\"},\"students\":1,\"due\":0,\"claimed\":0,\"sent\":0,\"failed\":0,\" → pushes: none\nFri Nov 27 2:30 pm EST (FA recitation 2:45, skipped): tick 200 {\"now\":\"2026-11-27T19:30:00.000Z\",\"google\":{\"skipped\":\"disabled\"},\"students\":1,\"due\":0,\"claimed\":0,\"sent\":0,\"failed\":0,\" → pushes: none\nMon Oct 19 4:40 pm EDT (FA lecture 4:55, normal day): tick 200 {\"now\":\"2026-10-19T20:40:00.000Z\",\"google\":{\"skipped\":\"disabled\"},\"students\":1,\"due\":1,\"claimed\":1,\"sent\":1,\"failed\":0,\" → pushes: \"Fundamental Algorithms starts in 15 min · 4:55 pm · CSCI-GA 1170\" — Tap to open your notes for this class.\nThu Nov 26 4:50 pm EST (5-min reminder, skipped): tick 200 {\"now\":\"2026-11-26T21:50:00.000Z\",\"google\":{\"skipped\":\"disabled\"},\"students\":1,\"due\":0,\"claimed\":0,\"sent\":0,\"failed\":0,\" → pushes: none\nFri Nov 20 2:30 pm EST (recitation, normal day — control): tick 200 {\"now\":\"2026-11-20T19:30:00.000Z\",\"google\":{\"skipped\":\"disabled\"},\"students\":1,\"due\":1,\"claimed\":1,\"sent\":1,\"failed\":0,\" → pushes: \"Fundamental Algorithms starts in 15 min · 2:45 pm · CSCI-GA 1170\" — Tap to open your notes for this class.\nThu Oct 15 4:40 pm EDT (Database Systems, normal day — control): tick 200 {\"now\":\"2026-10-15T20:40:00.000Z\",\"google\":{\"skipped\":\"disabled\"},\"students\":1,\"due\":1,\"claimed\":1,\"sent\":1,\"failed\":0,\" → pushes: \"Database Systems starts in 15 min · 4:55 pm · CSCI-UA 60\" — Tap to open your notes for this class.",
+    "evidence": [
+      "evidence/TC-19-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; reminder tick route with REMINDERS_TEST_MODE=1, throwaway VAPID keys, push service = local mock (localhost:8127) recording and decrypting sends",
+    "testedAt": "2026-12-01T04:45:39Z"
+  },
+  {
+    "id": "TC-20",
+    "result": "Pass",
+    "actual": "Network log (Playwright request listener) from choosing albert-fall-2026.ics to the \"Imported 3 classes\" toast: 219 requests, 23 with a body. 0 contain raw ICS text (BEGIN:VCALENDAR, X-WR-CALDESC, RRULE:FREQ, DTSTART;TZID) and none is multipart. Bodies are only the NYU search server-function calls (title + term), class inserts (subject/code/term/professor), enrolment inserts and class_sections upserts (meetings with rooms, dates, skip_dates). Mock storage received 0 requests between opening the app and the toast (no file stored); later in the session the only storage call was [\"POST /storage/v1/object/list/lecture-audio\"] (the class page listing its lecture-audio folder when opened for the label check, not an upload).",
+    "evidence": [
+      "evidence/TC-20-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:43:32Z"
+  },
+  {
+    "id": "TC-21",
+    "result": "Fail",
+    "actual": "Keyboard only (Tab/Enter/Home/End/Esc), accessibility tree inspected with Playwright ariaSnapshot (no physical screen reader available):\nTab ×1 → \"My subjects\" button\nTab ×7 → button[albert-import-open] \"Import from Albert (.ics)\"\nEnter → import dialog open, focus on button[albert-choose-file] \"Choose file\"\nTab ×3 → button[albert-choose-file] \"Choose file\"; focus style: none 1px / box-shadow rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0\nEnter on \"Choose file\" → native file chooser opened: true\nTab ×2 → button[albert-match] \"CSCI-GA 1170 · Fundamental Algorithms\"\n   accessible label \"Match\", description \"Adds CSCI-GA 1170 · Fundamental Algorithms\"\nEnter, End, Enter → first course \"Fundamental Algorithms\" choice skip (\"Won't be imported\")\nTab ×1 → second Match, Enter, Home, Enter → \"Database Systems\" choice nyu:CSCI-UA 60\nTab ×3 → button[albert-import-submit] \"Import 2 classes\"\nEnter → toast [\"Imported 2 classes\"] inside live region: section aria-live=polite aria-label=\"Notifications alt+T\"\nError from TC-06 (garbage.ics): role=alert \"We couldn't find classes in this file\"\nEsc → dialog closed: true; focus back on undefined\nThe drop zone's control is the \"Choose file\" button (described by the \".ics only, up to 1 MB…\" hint); the hidden file input is aria-hidden/tabindex -1. Each course is a list item with its title, a \"Meetings\" list, and a \"Match\" combobox labelled \"Match\" and described by its status line.\nVisible focus ring on focused controls (ring around \"Choose file\", screenshot 2). Re-checked focus return in 4 scenarios (opened by keyboard from the subjects dialog, after a previous preview, from the home Next-lecture invite, and by mouse): after Esc the dialog closes but focus always lands on <body>, never on the \"Import from Albert (.ics)\" opener (with the subjects dialog still open behind it in 3 of the 4 cases).\nISSUES: Esc closes the dialog but focus does not return to the opener (document.activeElement = body); everything else in the keyboard/screen-reader checks works.",
+    "evidence": [
+      "evidence/TC-21-1.png",
+      "evidence/TC-21-2.png",
+      "evidence/TC-21-3.png",
+      "evidence/TC-21-4.png",
+      "evidence/TC-21-5.png",
+      "evidence/TC-21-6.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:46:56Z"
+  },
+  {
+    "id": "TC-22",
+    "result": "Pass",
+    "actual": "390×844 (mobile) light and dark, fake now Mon Nov 30 7:00 pm NY: import dialog upload stage, preview (long rooms/titles wrap, match selects full width), Import button reachable; after import the home countdown shows room and \"From Albert · …\" label wrapped inside the card. No horizontal scroll.\nlight: doc width 390px, dialog {\"sw\":388,\"cw\":388,\"right\":390}; toast [\"Imported 3 classes\"]; countdown \"Wed 6:00 pm · KMC 2-60 · FINC-GB 2302 · From Albert · Wed 6:00–9:00 pm\" fits card; text rgb(119, 115, 127) on body oklch(1 0 0); page errors 0\ndark: doc width 390px, dialog {\"sw\":388,\"cw\":388,\"right\":390}; toast [\"Imported 3 classes\"]; countdown \"Wed 6:00 pm · KMC 2-60 · FINC-GB 2302 · From Albert · Wed 6:00–9:00 pm\" fits card; text rgb(161, 156, 171) on body oklch(0.129 0.042 264.695); page errors 0\nComing-up-with-rooms part: Not run — out of scope (Google Calendar card removed).",
+    "evidence": [
+      "evidence/TC-22-light-1.png",
+      "evidence/TC-22-light-2.png",
+      "evidence/TC-22-light-3.png",
+      "evidence/TC-22-light-4.png",
+      "evidence/TC-22-dark-1.png",
+      "evidence/TC-22-dark-2.png",
+      "evidence/TC-22-dark-3.png",
+      "evidence/TC-22-dark-4.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium 390x844 mobile emulation, America/New_York",
+    "testedAt": "2026-12-01T04:45:55Z"
+  },
+  {
+    "id": "TC-23",
+    "result": "Pass",
+    "actual": "bun run typecheck: exit 0 (tsc --noEmit, no errors). bun test src: 209 pass, 0 fail (18 files). bun run build: exit 0 (built with mock VITE_* values for testing). Unit tests present and passing for: parser on an Albert-shaped fixture (CRLF/LF, VEVENT glued to the malformed X-WR-CALDESC, VTIMEZONE text ignored, DTSTART/DTEND New York, RRULE BYDAY/UNTIL, EXDATEs, LOCATION, folded lines, invalid/empty input), grouping (3 courses, Fundamental Algorithms lecture + recitation), title matching (case/space-insensitive), NYU match own school first, skipped dates + rooms in next-lecture, no class reminder on a skipped date. The fixture is synthetic (UIDs/organizer @example.test). \"RRULE+EXDATE for Google\" unit tests: Not run — out of scope after product owner removed Google Calendar sync (no Google code changed on this branch).",
+    "evidence": [
+      "evidence/TC-23-1.png",
+      "evidence/TC-23-2.png"
+    ],
+    "environment": "Local checkout /home/user/wt-ics, bun, branch claude/albert-ics-import @ 71e7b8e",
+    "testedAt": "2026-12-01T04:48:29Z"
+  },
+  {
+    "id": "TC-24",
+    "result": "Pass",
+    "actual": "Different test student (no Albert import):\nPicked NYU section 001 (TR 11a-12:15p) for Database Systems → toasts [\"Saved section 001 for Database Systems\"]; manual Mon 9:00–10:00 for Intro to Psychology → [\"Saved your class times for Intro to Psychology\"]\nLabels: \"Section 001 · TR 11a-12:15p\" | \"Your times · Mon 9:00–10:00 am\"; rows: 001/LEC [{\"day\":1,\"start\":660,\"end\":735},{\"day\":3,\"start\":660,\"end\":735}] skip []; Manual/MANUAL [{\"day\":0,\"start\":540,\"end\":600}] skip []\nCountdown Mon Nov 30 8:00 am NY → \"Intro to Psychology starts in\" / \"Mon 9:00 am · PSYCH-UA 1 · Your times · Mon 9:00–10:00 am\"\nCountdown Mon Nov 30 11:00 am NY → \"Database Systems starts in\" / \"Tue 11:00 am · CSCI-GA 2433 · Section 001 · TR 11a-12:15p\"\nCountdown Tue Dec 1 12:30 pm NY → \"Database Systems starts in\" / \"Thu 11:00 am · CSCI-GA 2433 · Section 001 · TR 11a-12:15p\"\nTick Mon Nov 30 8:45 am EST → 200, pushes: \"Intro to Psychology starts in 15 min · 9:00 am · PSYCH-UA 1\"\nTick Tue Dec 1 10:45 am EST → 200, pushes: \"Database Systems starts in 15 min · 11:00 am · CSCI-GA 2433\"\nTick Tue Dec 1 10:55 am EST → 200, pushes: \"Database Systems starts in 5 min · 11:00 am · CSCI-GA 2433\"\nGoogle sync part: Not run — out of scope after product owner removed Google Calendar sync.",
+    "evidence": [
+      "evidence/TC-24-1.png",
+      "evidence/TC-24-2.png",
+      "evidence/TC-24-3.png",
+      "evidence/TC-24-4.png",
+      "evidence/TC-24-5.png",
+      "evidence/TC-24-6.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8125, branch claude/albert-ics-import @ 71e7b8e, built with mock VITE_SUPABASE_URL) ; real server functions (getNyuTerms/searchNyuCourses) with NYU_CLASS_SEARCH_URL = local mock FOSE class search (localhost:8129); Supabase auth/REST/storage = local in-memory mock (localhost:8126) shared by server and browser (never the live Supabase); synthetic Albert-style .ics test files; test student accounts only; Chromium (Playwright, headless) 1280x900, time zone America/New_York",
+    "testedAt": "2026-12-01T04:47:11Z"
+  }
+]

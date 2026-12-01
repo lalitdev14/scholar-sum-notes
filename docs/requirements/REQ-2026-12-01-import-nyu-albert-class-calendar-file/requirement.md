@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-01-import-nyu-albert-class-calendar-file            |
-| Status       | In test           |
+| Status       | In PM review      |
 | Requested by | Product owner     |
 | Created      | 2026-12-01          |
 | Branch       | `claude/albert-ics-import` |
@@ -198,9 +198,44 @@ Kept: upload/parse/preview/match/import, skip dates + rooms in the schedule, hom
 
 ## 8. Test summary (tester)
 
-| Total | Pass | Fail | Blocked | Evidence             |
-| ----- | ---- | ---- | ------- | -------------------- |
-|       |      |      |         | `test-evidence.xlsx` |
+| Total | Pass | Fail | Blocked | Not run | Evidence             |
+| ----- | ---- | ---- | ------- | ------- | -------------------- |
+| 24    | 21   | 2    | 0       | 1       | `test-evidence.xlsx` |
+
+Environment: local production build of `claude/albert-ics-import` (built with mock `VITE_*`
+values), real server functions with `NYU_CLASS_SEARCH_URL` pointed at a local mock FOSE class
+search, in-memory mock Supabase (auth/REST/storage) shared by browser and server, mock push
+service with the reminder tick in `REMINDERS_TEST_MODE`, Playwright Chromium (fake clock in New
+York times, London time zone for TC-08, 390 px light/dark for TC-22). Synthetic Albert-style
+`.ics` files plus the repo fixture; never the live Supabase or the owner's file. Tested build:
+commit `71e7b8e`, i.e. **before** `origin/preprod` (Google Calendar removal) was merged into the
+branch as `ce5a86f` during the test run; the merged code was not re-tested.
+
+**Fail**
+
+- **TC-11** (AC-4, own school first): for a graduate CS student (app school Courant, the
+  closest to "GRAD"), "Database Systems" is matched to the undergraduate **CSCI-UA 60** (first
+  result) instead of **CSCI-GA 2433**. The app's "own school" is the NYU school, and CSCI-UA and
+  CSCI-GA are both Courant, so nothing prefers the graduate course. Own-school ranking itself
+  works when the results belong to different schools (control: Stern student → INFO-GB 2335).
+  The student can still change the match by hand (TC-12). Product decision needed: prefer the
+  file's career/level (e.g. -GA for a GRAD calendar) or accept as is.
+- **TC-21** (AC-9, keyboard): Esc closes the import dialog but focus goes to `<body>`, not back
+  to the "Import from Albert (.ics)" opener (all 4 entry scenarios checked). Likely cause: the
+  dialog is opened from a plain button without a Radix `DialogTrigger`, so Radix has no trigger
+  to restore focus to. Everything else (tab order, focus ring, file chooser by Enter, labelled
+  Match comboboxes, skip by keyboard, `role="alert"` errors, toast in the `aria-live` region)
+  passes.
+
+**Not run — out of scope after the product owner removed Google Calendar sync**
+
+- TC-18 (Google EXDATE/location) entirely. Also the Google parts of TC-16, TC-17, TC-22
+  ("Coming up" list), TC-23 (Google RRULE+EXDATE unit tests) and TC-24 (Google sync); those cases
+  were judged on their in-scope parts. Note for information: the "Coming up" list (part of the
+  Google Calendar card being removed) still shows the skipped Mon Oct 12 lecture on this branch.
+
+Other notes: in the section picker the Albert hint is in the import dialog the link opens, not
+next to the link (TC-02, passed).
 
 ## 9. Product manager verification
 
@@ -226,3 +261,5 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-01T04:22:55Z | Requirement analyst | Requirement ready for build | 10 ACs; student uploads Albert .ics; skip dates + rooms through countdown, Google sync, reminders; additive migration |
 | 2026-12-01T04:24:40Z | Test master | Test cases written | 24 cases covering AC-1..AC-10 |
 | 2026-12-01T04:33:14Z | Developer | Build complete | ics parser + Albert import dialog (subjects dialog, section picker, Next-lecture invite); skip dates + rooms in countdown and class reminders; migration 20261201120000_class_sections_skip_dates.sql (owner runs before merge); Google Calendar code untouched per scope change; typecheck, bun test (209 pass), build pass |
+| 2026-12-01T04:49:06Z | Tester | Tests executed | 24 cases: 21 pass, 2 fail (TC-11 grad course not preferred for Database Systems; TC-21 focus not returned to opener on Esc), 0 blocked, 1 not run (TC-18 Google, out of scope after Google sync removal); mocks only (local prod build, mock Supabase, mock NYU class search, mock push) |
+| 2026-12-01T04:49:06Z | Tester | Evidence generated | test-results.json, 75 screenshots in evidence/, test-evidence.xlsx; status In PM review |
