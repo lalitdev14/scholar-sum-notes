@@ -25,6 +25,7 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedFeedbackRouteImport } from './routes/_authenticated/feedback'
 import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/notes'
 import { Route as AuthenticatedClassClassIdRouteImport } from './routes/_authenticated/class.$classId'
+import { Route as ApiRemindersTickRouteImport } from './routes/api/reminders/tick'
 import { Route as ApiGoogleCalendarCallbackRouteImport } from './routes/api/google/calendar/callback'
 import { Route as ApiGoogleCalendarRefreshRouteImport } from './routes/api/google/calendar/refresh'
 
@@ -108,6 +109,11 @@ const AuthenticatedClassClassIdRoute =
     path: '/class/$classId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiRemindersTickRoute = ApiRemindersTickRouteImport.update({
+  id: '/api/reminders/tick',
+  path: '/api/reminders/tick',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGoogleCalendarCallbackRoute =
   ApiGoogleCalendarCallbackRouteImport.update({
     id: '/api/google/calendar/callback',
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/feedback': typeof AuthenticatedFeedbackRoute
   '/notes': typeof AuthenticatedNotesRoute
   '/class/$classId': typeof AuthenticatedClassClassIdRoute
+  '/api/reminders/tick': typeof ApiRemindersTickRoute
   '/api/google/calendar/callback': typeof ApiGoogleCalendarCallbackRoute
   '/api/google/calendar/refresh': typeof ApiGoogleCalendarRefreshRoute
 }
@@ -156,6 +163,7 @@ export interface FileRoutesByTo {
   '/feedback': typeof AuthenticatedFeedbackRoute
   '/notes': typeof AuthenticatedNotesRoute
   '/class/$classId': typeof AuthenticatedClassClassIdRoute
+  '/api/reminders/tick': typeof ApiRemindersTickRoute
   '/api/google/calendar/callback': typeof ApiGoogleCalendarCallbackRoute
   '/api/google/calendar/refresh': typeof ApiGoogleCalendarRefreshRoute
 }
@@ -177,6 +185,7 @@ export interface FileRoutesById {
   '/_authenticated/feedback': typeof AuthenticatedFeedbackRoute
   '/_authenticated/notes': typeof AuthenticatedNotesRoute
   '/_authenticated/class/$classId': typeof AuthenticatedClassClassIdRoute
+  '/api/reminders/tick': typeof ApiRemindersTickRoute
   '/api/google/calendar/callback': typeof ApiGoogleCalendarCallbackRoute
   '/api/google/calendar/refresh': typeof ApiGoogleCalendarRefreshRoute
 }
@@ -198,6 +207,7 @@ export interface FileRouteTypes {
     | '/feedback'
     | '/notes'
     | '/class/$classId'
+    | '/api/reminders/tick'
     | '/api/google/calendar/callback'
     | '/api/google/calendar/refresh'
   fileRoutesByTo: FileRoutesByTo
@@ -217,6 +227,7 @@ export interface FileRouteTypes {
     | '/feedback'
     | '/notes'
     | '/class/$classId'
+    | '/api/reminders/tick'
     | '/api/google/calendar/callback'
     | '/api/google/calendar/refresh'
   id:
@@ -237,6 +248,7 @@ export interface FileRouteTypes {
     | '/_authenticated/feedback'
     | '/_authenticated/notes'
     | '/_authenticated/class/$classId'
+    | '/api/reminders/tick'
     | '/api/google/calendar/callback'
     | '/api/google/calendar/refresh'
   fileRoutesById: FileRoutesById
@@ -253,6 +265,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
+  ApiRemindersTickRoute: typeof ApiRemindersTickRoute
   ApiGoogleCalendarCallbackRoute: typeof ApiGoogleCalendarCallbackRoute
   ApiGoogleCalendarRefreshRoute: typeof ApiGoogleCalendarRefreshRoute
 }
@@ -371,6 +384,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedClassClassIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/reminders/tick': {
+      id: '/api/reminders/tick'
+      path: '/api/reminders/tick'
+      fullPath: '/api/reminders/tick'
+      preLoaderRoute: typeof ApiRemindersTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/google/calendar/callback': {
       id: '/api/google/calendar/callback'
       path: '/api/google/calendar/callback'
@@ -419,6 +439,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
+  ApiRemindersTickRoute: ApiRemindersTickRoute,
   ApiGoogleCalendarCallbackRoute: ApiGoogleCalendarCallbackRoute,
   ApiGoogleCalendarRefreshRoute: ApiGoogleCalendarRefreshRoute,
 }

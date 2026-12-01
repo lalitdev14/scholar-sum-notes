@@ -6,6 +6,7 @@ import {
   createRootRouteWithContext,
   HeadContent,
   Scripts,
+  useRouter,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
@@ -14,6 +15,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { isStaleDeployError, reloadForNewVersion } from "@/lib/stale-deploy";
 import { installClassMorph, installPointerPolish } from "@/lib/motion";
 import { THEME_INIT_SCRIPT, useTheme, watchTheme } from "@/lib/theme";
+import { SW_NAVIGATE_MESSAGE, registerServiceWorker } from "@/lib/push-client";
 
 function NotFoundComponent() {
   return (
@@ -109,6 +111,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      // Installable web app (needed for reminders on iPhone/iPad: Add to Home Screen).
+      { name: "theme-color", content: "#57068c" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "LectureLoop" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
     ],
     links: [
       {
@@ -122,6 +130,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600;1,700&display=swap",
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png", sizes: "180x180" },
     ],
   }),
 
@@ -154,6 +164,22 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const theme = useTheme();
+  const router = useRouter();
+
+  // Service worker for push reminders (browser only). A clicked reminder asks an open tab to
+  // move to the class / home page instead of opening a second tab.
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    void registerServiceWorker();
+    const onMessage = (e: MessageEvent) => {
+      const data = e.data as { type?: unknown; url?: unknown } | null;
+      if (data?.type !== SW_NAVIGATE_MESSAGE || typeof data.url !== "string") return;
+      if (!data.url.startsWith("/") || data.url.startsWith("//")) return;
+      router.history.push(data.url);
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [router]);
 
   // Follow the device setting until the student picks a theme; sync choices from other tabs.
   useEffect(() => watchTheme(), []);

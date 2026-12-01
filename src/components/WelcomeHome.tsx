@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { SemesterSubjectsDialog } from "@/components/SemesterSubjectsDialog";
 import { NextLectureCard } from "@/components/NextLectureCard";
 import { GoogleCalendarCard } from "@/components/GoogleCalendarCard";
+import { RemindersCard } from "@/components/RemindersCard";
 import { supabase } from "@/integrations/supabase/client";
 import { pickGreeting, rememberGreeting } from "@/lib/greetings";
 import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
@@ -349,6 +350,9 @@ export function WelcomeHome() {
 
         {/* Classes and Google Calendar events for the next 14 days */}
         {userId && <GoogleCalendarCard classes={classes} />}
+
+        {/* Push reminders 15 and 5 minutes before classes and meetings */}
+        {userId && <RemindersCard />}
 
         {/* On to the dashboard */}
         <Link

@@ -4,7 +4,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useRoles } from "@/hooks/useRoles";
-import { CalendarDays, ChevronDown, GraduationCap, LogOut, Menu, University } from "lucide-react";
+import {
+  Bell,
+  CalendarDays,
+  ChevronDown,
+  GraduationCap,
+  LogOut,
+  Menu,
+  University,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +24,7 @@ import {
 import { ReactNode, useState } from "react";
 import { useUniversityTheme } from "@/hooks/useUniversityTheme";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { removeDeviceBeforeSignOut } from "@/lib/push-client";
 
 type AuthenticatedHeaderProps = {
   trailing?: ReactNode;
@@ -44,6 +53,8 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
   });
 
   async function signOut() {
+    // This device stops getting this student's reminders (other devices keep theirs).
+    await removeDeviceBeforeSignOut();
     await supabase.auth.signOut();
     navigate({ to: "/auth" });
   }
@@ -160,6 +171,11 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                   <CalendarDays className="mr-2 h-4 w-4" /> Google Calendar
                 </Link>
               </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/" hash="reminders" data-testid="menu-reminders">
+                  <Bell className="mr-2 h-4 w-4" /> Reminders
+                </Link>
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void signOut()}>
                 <LogOut className="mr-2 h-4 w-4" /> Sign out
               </DropdownMenuItem>
@@ -214,6 +230,15 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                   data-testid="mobile-menu-google-calendar"
                 >
                   <CalendarDays className="mr-2 h-4 w-4" /> Google Calendar
+                </Link>
+                <Link
+                  to="/"
+                  hash="reminders"
+                  onClick={() => setMenuOpen(false)}
+                  className="inline-flex h-9 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  data-testid="mobile-menu-reminders"
+                >
+                  <Bell className="mr-2 h-4 w-4" /> Reminders
                 </Link>
                 <Button
                   variant="ghost"
