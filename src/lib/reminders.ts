@@ -11,7 +11,8 @@
  * before sending, so it goes out once.
  *
  * Class times are New York wall-clock times (America/New_York), converted to real instants per
- * day, so daylight-saving changes are handled; only days within the section's term dates count.
+ * day, so daylight-saving changes are handled; only days within the section's term dates count,
+ * and never a skipped date (holidays from an Albert class calendar import).
  */
 
 import type { Meeting } from "@/lib/meeting-times";
@@ -42,6 +43,8 @@ export type ReminderClass = {
   startDate: string | null;
   /** "YYYY-MM-DD" last day of classes, or null if unknown. */
   endDate: string | null;
+  /** "YYYY-MM-DD" dates with no class (no reminder on them). */
+  skipDates?: string[];
 };
 
 /** A synced Google event (from `calendar_events`). */
@@ -82,6 +85,8 @@ function parseIsoDate(s: string | null | undefined): Civil | null {
   return m ? { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) } : null;
 }
 const civilKey = (c: Civil) => c.y * 10000 + c.m * 100 + c.d;
+const isoOf = (c: Civil) =>
+  `${c.y}-${String(c.m).padStart(2, "0")}-${String(c.d).padStart(2, "0")}`;
 /** 0 = Monday … 6 = Sunday (same as `Meeting.day`). */
 const weekday = (c: Civil) => (new Date(Date.UTC(c.y, c.m - 1, c.d)).getUTCDay() + 6) % 7;
 
@@ -95,7 +100,7 @@ export function isReminderDue(start: Date, offsetMin: number, now: Date): boolea
 
 /**
  * Start instants of the class's meetings between now and now + LOOKAHEAD_MS (New York time,
- * within term dates). Looks at the New York calendar days covering that span (at most two).
+ * within term dates, not on skipped dates). Looks at the New York calendar days covering that span (at most two).
  */
 export function classStartsSoon(cls: ReminderClass, now: Date, tz = NYU_TIME_ZONE): Date[] {
   if (!cls.meetings.length) return [];
@@ -112,6 +117,7 @@ export function classStartsSoon(cls: ReminderClass, now: Date, tz = NYU_TIME_ZON
   for (const day of days) {
     if (first && civilKey(day) < civilKey(first)) continue;
     if (last && civilKey(day) > civilKey(last)) continue;
+    if (cls.skipDates?.includes(isoOf(day))) continue;
     const wd = weekday(day);
     for (const m of cls.meetings) {
       if (m.day !== wd) continue;

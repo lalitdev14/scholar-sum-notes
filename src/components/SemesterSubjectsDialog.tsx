@@ -52,6 +52,8 @@ import {
   deleteSection,
   savePendingSections,
 } from "@/lib/class-sections";
+import { addCourse, type EnrollOutcome } from "@/lib/class-enroll";
+import { ALBERT_HINT, AlbertImportButton } from "@/components/AlbertImportDialog";
 
 export type CurrentClass = { id: string; subject: string; code: string };
 
@@ -70,59 +72,7 @@ function useDebounced<T>(value: T, ms: number): T {
 const sameCode = (a: string, b: string) =>
   a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
 
-type Outcome = "added" | "enrolled" | "already" | "failed";
-
-/** Enrolls the student in the LectureLoop class for an NYU course, creating the class if needed. */
-async function addCourse(
-  course: NyuCourse,
-  termLabel: string,
-  userId: string,
-  universityId: string | null,
-): Promise<Outcome> {
-  const findByCode = async () => {
-    const { data, error } = await supabase
-      .from("classes")
-      .select("id")
-      .eq("code", course.code)
-      .is("deleted_at", null)
-      .limit(1);
-    if (error) throw error;
-    return data?.[0]?.id ?? null;
-  };
-  const enroll = async (classId: string): Promise<boolean> => {
-    const { error } = await supabase
-      .from("enrollments")
-      .insert({ user_id: userId, class_id: classId });
-    if (error?.code === "23505") return false; // already enrolled
-    if (error) throw error;
-    return true;
-  };
-
-  let classId = await findByCode();
-  if (classId) return (await enroll(classId)) ? "enrolled" : "already";
-
-  const { data: created, error } = await supabase
-    .from("classes")
-    .insert({
-      subject: course.title,
-      code: course.code,
-      term: termLabel,
-      professor: course.instructor || "TBA",
-      created_by: userId,
-      university_id: universityId,
-    })
-    .select("id")
-    .single();
-  if (error?.code === "23505") {
-    // Someone added the same code a moment ago: use theirs.
-    classId = await findByCode();
-    if (!classId) return "failed";
-    return (await enroll(classId)) ? "enrolled" : "already";
-  }
-  if (error || !created) throw error ?? new Error("Class not created");
-  await enroll(created.id);
-  return "added";
-}
+type Outcome = EnrollOutcome;
 
 function summary(counts: Record<Outcome, number>) {
   const n = counts.added + counts.enrolled;
@@ -447,6 +397,19 @@ export function SemesterSubjectsDialog({
           </DialogHeader>
 
           <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1">
+            <div
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-muted/40 p-3"
+              data-testid="albert-import-panel"
+            >
+              <p className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">
+                <span className="font-medium text-foreground">
+                  Have your Albert class calendar?
+                </span>{" "}
+                Import all your classes, times and rooms at once. {ALBERT_HINT}
+              </p>
+              <AlbertImportButton onImported={refreshLists} />
+            </div>
+
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="min-w-0 space-y-1.5" data-testid="step-school">
                 <Label htmlFor={schoolSelectId} className="flex items-center">

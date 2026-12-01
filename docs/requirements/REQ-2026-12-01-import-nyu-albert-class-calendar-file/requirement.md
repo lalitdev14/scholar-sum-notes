@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-01-import-nyu-albert-class-calendar-file            |
-| Status       | Ready for build   |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-01          |
 | Branch       | `claude/albert-ics-import` |
@@ -97,6 +97,105 @@ embedded VTIMEZONE that a parser must tolerate.
 
 What was changed and how each acceptance criterion is met.
 
+**Scope change during build (coordinator, for the product owner):** Google Calendar sync is
+being removed from preprod on a separate branch, so **no Google Calendar code was changed**
+(`src/lib/google-calendar*.ts`, `GoogleCalendarCard`, refresh routes untouched). The Google
+parts of AC-6/AC-7 (EXDATE/location on Google events, Google "Coming up" list) were dropped.
+Kept: upload/parse/preview/match/import, skip dates + rooms in the schedule, home countdown
+(skips holidays, shows room) and class push reminders skipping holidays.
+
+**New files**
+
+- `src/lib/ics.ts` — small hand-written iCalendar reader (no new dependency): CRLF/LF/CR,
+  folded lines, quoted params, text unescaping, nested VALARM skipped, Albert's malformed
+  `X-WR-CALDESC` (VTIMEZONE text on one line with `BEGIN:VEVENT` glued to its end) tolerated;
+  DTSTART/DTEND/EXDATE/UNTIL converted to New York wall-clock (TZID, `Z` and floating times).
+- `src/lib/albert-import.ts` — pure helpers: file check (`.ics`, ≤ 1 MB), grouping VEVENTs by
+  title (`normTitle`: case/space/punctuation-insensitive), meetings with rooms, term dates
+  (earliest DTSTART → latest UNTIL), skipped dates (EXDATEs on that event's own meeting
+  weekdays within its dates, so a recitation's Monday EXDATE never cancels the Monday lecture),
+  term mapping (calendar name "Class Calendar - Fall 2026", else start month → NYU term via
+  `getNyuTerms`), existing-class match, NYU match (own school first, exact title preferred),
+  hand-typed code validation, `buildAlbertSection` (`section_no 'Albert'`, `schedule_type
+  'ALBERT'`), `albertLabel` ("From Albert · Mon 4:55–6:55 pm, Fri 2:45–3:35 pm"), `shortRoom`
+  ("251 Mercer St (Warren Weaver) Room 109" → "Warren Weaver 109").
+- `src/components/AlbertImportDialog.tsx` — the dialog + `AlbertImportButton`.
+- `src/lib/class-enroll.ts` — `addCourse` moved out of the subjects dialog (unchanged
+  behaviour) plus `addCourseWithId` returning the class id.
+- `src/lib/__fixtures__/albert-class-calendar.ics` — synthetic fixture with the owner's file
+  structure (CRLF, malformed header with glued first VEVENT, TZID=America/New_York, weekly
+  RRULE with UNTIL/BYDAY, multiple EXDATEs, 2 VEVENTs for Fundamental Algorithms, LOCATION, no
+  course code; fake UIDs/organizer/rooms). The owner's real file is **not** committed.
+- `supabase/migrations/20261201120000_class_sections_skip_dates.sql` — additive:
+  `skip_dates date[] NOT NULL DEFAULT '{}'` + `CHECK (cardinality(skip_dates) <= 100)`.
+  Existing checks already allow `'Albert'`/`'ALBERT'` (≤ 20 chars), rooms go in `meetings[]`
+  jsonb as optional `location`, so no constraint is changed. **Owner must run it before
+  merge** (loading/saving sections and the reminder tick now read/write `skip_dates`).
+
+**Changed files**
+
+- `src/integrations/supabase/types.ts` — `class_sections.skip_dates`.
+- `src/lib/meeting-times.ts` — `Meeting.location?`; `asMeetings` keeps a non-blank room.
+- `src/lib/class-sections.ts` — `SavedSection.skipDates`, `loadMySections` reads
+  `skip_dates`; `saveSection` writes `skip_dates` (`[]` for NYU/manual, so picking another
+  section later replaces the Albert schedule cleanly).
+- `src/lib/next-lecture.ts` — `ScheduledClass.skipDates`, `NextLecture.location`; skipped
+  dates are passed over and the lookahead extends (up to 70 days) past breaks.
+- `src/components/NextLectureCard.tsx` — passes skip dates, shows "Mon 4:55 pm · Warren Weaver
+  109 · From Albert · …", Albert label instead of "Section Albert", and an "Import from Albert
+  (.ics)" button + hint in the invite.
+- `src/lib/reminders.ts` / `reminders.server.ts` — `ReminderClass.skipDates`; no class
+  reminder on a skipped date; the tick reads `skip_dates`.
+- `src/components/SectionPicker.tsx` — label "From Albert · …"; "Import from Albert (.ics)"
+  link next to "Enter times manually" (opens the import over the picker).
+- `src/components/SemesterSubjectsDialog.tsx` — Albert panel with hint and button at the top;
+  uses `class-enroll.ts`.
+
+**Acceptance criteria**
+
+- AC-1: button in the subjects dialog (`albert-import-panel` / `albert-import-open`), section
+  picker (`section-albert-import`) and Next-lecture invite (`next-lecture-albert-import`), with
+  the hint "In Albert: Student Center → Class Calendar → Download (.ics)". Drop zone
+  (`albert-dropzone`) + "Choose file" (`albert-choose-file`, hidden `albert-file-input`).
+  Wrong type → "Choose an .ics file — the Class Calendar download from Albert."; > 1 MB →
+  "This file is larger than 1 MB. Choose your Albert .ics file." (`albert-error`, role=alert).
+- AC-2: `ics.ts` + `ics.test.ts`; empty/invalid/no weekly events → "We couldn't find classes
+  in this file".
+- AC-3: preview (`albert-preview`, `albert-course` ×3 for the sample) with meetings
+  (`albert-meeting`: "Mon 4:55–6:55 pm · Warren Weaver 109"), term dates and
+  `albert-skip-count` ("2 skipped dates (Oct 12, Nov 27)").
+- AC-4: per-course "Match" select (`albert-match`): "Your classes" (title match), NYU results
+  for the file's term (own school first, top 10), "Enter course code…", "Skip this course".
+  NYU search failure (or no results) defaults to "Enter course code" with an input
+  (`albert-code-input`, validated) so the course can still be imported.
+- AC-5: Import (`albert-import-submit`, "Import N classes") enrols/creates each class (same code
+  path as the subjects dialog), saves one `class_sections` row per class with all meetings,
+  rooms, term start/end, skip dates (upsert replaces NYU/manual times); toast "Imported N
+  classes" (singular "Imported 1 class").
+- AC-6: countdown skips skipped dates and shows the room. ("Coming up" not changed — Google
+  scope removed.)
+- AC-7: class push reminders are not sent on skipped dates. (Google EXDATE/location dropped.)
+- AC-8: `sectionLabel`/countdown show "From Albert · Mon 4:55–6:55 pm, Fri 2:45–3:35 pm"; the
+  section picker still lets the student choose an NYU section or manual times (which clears
+  the skip dates).
+- AC-9: file read with `File.text()` in the browser and never sent; only the schedule is
+  saved. Labelled controls, `aria-describedby` status per course, role=alert errors, theme
+  tokens (light/dark), wraps at 390 px, no new motion.
+- AC-10: `bun run typecheck`, `bun test src` (209 pass), `bun run build` pass; prettier/eslint
+  clean on changed files.
+
+**Tester notes**
+
+- Test ids: see AC list above, plus `albert-import-dialog` (`data-stage` upload|preview),
+  `albert-file-name`, `albert-course-title`, `albert-course-dates`, `albert-match-status`,
+  `albert-course[data-choice]` (`existing:<id>` / `nyu:<code>` / `code` / `skip` / `pending`).
+- Use the fixture `src/lib/__fixtures__/albert-class-calendar.ics` (Fall 2026). Mock NYU class
+  search with `NYU_CLASS_SEARCH_URL` (FOSE `?page=fose&route=search`), and Supabase as in
+  earlier REQs (needs `class_sections.skip_dates`). Make the NYU mock fail to test the
+  hand-typed code path.
+- Reminder skip: unit tests in `reminders.test.ts`, or the tick with `REMINDERS_TEST_MODE=1`
+  and a section whose `skip_dates` contains today.
+
 ## 8. Test summary (tester)
 
 | Total | Pass | Fail | Blocked | Evidence             |
@@ -125,3 +224,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | ---------- | ---- | ------ | ------- |
 | 2026-12-01T04:22:25Z | Requirement analyst | Requirement created | Import NYU Albert class calendar file |
 | 2026-12-01T04:22:55Z | Requirement analyst | Requirement ready for build | 10 ACs; student uploads Albert .ics; skip dates + rooms through countdown, Google sync, reminders; additive migration |
+| 2026-12-01T04:24:40Z | Test master | Test cases written | 24 cases covering AC-1..AC-10 |

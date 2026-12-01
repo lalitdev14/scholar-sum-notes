@@ -176,7 +176,7 @@ async function loadInputs(userIds: string[], now: Date) {
         .in("user_id", ids),
       supabaseAdmin
         .from("class_sections")
-        .select("user_id, class_id, meetings, start_date, end_date")
+        .select("user_id, class_id, meetings, start_date, end_date, skip_dates")
         .in("user_id", ids),
       supabaseAdmin
         .from("calendar_events")
@@ -216,6 +216,7 @@ async function loadInputs(userIds: string[], now: Date) {
         meetings: asMeetings(s.meetings),
         startDate: s.start_date,
         endDate: s.end_date,
+        skipDates: s.skip_dates ?? [],
       });
     }
     for (const e of evs.data ?? []) {
