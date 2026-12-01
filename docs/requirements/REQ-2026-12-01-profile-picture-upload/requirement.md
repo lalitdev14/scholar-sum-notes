@@ -3,7 +3,7 @@
 | Field        | Value                                 |
 | ------------ | ------------------------------------- |
 | ID           | REQ-2026-12-01-profile-picture-upload |
-| Status       | In test                               |
+| Status       | PR raised |
 | Requested by | Product owner                         |
 | Created      | 2026-12-01                            |
 | Branch       | `claude/profile-photo`                |
