@@ -3,6 +3,8 @@ import { CalendarClock } from "lucide-react";
 import { SplitFlap } from "@/components/SplitFlap";
 import { useMySections } from "@/lib/class-sections";
 import { isManualSection, manualLabel } from "@/lib/manual-schedule";
+import { albertLabel, isAlbertSection, shortRoom } from "@/lib/albert-import";
+import { AlbertImportButton } from "@/components/AlbertImportDialog";
 import {
   countdownParts,
   dayLabel,
@@ -58,12 +60,18 @@ export function NextLectureCard({
               classId: c.id,
               name: c.subject,
               code: c.code,
-              // Times the student entered themselves read "Your times · Tue, Thu 2:00–3:15 pm".
-              sectionNo: isManualSection(s) ? "" : s.sectionNo,
-              meets: isManualSection(s) ? manualLabel(s.meets) : s.meets,
+              // Times the student entered themselves read "Your times · Tue, Thu 2:00–3:15 pm";
+              // imported ones "From Albert · Mon 4:55–6:55 pm, Fri 2:45–3:35 pm".
+              sectionNo: isManualSection(s) || isAlbertSection(s) ? "" : s.sectionNo,
+              meets: isManualSection(s)
+                ? manualLabel(s.meets)
+                : isAlbertSection(s)
+                  ? albertLabel(s.meets)
+                  : s.meets,
               meetings: s.meetings,
               startDate: s.startDate,
               endDate: s.endDate,
+              skipDates: s.skipDates,
             },
           ]
         : [];
@@ -85,7 +93,10 @@ export function NextLectureCard({
   const accent = "var(--home-accent)";
   const fill = "var(--uni-primary, #57068c)";
   const left = now && next ? timeLeft(next.status === "now" ? next.end : next.start, now) : null;
-  const when = now && next ? formatLectureTime(next.start, now) : "";
+  // "Mon 4:55 pm · Warren Weaver 109" when the room is known.
+  const room = next ? shortRoom(next.location) : "";
+  const when =
+    now && next ? `${formatLectureTime(next.start, now)}${room ? ` · ${room}` : ""}` : "";
   const name = next?.item.name ?? "";
   const detail = next
     ? [next.item.code, next.item.sectionNo && `Section ${next.item.sectionNo}`, next.item.meets]
@@ -154,6 +165,16 @@ export function NextLectureCard({
           >
             Set your sections
           </button>
+          <AlbertImportButton
+            variant="outline"
+            size="default"
+            className="ml-2 mt-4 rounded-xl"
+            testId="next-lecture-albert-import"
+          />
+          <p className="mt-2 text-xs text-home-muted">
+            Have your NYU Albert class calendar? Import it to set up every class at once (Albert →
+            Student Center → Class Calendar → Download).
+          </p>
         </div>
       )}
 

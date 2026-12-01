@@ -240,6 +240,7 @@ export type Database = {
           meets: string
           schedule_type: string
           section_no: string
+          skip_dates: string[]
           start_date: string | null
           term: string
           updated_at: string
@@ -254,6 +255,7 @@ export type Database = {
           meets?: string
           schedule_type?: string
           section_no: string
+          skip_dates?: string[]
           start_date?: string | null
           term: string
           updated_at?: string
@@ -268,6 +270,7 @@ export type Database = {
           meets?: string
           schedule_type?: string
           section_no?: string
+          skip_dates?: string[]
           start_date?: string | null
           term?: string
           updated_at?: string

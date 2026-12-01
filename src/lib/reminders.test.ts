@@ -197,3 +197,34 @@ describe("formatting", () => {
     );
   });
 });
+
+describe("skipped dates (Albert holidays)", () => {
+  // Fundamental Algorithms from the fixture: Mon 4:55–6:55 pm, Oct 12 and Nov 30 skipped.
+  const alg: ReminderClass = {
+    userId: "u1",
+    classId: "c-alg",
+    subject: "Fundamental Algorithms",
+    code: "CSCI-GA 1170",
+    meetings: [{ day: 0, start: 16 * 60 + 55, end: 18 * 60 + 55, location: "Warren Weaver 109" }],
+    startDate: "2026-09-04",
+    endDate: "2026-12-14",
+    skipDates: ["2026-10-12", "2026-11-30"],
+  };
+  test("no class reminder on a skipped date", () => {
+    // Mon Nov 30, 4:40 pm EST = 21:40Z (T-15).
+    expect(classStartsSoon(alg, at("2026-11-30T21:40:00Z"))).toEqual([]);
+    expect(due([alg], "2026-11-30T21:40:00Z")).toHaveLength(0);
+    expect(due([alg], "2026-11-30T21:50:00Z")).toHaveLength(0);
+    // Mon Oct 12, 4:40 pm EDT = 20:40Z.
+    expect(due([alg], "2026-10-12T20:40:00Z")).toHaveLength(0);
+  });
+  test("reminders still go out on the other weeks", () => {
+    // Mon Dec 7, 4:40 pm EST.
+    const r = due([alg], "2026-12-07T21:40:00Z");
+    expect(r).toHaveLength(1);
+    expect(r[0]!.offsetMin).toBe(15);
+    expect(r[0]!.startsAt).toBe("2026-12-07T21:55:00.000Z");
+    // Without skipped dates Nov 30 would have one.
+    expect(due([{ ...alg, skipDates: [] }], "2026-11-30T21:40:00Z")).toHaveLength(1);
+  });
+});

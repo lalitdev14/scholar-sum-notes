@@ -3,8 +3,11 @@
  * Pure functions (no I/O) so they can be unit-tested and used on the client and server.
  */
 
-/** One weekly meeting: `day` 0 = Monday … 6 = Sunday; `start`/`end` in minutes after midnight (New York time). */
-export type Meeting = { day: number; start: number; end: number };
+/**
+ * One weekly meeting: `day` 0 = Monday … 6 = Sunday; `start`/`end` in minutes after midnight
+ * (New York time); `location` the room, when known (from an Albert class calendar import).
+ */
+export type Meeting = { day: number; start: number; end: number; location?: string };
 
 /** Day letters used in NYU meeting text: M T W R(Thursday) F S(Saturday) U(Sunday). */
 const DAY_LETTERS: Record<string, number> = { M: 0, T: 1, W: 2, R: 3, F: 4, S: 5, U: 6 };
@@ -168,20 +171,29 @@ function dedupeMeetings(list: Meeting[]): Meeting[] {
     .sort((a, b) => a.day - b.day || a.start - b.start);
 }
 
-/** Checks a value read back from the database (jsonb) is a list of meetings. */
+/** Checks a value read back from the database (jsonb) is a list of meetings (room kept when set). */
 export function asMeetings(v: unknown): Meeting[] {
   if (!Array.isArray(v)) return [];
-  return v.filter(
-    (m): m is Meeting =>
-      !!m &&
-      typeof m === "object" &&
-      Number.isInteger((m as Meeting).day) &&
-      (m as Meeting).day >= 0 &&
-      (m as Meeting).day <= 6 &&
-      typeof (m as Meeting).start === "number" &&
-      typeof (m as Meeting).end === "number" &&
-      (m as Meeting).start < (m as Meeting).end,
-  );
+  const out: Meeting[] = [];
+  for (const m of v) {
+    if (!m || typeof m !== "object") continue;
+    const r = m as Record<string, unknown>;
+    const { day, start, end, location } = r;
+    if (
+      typeof day !== "number" ||
+      !Number.isInteger(day) ||
+      day < 0 ||
+      day > 6 ||
+      typeof start !== "number" ||
+      typeof end !== "number" ||
+      !(start < end)
+    )
+      continue;
+    const meeting: Meeting = { day, start, end };
+    if (typeof location === "string" && location.trim()) meeting.location = location.trim();
+    out.push(meeting);
+  }
+  return out;
 }
 
 /** "2:00 pm" for 840. */

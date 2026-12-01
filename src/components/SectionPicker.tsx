@@ -48,6 +48,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn, friendlyError } from "@/lib/utils";
+import { albertLabel, isAlbertSection } from "@/lib/albert-import";
+import { AlbertImportButton } from "@/components/AlbertImportDialog";
 
 const slug = (s: string) =>
   s
@@ -67,8 +69,9 @@ function formatDate(iso: string | null) {
 }
 
 /**
- * "Section A · T 11a-1:30p" for a saved or listed section, or "Your times · Tue, Thu
- * 2:00–3:15 pm" for times the student entered themselves.
+ * "Section A · T 11a-1:30p" for a saved or listed section, "Your times · Tue, Thu
+ * 2:00–3:15 pm" for times the student entered themselves, or "From Albert · Mon 4:55–6:55 pm,
+ * Fri 2:45–3:35 pm" for times imported from an Albert class calendar.
  */
 function sectionLabel(s: {
   no?: string;
@@ -78,6 +81,7 @@ function sectionLabel(s: {
   meets: string;
 }) {
   if (isManualSection(s)) return manualLabel(s.meets);
+  if (isAlbertSection(s)) return albertLabel(s.meets);
   const no = s.no ?? s.sectionNo ?? "";
   return `Section ${no}${s.meets ? ` · ${s.meets}` : ""}`;
 }
@@ -408,6 +412,12 @@ export function SectionPickerDialog({
             <div className="flex flex-wrap items-center justify-between gap-2">
               {/* The error and "no sections" states have their own link, with the reason. */}
               {!lookupFailed && !noSections && manualLink("section-manual")}
+              <AlbertImportButton
+                variant="link"
+                className="h-auto px-0 py-0"
+                testId="section-albert-import"
+                onImported={() => onOpenChange(false)}
+              />
               <div className="ml-auto flex flex-wrap justify-end gap-2">
                 {hasSaved && (
                   <Button

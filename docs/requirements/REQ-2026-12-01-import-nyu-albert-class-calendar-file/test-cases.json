@@ -1,0 +1,327 @@
+[
+  {
+    "id": "TC-01",
+    "ac": ["AC-1"],
+    "title": "Import entry point and hint in the 'Your subjects this semester' dialog",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Signed in as a test student (NYU, GRAD school) with no classes yet. Test data only.",
+    "steps": [
+      "Open the home page and open the 'Your subjects this semester' dialog",
+      "Look for the Albert import option and its hint text"
+    ],
+    "expected": "An 'Import from Albert (.ics)' option is visible, with a short hint telling the student where to get the file (Albert → Student Center → Class Calendar → Download)."
+  },
+  {
+    "id": "TC-02",
+    "ac": ["AC-1"],
+    "title": "Import entry point from the section picker and the home 'Next lecture' invite",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Signed in as a test student enrolled in one class with no schedule set, so the home 'Next lecture' invite is shown.",
+    "steps": [
+      "On home, find the 'Next lecture' invite and look for the Albert import option",
+      "Open the class's section picker and look for the Albert import option",
+      "Click the option in each place"
+    ],
+    "expected": "'Import from Albert (.ics)' is offered in both the Next-lecture invite and the section picker, each with the Albert → Student Center → Class Calendar → Download hint; clicking opens the same import flow (file picker / drop zone)."
+  },
+  {
+    "id": "TC-03",
+    "ac": ["AC-1", "AC-3"],
+    "title": "Upload a valid Albert file with the file picker",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Synthetic file 'albert-fall-2026.ics' (Albert-style, CRLF, VCALENDAR with malformed X-WR-CALDESC containing an embedded VTIMEZONE) with 4 VEVENTs, all TZID=America/New_York, RRULE:FREQ=WEEKLY;UNTIL=20261214T235959: (1) SUMMARY 'Fundamental Algorithms', DTSTART 20260914T165500 / DTEND 20260914T185500, BYDAY=MO, LOCATION 'Warren Weaver 109', EXDATE 20261012T165500; (2) SUMMARY 'Fundamental Algorithms', DTSTART 20260904T144500 / DTEND 20260904T153500, BYDAY=FR, LOCATION 'Silver Center 207', EXDATE 20261127T144500; (3) SUMMARY 'Database Systems', DTSTART 20260903T165500 / DTEND 20260903T185500, BYDAY=TH, LOCATION '60 Fifth Ave C15', EXDATE 20261126T165500; (4) SUMMARY 'Foundations of Finance', DTSTART 20260902T180000 / DTEND 20260902T210000, BYDAY=WE, LOCATION 'KMC 2-60', no EXDATE. No course codes anywhere. This file is referred to below as 'the sample file'.",
+    "steps": [
+      "Open 'Import from Albert (.ics)' from the subjects dialog",
+      "Choose the sample file with the file picker"
+    ],
+    "expected": "No error; a preview appears listing the courses found in the file (see TC-09 for contents)."
+  },
+  {
+    "id": "TC-04",
+    "ac": ["AC-1"],
+    "title": "Upload the sample file by drag and drop",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Sample file from TC-03.",
+    "steps": [
+      "Open 'Import from Albert (.ics)'",
+      "Drag the sample file over the drop zone (check for a hover/active state) and drop it"
+    ],
+    "expected": "The drop zone indicates it accepts the drop; after dropping, the same preview as TC-03 appears."
+  },
+  {
+    "id": "TC-05",
+    "ac": ["AC-1"],
+    "title": "Wrong file type and too-large file are rejected with clear errors",
+    "type": "Negative",
+    "priority": "High",
+    "preconditions": "Files: 'schedule.pdf' (any small PDF), 'calendar.txt' (text content), 'big.ics' (valid ICS padded to ~1.5 MB).",
+    "steps": [
+      "Open the import flow and choose 'schedule.pdf' via the file picker",
+      "Drag and drop 'calendar.txt'",
+      "Choose 'big.ics'"
+    ],
+    "expected": "Each attempt shows a clear error (non-.ics: only .ics Albert files are accepted; big.ics: file larger than 1 MB) and no preview or import happens; the student can try again with another file."
+  },
+  {
+    "id": "TC-06",
+    "ac": ["AC-2"],
+    "title": "Empty and invalid files show 'We couldn't find classes in this file'",
+    "type": "Negative",
+    "priority": "High",
+    "preconditions": "Files: 'empty.ics' (0 bytes); 'garbage.ics' (random text, no BEGIN:VCALENDAR); 'noevents.ics' (BEGIN:VCALENDAR … END:VCALENDAR with only the header and VTIMEZONE, no VEVENT).",
+    "steps": [
+      "Import 'empty.ics'",
+      "Import 'garbage.ics'",
+      "Import 'noevents.ics'"
+    ],
+    "expected": "Each shows the message \"We couldn't find classes in this file\"; no preview, no crash, nothing saved."
+  },
+  {
+    "id": "TC-07",
+    "ac": ["AC-2"],
+    "title": "Parser tolerates folded lines, LF line endings and the malformed X-WR-CALDESC header",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Variant 'albert-lf-folded.ics': same content as the sample file but with LF (not CRLF) line endings; the LOCATION of the Monday lecture folded across two lines ('LOCATION:Warren Wea' + CRLF/LF + ' ver 109'); SUMMARY 'Foundations of Finance' folded after 'Foundations of'; X-WR-CALDESC header line containing an embedded BEGIN:VTIMEZONE…END:VTIMEZONE block with unescaped content.",
+    "steps": [
+      "Import 'albert-lf-folded.ics'",
+      "Compare the preview with the preview of the sample file (CRLF)"
+    ],
+    "expected": "Both previews are identical: 3 courses, room shown as 'Warren Weaver 109' (unfolded, no stray space or line break), title 'Foundations of Finance' intact; the malformed X-WR-CALDESC causes no error and no extra course."
+  },
+  {
+    "id": "TC-08",
+    "ac": ["AC-2", "AC-3"],
+    "title": "Times are read in New York time; UNTIL and EXDATEs are honored",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Sample file. Browser/OS time zone set to a non-New York zone (e.g. Europe/London) to prove times are read as America/New_York.",
+    "steps": [
+      "Import the sample file with the browser in Europe/London",
+      "Read the times, term dates and skipped dates in the preview"
+    ],
+    "expected": "Times shown as Mon 4:55–6:55 pm, Fri 2:45–3:35 pm, Thu 4:55–6:55 pm, Wed 6:00–9:00 pm (New York time, not shifted); term ends Dec 14, 2026 (UNTIL); skipped dates: Fundamental Algorithms 2 (Oct 12, Nov 27), Database Systems 1 (Nov 26), Foundations of Finance 0."
+  },
+  {
+    "id": "TC-09",
+    "ac": ["AC-3"],
+    "title": "Preview groups meetings by course title with days, times, rooms, term dates and skipped-date counts",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Sample file; student has no existing classes.",
+    "steps": [
+      "Import the sample file",
+      "Inspect each course in the preview"
+    ],
+    "expected": "Exactly 3 courses: 'Foundations of Finance' (Wed 6:00–9:00 pm, KMC 2-60, 0 skipped); 'Fundamental Algorithms' as ONE course with 2 meetings (Mon 4:55–6:55 pm Warren Weaver 109; Fri 2:45–3:35 pm Silver Center 207; 2 skipped dates); 'Database Systems' (Thu 4:55–6:55 pm, 60 Fifth Ave C15, 1 skipped). Each shows the term dates (starting early Sep 2026, ending Dec 14, 2026) and what will happen on import (matched class / NYU match / skip)."
+  },
+  {
+    "id": "TC-10",
+    "ac": ["AC-4"],
+    "title": "Course is matched to an existing class by title (case/space-insensitive)",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Test student already has a class named '  fundamental   ALGORITHMS ' (extra spaces, different case). NYU class search mocked.",
+    "steps": [
+      "Import the sample file",
+      "Look at the match shown for Fundamental Algorithms"
+    ],
+    "expected": "Fundamental Algorithms shows it is matched to the student's existing class (not a new NYU match); no NYU search result is needed for it. The other two courses use NYU search."
+  },
+  {
+    "id": "TC-11",
+    "ac": ["AC-4"],
+    "title": "Unmatched courses use NYU class search for the file's term, own school first",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Test student in school GRAD with no classes. NYU class search mocked/observed for term Fall 2026: 'Database Systems' returns results from UGRD (CSCI-UA 60) and GRAD (CSCI-GA 2433), in that order; 'Foundations of Finance' returns STERN (FINC-GB 2302) only.",
+    "steps": [
+      "Import the sample file",
+      "Check the search requests' term and the match picked for each course"
+    ],
+    "expected": "Search is made with each course title for the Fall 2026 term (derived from the file's dates). Database Systems is matched to the GRAD result CSCI-GA 2433 (own school first) even though UGRD came first; Foundations of Finance is matched to FINC-GB 2302 (top result)."
+  },
+  {
+    "id": "TC-12",
+    "ac": ["AC-4"],
+    "title": "Student can change a match from the search results or skip a course",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "As TC-11.",
+    "steps": [
+      "In the preview, change Database Systems' match to the UGRD result CSCI-UA 60",
+      "Skip Foundations of Finance",
+      "Press Import"
+    ],
+    "expected": "The changed match is shown before import; the skipped course is clearly marked as skipped. After import the student is enrolled in CSCI-UA 60 (not CSCI-GA 2433) and NOT enrolled in Foundations of Finance; the toast counts only imported classes ('Imported 2 classes')."
+  },
+  {
+    "id": "TC-13",
+    "ac": ["AC-4"],
+    "title": "NYU search failure: course can still be imported with a hand-entered course code",
+    "type": "Negative",
+    "priority": "High",
+    "preconditions": "NYU class search mocked to fail (network error / 500) for all requests. Student has no classes.",
+    "steps": [
+      "Import the sample file",
+      "For Database Systems, enter course code 'CSCI-GA 2433' by hand",
+      "Skip the other two courses and press Import"
+    ],
+    "expected": "Preview still appears with a clear notice that NYU search is unavailable and a field to type the course code; the app does not crash. Import enrols the student in a class with code CSCI-GA 2433 titled Database Systems with the Thu 4:55–6:55 pm schedule; toast 'Imported 1 class' (or 'Imported 1 classes')."
+  },
+  {
+    "id": "TC-14",
+    "ac": ["AC-5", "AC-8"],
+    "title": "Import enrols/creates classes, saves combined schedules, shows toast and 'From Albert' label",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Student has no classes; NYU search mocked as in TC-11. Supabase is a test project or mocked (no real student data).",
+    "steps": [
+      "Import the sample file and accept all default matches",
+      "Press Import",
+      "Open the class Fundamental Algorithms and look at the section label; check the saved schedule row in the test database"
+    ],
+    "expected": "Toast 'Imported 3 classes'. The student is enrolled in 3 classes (created if they did not exist). Fundamental Algorithms has one schedule combining both meetings with rooms, term start/end and skipped dates Oct 12 and Nov 27; its section label reads 'From Albert · Mon 4:55–6:55 pm, Fri 2:45–3:35 pm' wherever the section label appears (class page, home, section picker)."
+  },
+  {
+    "id": "TC-15",
+    "ac": ["AC-5", "AC-8"],
+    "title": "Import replaces a previous NYU section or manual times; can be changed back later",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Student has class 'Database Systems' with an NYU section selected (e.g. Tue 2:00 pm) and class 'Foundations of Finance' with manual times Mon 9:00–10:00 am.",
+    "steps": [
+      "Import the sample file (both matched to the existing classes) and press Import",
+      "Check both classes' section labels and the home countdown",
+      "Open the section picker for Database Systems and choose manual times Tue 10:00–11:00 am"
+    ],
+    "expected": "After import the old NYU section and manual times are gone (not kept alongside): Database Systems shows 'From Albert · Thu 4:55–6:55 pm', Finance 'From Albert · Wed 6:00–9:00 pm'. Afterwards the student can switch Database Systems to manual times via the section picker and its label/countdown follow the new times."
+  },
+  {
+    "id": "TC-16",
+    "ac": ["AC-6"],
+    "title": "Countdown and Coming up skip a holiday Monday and show the room",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "All 3 classes imported from the sample file. Fake clock: Mon Oct 12, 2026 3:00 pm America/New_York (skipped date for the Monday lecture).",
+    "steps": [
+      "Open home with the fixed fake 'now'",
+      "Read the Next lecture countdown and the Coming up list"
+    ],
+    "expected": "Fundamental Algorithms on Mon Oct 12 4:55 pm is NOT shown. Next lecture is Foundations of Finance 'Wed 6:00 pm · KMC 2-60' (Oct 14). Coming up lists Thu Oct 15 4:55 pm · 60 Fifth Ave C15 and Fri Oct 16 2:45 pm · Silver Center 207, and the next Monday entry is Oct 19 'Mon 4:55 pm · Warren Weaver 109'."
+  },
+  {
+    "id": "TC-17",
+    "ac": ["AC-6"],
+    "title": "Thanksgiving: countdown skips Thu Nov 26 and Fri Nov 27 and jumps to Monday",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "All 3 classes imported. Fake clock: Wed Nov 25, 2026 9:30 pm America/New_York (after the Finance class ends). Repeat with Thu Nov 26, 2026 12:00 pm.",
+    "steps": [
+      "Open home at Wed Nov 25 9:30 pm New York",
+      "Open home at Thu Nov 26 12:00 pm New York"
+    ],
+    "expected": "In both cases the Next lecture is Fundamental Algorithms 'Mon 4:55 pm · Warren Weaver 109' (Nov 30); Database Systems on Nov 26 and the recitation on Nov 27 do not appear in the countdown or Coming up. After Dec 14, 2026 (UNTIL) no further occurrences appear."
+  },
+  {
+    "id": "TC-18",
+    "ac": ["AC-7"],
+    "title": "Google Calendar sync sets EXDATEs and location",
+    "type": "Integration",
+    "priority": "High",
+    "preconditions": "Student has Google Calendar connected (Google API mocked; requests captured). All 3 classes imported from the sample file.",
+    "steps": [
+      "Trigger Google Calendar sync",
+      "Inspect the captured event insert/update requests"
+    ],
+    "expected": "Recurring events are created per meeting: Fundamental Algorithms Monday event has RRULE weekly BYDAY=MO with UNTIL Dec 14, 2026, EXDATE for 2026-10-12 16:55 America/New_York, location 'Warren Weaver 109'; Friday event has EXDATE 2026-11-27 14:45 and location 'Silver Center 207'; Database Systems has EXDATE 2026-11-26 16:55 and location '60 Fifth Ave C15'; Finance has no EXDATE and location 'KMC 2-60'. Start/end times are in America/New_York."
+  },
+  {
+    "id": "TC-19",
+    "ac": ["AC-7"],
+    "title": "Push reminders are not sent on skipped dates",
+    "type": "Integration",
+    "priority": "High",
+    "preconditions": "Student has push reminders enabled (push service mocked; sends captured). All 3 classes imported. Run the reminder job at fake times: Mon Oct 12 2026 shortly before 4:55 pm NY, Thu Nov 26 shortly before 4:55 pm, Fri Nov 27 shortly before 2:45 pm, and Mon Oct 19 shortly before 4:55 pm.",
+    "steps": [
+      "Run the reminder job at each fake time",
+      "Inspect captured push sends"
+    ],
+    "expected": "No reminder is sent on Oct 12, Nov 26 or Nov 27; a reminder for Fundamental Algorithms is sent on Oct 19 (normal class day)."
+  },
+  {
+    "id": "TC-20",
+    "ac": ["AC-9"],
+    "title": "The .ics file is not sent to or stored on the server",
+    "type": "Security",
+    "priority": "High",
+    "preconditions": "Browser DevTools Network tab recording; test storage buckets visible.",
+    "steps": [
+      "Import the sample file through to Import",
+      "Inspect all network requests (bodies) made from choosing the file to the toast",
+      "Check storage buckets for new files"
+    ],
+    "expected": "No request carries the file or its raw ICS text (no 'BEGIN:VCALENDAR' in any body, no multipart upload); only the resulting class/schedule data (titles, meetings, dates, rooms, skipped dates) is sent. No file is added to storage."
+  },
+  {
+    "id": "TC-21",
+    "ac": ["AC-9"],
+    "title": "Keyboard-only and screen reader use of the import flow",
+    "type": "Accessibility",
+    "priority": "Medium",
+    "preconditions": "Sample file; screen reader (e.g. VoiceOver/NVDA) or accessibility tree inspector.",
+    "steps": [
+      "Using only Tab/Shift+Tab/Enter/Space/Esc, open 'Import from Albert (.ics)', open the file picker, select the sample file",
+      "Tab through the preview: change a match, skip a course, press Import",
+      "Listen to / inspect labels, the error message from TC-06 and the toast"
+    ],
+    "expected": "Every control is reachable and operable by keyboard with a visible focus ring; the drop zone/file control has an accessible name; errors and the 'Imported N classes' toast are announced; course groups, matches and skip controls have meaningful labels; Esc closes the dialog and focus returns to the opener."
+  },
+  {
+    "id": "TC-22",
+    "ac": ["AC-9", "AC-3", "AC-6"],
+    "title": "Light/dark themes and 390 px phone width",
+    "type": "UI",
+    "priority": "Medium",
+    "preconditions": "Sample file; viewport 390×844.",
+    "steps": [
+      "In light mode at 390 px, open the import flow, import the sample file and view the preview, then import",
+      "View the home countdown and Coming up with rooms",
+      "Repeat in dark mode"
+    ],
+    "expected": "No horizontal scroll or clipped text; long rooms/titles wrap; buttons are reachable; text and controls have readable contrast in both themes; the 'From Albert · …' label and room text fit on the card."
+  },
+  {
+    "id": "TC-23",
+    "ac": ["AC-10"],
+    "title": "Typecheck, unit tests and build pass with required unit coverage",
+    "type": "Build",
+    "priority": "High",
+    "preconditions": "Branch claude/albert-ics-import checked out, dependencies installed.",
+    "steps": [
+      "Run bun run typecheck",
+      "Run the unit test suite",
+      "Run bun run build",
+      "Check the unit tests include: parser (fixture shaped like the owner's file, EXDATE, UNTIL, multiple VEVENTs per course, malformed header), grouping, title matching, skipped dates in next-lecture and reminders, RRULE+EXDATE for Google"
+    ],
+    "expected": "All three commands succeed with no errors; all listed unit-test areas exist and pass; the fixture is synthetic (no owner's personal file committed)."
+  },
+  {
+    "id": "TC-24",
+    "ac": ["AC-10"],
+    "title": "Regression: NYU sections, manual times, countdown, Google sync and reminders without Albert",
+    "type": "Regression",
+    "priority": "High",
+    "preconditions": "A different test student with no Albert import: one class with an NYU section (Tue/Thu 11:00 am), one with manual times (Mon 9:00–10:00 am). Google and push mocked.",
+    "steps": [
+      "Select an NYU section and set manual times through the section picker as before",
+      "Check the section labels, the home countdown and Coming up",
+      "Run Google sync and the reminder job"
+    ],
+    "expected": "Behaves as before the change: labels show the NYU section / manual times (no 'From Albert'), countdown and Coming up show the correct next times, Google events are created without EXDATE/errors, reminders are sent at the normal times."
+  }
+]

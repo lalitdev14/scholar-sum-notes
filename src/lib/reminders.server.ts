@@ -166,7 +166,7 @@ async function loadInputs(userIds: string[], now: Date) {
       supabaseAdmin.from("reminder_settings").select("user_id, classes").in("user_id", ids),
       supabaseAdmin
         .from("class_sections")
-        .select("user_id, class_id, meetings, start_date, end_date")
+        .select("user_id, class_id, meetings, start_date, end_date, skip_dates")
         .in("user_id", ids),
     ]);
     if (st.error) throw new Error(`Could not read reminder settings: ${st.error.message}`);
@@ -197,6 +197,7 @@ async function loadInputs(userIds: string[], now: Date) {
         meetings: asMeetings(s.meetings),
         startDate: s.start_date,
         endDate: s.end_date,
+        skipDates: s.skip_dates ?? [],
       });
     }
   }

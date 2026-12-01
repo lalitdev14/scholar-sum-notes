@@ -105,6 +105,18 @@ describe("asMeetings / describeMeetings", () => {
       { day: 1, start: 10, end: 20 },
     ]);
     expect(asMeetings(null)).toEqual([]);
+    // The room of an Albert import is kept; a blank or non-string one is dropped.
+    expect(
+      asMeetings([
+        { day: 0, start: 1015, end: 1135, location: " Warren Weaver 109 " },
+        { day: 4, start: 885, end: 935, location: "" },
+        { day: 2, start: 10, end: 20, location: 5 },
+      ]),
+    ).toEqual([
+      { day: 0, start: 1015, end: 1135, location: "Warren Weaver 109" },
+      { day: 4, start: 885, end: 935 },
+      { day: 2, start: 10, end: 20 },
+    ]);
   });
   test("describes meetings for people", () => {
     expect(describeMeetings(parseMeetingText("TR 2-3:15p"))).toBe("Tue, Thu 2:00 pm–3:15 pm");
