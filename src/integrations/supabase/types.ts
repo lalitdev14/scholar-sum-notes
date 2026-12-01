@@ -645,18 +645,21 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar_path: string | null
           created_at: string
           full_name: string
           id: string
           university_id: string | null
         }
         Insert: {
+          avatar_path?: string | null
           created_at?: string
           full_name?: string
           id: string
           university_id?: string | null
         }
         Update: {
+          avatar_path?: string | null
           created_at?: string
           full_name?: string
           id?: string

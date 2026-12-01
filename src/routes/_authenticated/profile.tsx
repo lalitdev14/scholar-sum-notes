@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
+import { AvatarUploader } from "@/components/AvatarUploader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { REMINDERS_KEY } from "@/components/RemindersCard";
@@ -80,6 +81,7 @@ type ProfileData = {
   user: User;
   fullName: string;
   university: string;
+  avatarPath: string | null;
 };
 
 async function loadProfile(): Promise<ProfileData | null> {
@@ -90,13 +92,18 @@ async function loadProfile(): Promise<ProfileData | null> {
   // Only the signed-in student's own row (AC-10).
   const { data, error } = await supabase
     .from("profiles")
-    .select("full_name, universities(name)")
+    .select("full_name, avatar_path, universities(name)")
     .eq("id", user.id)
     .maybeSingle();
   if (error) throw error;
   const uni = data?.universities as { name?: string } | { name?: string }[] | null | undefined;
   const university = Array.isArray(uni) ? (uni[0]?.name ?? "") : (uni?.name ?? "");
-  return { user, fullName: data?.full_name ?? "", university };
+  return {
+    user,
+    fullName: data?.full_name ?? "",
+    university,
+    avatarPath: data?.avatar_path ?? null,
+  };
 }
 
 const accent = "var(--home-accent)";
@@ -159,23 +166,29 @@ function ProfileContent({ profile }: { profile: ProfileData }) {
   const fullName = formatFullName(profile.fullName);
   const method = signInMethod(user);
   const memberSince = memberSinceLabel(user.created_at);
+  const queryClient = useQueryClient();
+
+  /** AC-4: the new photo (or initials) shows here and in the header without a reload. */
+  async function updateAvatar(avatarPath: string | null) {
+    queryClient.setQueryData<ProfileData | null>(PROFILE_KEY, (prev) =>
+      prev ? { ...prev, avatarPath } : prev,
+    );
+    queryClient.setQueryData<Record<string, unknown> | null>(["my-profile"], (prev) =>
+      prev ? { ...prev, avatar_path: avatarPath } : prev,
+    );
+    await queryClient.invalidateQueries({ queryKey: ["my-profile"] });
+  }
 
   return (
     <>
       {/* Header: avatar, name and member since. */}
-      <section
-        aria-labelledby="profile-title"
-        className="motion-rise flex items-center gap-4 sm:gap-6"
-      >
-        <span
-          className="grid h-16 w-16 shrink-0 place-items-center rounded-full text-xl font-bold text-white sm:h-20 sm:w-20 sm:text-2xl"
-          style={{ backgroundColor: fill }}
-          aria-hidden="true"
-          data-testid="profile-avatar"
+      <section aria-labelledby="profile-title" className="motion-rise">
+        <AvatarUploader
+          userId={user.id}
+          path={profile.avatarPath}
+          initials={initialsFor(fullName)}
+          onChange={updateAvatar}
         >
-          {initialsFor(fullName)}
-        </span>
-        <div className="min-w-0">
           <h1
             id="profile-title"
             className="text-xs font-medium uppercase tracking-[0.2em] text-home-label"
@@ -193,7 +206,7 @@ function ProfileContent({ profile }: { profile: ProfileData }) {
               {memberSince}
             </p>
           )}
-        </div>
+        </AvatarUploader>
       </section>
 
       <div className={cn(surface, "mt-8 sm:mt-10")}>

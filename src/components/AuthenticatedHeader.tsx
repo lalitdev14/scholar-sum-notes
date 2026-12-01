@@ -22,9 +22,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ReactNode, useState } from "react";
+import { cn } from "@/lib/utils";
 import { useUniversityTheme } from "@/hooks/useUniversityTheme";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { removeDeviceBeforeSignOut } from "@/lib/push-client";
+import { AvatarCircle } from "@/components/AvatarUploader";
 
 type AuthenticatedHeaderProps = {
   trailing?: ReactNode;
@@ -44,7 +46,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
       if (!userId) return null;
       const { data, error } = await supabase
         .from("profiles")
-        .select("full_name, university_id, universities(id, name)")
+        .select("full_name, avatar_path, university_id, universities(id, name)")
         .eq("id", userId)
         .single();
       if (error) throw error;
@@ -144,12 +146,13 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                 className="ml-2 hidden items-center gap-2 rounded-full border border-white/25 py-1 pl-1 pr-3 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:inline-flex"
                 aria-label="Account menu"
               >
-                <span
-                  className="grid h-7 w-7 place-items-center rounded-full bg-white text-xs font-bold"
+                <AvatarCircle
+                  path={me?.avatar_path}
+                  initials={initial}
+                  className="h-7 w-7 bg-white text-xs font-bold"
                   style={{ color: uniTheme.primary }}
-                >
-                  {initial}
-                </span>
+                  testId="header-avatar"
+                />
                 <span className="max-w-[10rem] truncate">{me?.full_name || "Account"}</span>
                 <ChevronDown className="h-4 w-4 opacity-80" />
               </button>
@@ -188,9 +191,21 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                 variant="ghost"
                 size="icon"
                 aria-label="Open menu"
-                className="text-white hover:bg-white/10 md:hidden"
+                className={cn(
+                  "text-white hover:bg-white/10 md:hidden",
+                  me?.avatar_path && "w-auto gap-1.5 rounded-full px-1.5",
+                )}
               >
                 <Menu className="h-5 w-5" />
+                {me?.avatar_path && (
+                  <AvatarCircle
+                    path={me.avatar_path}
+                    initials={initial}
+                    className="h-7 w-7 bg-white text-xs font-bold"
+                    style={{ color: uniTheme.primary }}
+                    testId="header-avatar-mobile"
+                  />
+                )}
               </Button>
             </SheetTrigger>
             <SheetContent
@@ -200,7 +215,16 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
               <div className="px-5 py-5 text-white" style={{ backgroundColor: uniTheme.primary }}>
                 <p className="font-display text-lg font-bold">LectureLoop</p>
                 {me?.full_name && (
-                  <p className="mt-1 truncate text-sm text-white/90">{me.full_name}</p>
+                  <p className="mt-2 flex min-w-0 items-center gap-2 text-sm text-white/90">
+                    <AvatarCircle
+                      path={me.avatar_path}
+                      initials={initial}
+                      className="h-8 w-8 bg-white text-xs font-bold"
+                      style={{ color: uniTheme.primary }}
+                      testId="sheet-avatar"
+                    />
+                    <span className="truncate">{me.full_name}</span>
+                  </p>
                 )}
                 {universityName && (
                   <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-white/75">
