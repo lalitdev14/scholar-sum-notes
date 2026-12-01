@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-01-remove-google-calendar-sync            |
-| Status       | In test           |
+| Status       | In PM review      |
 | Requested by | Product owner     |
 | Created      | 2026-12-01          |
 | Branch       | `claude/remove-google-calendar` |
@@ -111,7 +111,39 @@ clean-up SQL.
 
 | Total | Pass | Fail | Blocked | Evidence             |
 | ----- | ---- | ---- | ------- | -------------------- |
-|       |      |      |         | `test-evidence.xlsx` |
+| 14    | 14   | 0    | 0       | `test-evidence.xlsx` |
+
+Run on 2026-12-01 against a local production build of `claude/remove-google-calendar` @ 46b1be8
+(code commit 0328005), built with a mock `VITE_SUPABASE_URL`, served on localhost:8104 with
+`REMINDERS_TEST_MODE=1`. Mocks only, never the live Supabase: in-memory Supabase auth/REST mock,
+mock push service (real Web Push encryption, payloads decrypted), and `GOOGLE_*_BASE_URL` pointed
+at a recording mock Google server. A server-side preload logged and blocked every outbound request
+to `*.google.com` / `*.googleapis.com`, and the browser recorded and aborted the same hosts.
+
+- **Google calls:** zero Calendar/OAuth requests in every case, from the browser, the server or the
+  mock Google server. The only browser request to a Google host was the existing web-font
+  stylesheet (`fonts.googleapis.com`), which is not part of the Calendar sync.
+- **AC-1/AC-5 (TC-01–04):** no "Google", "Calendar" or "Coming up" text, no Google menu items and
+  no Google toasts on home, class page, class times dialog, dashboard, notes or feedback. Checked
+  at 1440 px light and 390 px dark. Next lecture → Reminders gap is 40 px, the same as Reminders →
+  dashboard link, with nothing in between. No horizontal scroll at 390 px.
+- **AC-2 (TC-05):** GET/POST `/api/google/calendar/callback` and `/refresh` return 404 (the app's
+  404 page) signed out and signed in. No redirects and no 5xx.
+- **AC-3 (TC-06/07):** saving manual times, clearing times and removing a class work, with the
+  normal toasts, and the changes persist after reload. No Google calls.
+- **AC-4 (TC-08–10):** pushes are sent at T-15 and T-5 only, with no duplicates. A 52-tick sweep
+  with leftover `calendar_events`/`google_calendar_connections` rows sent 2 class pushes, 0
+  meeting pushes and made no Google calls; the tick never reads the Google tables. The card shows
+  only the Classes toggle and the copy says "before each class".
+- **AC-6 (TC-11/12):** `.env.example` and the DEPLOYMENT.md env table have no Google Calendar
+  variables. §3c is now "(removed)", with clean-up SQL (4 tables + `my_google_calendar_status()`)
+  marked "Run only after this change is deployed to both preprod and production". The migration
+  file is byte-identical to preprod and no destructive migration was added. #90's folder has
+  Status "Reverted".
+- **AC-7 (TC-13/14):** typecheck passes, 132/132 unit tests pass and the build passes. `src/` and
+  `.output/` contain no Calendar/OAuth endpoints; the remaining Google URLs are fonts, FCM push and
+  the Gemini AI option. Regression checks pass: section pick, manual override, countdown, card →
+  class page view transition, theme persistence, and 390 px. No console errors.
 
 ## 9. Product manager verification
 
@@ -138,3 +170,5 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-01T04:28:07Z | Test master | Test cases written | 14 cases covering AC-1..AC-7 |
 | 2026-12-01T04:31:24Z | Developer | Build complete | Reverted #90 (d856d6a); reminders classes-only (no Meetings toggle/meeting reminders/Google refresh); migration + #90 folder kept; clean-up SQL in DEPLOYMENT 3c; typecheck, 132 tests, build pass; commit 0328005 |
 | 2026-12-01T04:32:11Z | Product owner | PR requested before test run | Product owner asked for the PR ('generate pr'); tester run in progress, PM review not done |
+| 2026-12-01T04:43:12Z | Tester | Tests executed | 14 passed, 0 failed, 0 blocked; local prod build (mocks only: Supabase, push, Google); zero Google Calendar/OAuth calls from browser or server; /api/google/calendar/* 404 |
+| 2026-12-01T04:43:12Z | Tester | Evidence generated | 42 screenshots in evidence/, test-results.json, test-evidence.xlsx |

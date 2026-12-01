@@ -1,1 +1,170 @@
-[]
+[
+  {
+    "id": "TC-01",
+    "result": "Pass",
+    "actual": "Home page (signed-in test student, 4 classes, 1 with Mon/Wed 9:30 times), light, 1440x900. Page text: \"Google\" ×0, \"Calendar\" ×0, \"Coming up\" absent, Google/coming-up elements 0. Next lecture card shows \"Intro to Psychology starts in\" — \"Wed 9:30 am · PSYCH-UA 1 · Your times · Mon, Wed 9:30–10:45 am\"; Reminders card present (state \"off\"). Layout: Next lecture card bottom 693px → Reminders card top 733px = 40px gap, Reminders → dashboard link 40px gap (same spacing), elements between the two cards: 0; card widths 1072/1072px. Toasts on load: []. Google Calendar/OAuth calls: 0 — mock Google (GOOGLE_*_BASE_URL, :8108) received 0, control mock :8107 received 0; server outbound to *.google.com/*.googleapis.com: 0 (server outbound hosts: localhost); browser requests to Google Calendar/OAuth or /api/google/*: 0; other browser requests to Google hosts (blocked, unrelated): fonts.googleapis.com (1, site web-font stylesheet). 0 page errors.",
+    "evidence": [
+      "evidence/TC-01-1.png",
+      "evidence/TC-01-2.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8104, branch claude/remove-google-calendar @ 46b1be8, built with mock VITE_SUPABASE_URL) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; Supabase auth/REST = local in-memory mock (localhost:8105) shared by server and browser; push service = local mock (localhost:8106); GOOGLE_*_BASE_URL pointed at a recording mock Google server (localhost:8108) and a server-side preload that logs/blocks every outbound request to *.google.com / *.googleapis.com; test student accounts only (never the live Supabase); Chromium (Playwright, headless), time zone America/New_York; every browser request to *.google.com / *.googleapis.com / *.gstatic.com recorded and aborted (page.route); PushManager.subscribe stubbed to a localhost mock-push subscription; 1440x900 light",
+    "testedAt": "2026-12-01T04:39:36Z"
+  },
+  {
+    "id": "TC-02",
+    "result": "Pass",
+    "actual": "390 px, dark (html.dark=true, body bg oklch(0.129 0.042 264.695), Reminders card bg rgb(26, 24, 32)). Page text \"Google\" ×0, \"Coming up\" absent, Google elements 0. Next lecture card → Reminders card gap 40px, Reminders → dashboard link 40px, nothing between the cards (0 elements); widths 358/358px. Horizontal overflow 0px. Google Calendar/OAuth calls: 0 — mock Google (GOOGLE_*_BASE_URL, :8108) received 0, control mock :8107 received 0; server outbound to *.google.com/*.googleapis.com: 0 (server outbound hosts: localhost); browser requests to Google Calendar/OAuth or /api/google/*: 0; other browser requests to Google hosts (blocked, unrelated): fonts.googleapis.com (1, site web-font stylesheet). 0 page errors.",
+    "evidence": [
+      "evidence/TC-02-1.png",
+      "evidence/TC-02-2.png",
+      "evidence/TC-02-3.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8104, branch claude/remove-google-calendar @ 46b1be8, built with mock VITE_SUPABASE_URL) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; Supabase auth/REST = local in-memory mock (localhost:8105) shared by server and browser; push service = local mock (localhost:8106); GOOGLE_*_BASE_URL pointed at a recording mock Google server (localhost:8108) and a server-side preload that logs/blocks every outbound request to *.google.com / *.googleapis.com; test student accounts only (never the live Supabase); Chromium (Playwright, headless), time zone America/New_York; every browser request to *.google.com / *.googleapis.com / *.gstatic.com recorded and aborted (page.route); PushManager.subscribe stubbed to a localhost mock-push subscription; 390x844 mobile, dark theme",
+    "testedAt": "2026-12-01T04:39:39Z"
+  },
+  {
+    "id": "TC-03",
+    "result": "Pass",
+    "actual": "1440px light account menu: [Reminders | Sign out] → Google items 0; \"Reminders\" → /#reminders (card visible true); 0 page errors. 1440px dark account menu: [Reminders | Sign out] → Google items 0; \"Reminders\" → /#reminders (card visible true); 0 page errors. 390px light mobile menu: [Close | Home | My notes | Plans | About | Feedback | Reminders | Sign out] → Google items 0; \"Reminders\" → /#reminders (card visible true); 0 page errors. 390px dark mobile menu: [Close | Home | My notes | Plans | About | Feedback | Reminders | Sign out] → Google items 0; \"Reminders\" → /#reminders (card visible true); 0 page errors. Theme toggle is in the header in every screenshot. Account menu → Sign out → /auth. Google Calendar/OAuth calls: 0 — mock Google (GOOGLE_*_BASE_URL, :8108) received 0, control mock :8107 received 0; server outbound to *.google.com/*.googleapis.com: 0 (server outbound hosts: localhost); browser requests to Google Calendar/OAuth or /api/google/*: 0; other browser requests to Google hosts (blocked, unrelated): fonts.googleapis.com (5, site web-font stylesheet).",
+    "evidence": [
+      "evidence/TC-03-1.png",
+      "evidence/TC-03-2.png",
+      "evidence/TC-03-3.png",
+      "evidence/TC-03-4.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8104, branch claude/remove-google-calendar @ 46b1be8, built with mock VITE_SUPABASE_URL) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; Supabase auth/REST = local in-memory mock (localhost:8105) shared by server and browser; push service = local mock (localhost:8106); GOOGLE_*_BASE_URL pointed at a recording mock Google server (localhost:8108) and a server-side preload that logs/blocks every outbound request to *.google.com / *.googleapis.com; test student accounts only (never the live Supabase); Chromium (Playwright, headless), time zone America/New_York; every browser request to *.google.com / *.googleapis.com / *.gstatic.com recorded and aborted (page.route); PushManager.subscribe stubbed to a localhost mock-push subscription",
+    "testedAt": "2026-12-01T04:39:57Z"
+  },
+  {
+    "id": "TC-04",
+    "result": "Pass",
+    "actual": "1440px light: class page \"Google\" ×0, class times dialog \"Google\" ×0, /dashboard \"Google\" ×0, /notes \"Google\" ×0, /feedback \"Google\" ×0; toasts seen while loading: []; 0 page errors. 390px dark: class page \"Google\" ×0, class times dialog \"Google\" ×0, /dashboard \"Google\" ×0, /notes \"Google\" ×0, /feedback \"Google\" ×0; toasts seen while loading: []; 0 page errors. (No separate settings/profile page exists; header nav pages Dashboard, My notes and Feedback checked.) Google Calendar/OAuth calls: 0 — mock Google (GOOGLE_*_BASE_URL, :8108) received 0, control mock :8107 received 0; server outbound to *.google.com/*.googleapis.com: 0 (server outbound hosts: none); browser requests to Google Calendar/OAuth or /api/google/*: 0; other browser requests to Google hosts (blocked, unrelated): fonts.googleapis.com (8, site web-font stylesheet).",
+    "evidence": [
+      "evidence/TC-04-1.png",
+      "evidence/TC-04-2.png",
+      "evidence/TC-04-3.png",
+      "evidence/TC-04-4.png",
+      "evidence/TC-04-5.png",
+      "evidence/TC-04-6.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8104, branch claude/remove-google-calendar @ 46b1be8, built with mock VITE_SUPABASE_URL) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; Supabase auth/REST = local in-memory mock (localhost:8105) shared by server and browser; push service = local mock (localhost:8106); GOOGLE_*_BASE_URL pointed at a recording mock Google server (localhost:8108) and a server-side preload that logs/blocks every outbound request to *.google.com / *.googleapis.com; test student accounts only (never the live Supabase); Chromium (Playwright, headless), time zone America/New_York; every browser request to *.google.com / *.googleapis.com / *.gstatic.com recorded and aborted (page.route); PushManager.subscribe stubbed to a localhost mock-push subscription",
+    "testedAt": "2026-12-01T04:40:26Z"
+  },
+  {
+    "id": "TC-05",
+    "result": "Pass",
+    "actual": "GET /api/google/calendar/callback?code=test&state=test (signed out) → 404, text/html; charset=utf-8, body 4525 B (contains \"Not found\"/404) \"LectureLoop — Your class notes, summarized by AI (function(){var t;try{t=localStorage.getI\"; GET /api/google/calendar/callback?code=test&state=test (signed in) → 404, text/html; charset=utf-8, body 4525 B (contains \"Not found\"/404) \"LectureLoop — Your class notes, summarized by AI (function(){var t;try{t=localStorage.getI\"; GET /api/google/calendar/refresh (signed out) → 404, text/html; charset=utf-8, body 4525 B (contains \"Not found\"/404) \"LectureLoop — Your class notes, summarized by AI (function(){var t;try{t=localStorage.getI\"; GET /api/google/calendar/refresh (signed in) → 404, text/html; charset=utf-8, body 4525 B (contains \"Not found\"/404) \"LectureLoop — Your class notes, summarized by AI (function(){var t;try{t=localStorage.getI\"; POST /api/google/calendar/refresh (signed out) → 404, text/html; charset=utf-8, body 4525 B (contains \"Not found\"/404) \"LectureLoop — Your class notes, summarized by AI (function(){var t;try{t=localStorage.getI\"; POST /api/google/calendar/refresh (signed in) → 404, text/html; charset=utf-8, body 4525 B (contains \"Not found\"/404) \"LectureLoop — Your class notes, summarized by AI (function(){var t;try{t=localStorage.getI\". Browser (signed in) GET callback → HTTP 404, stays on /api/google/calendar/callback?code=test&state=test, page \"404 Page not found The page you're looking for doesn't exist or has been moved. \". No redirect to accounts.google.com, no 5xx; mock Google received 0 requests, server outbound to Google 0.",
+    "evidence": [
+      "evidence/TC-05-1.png",
+      "evidence/TC-05-2.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8104, branch claude/remove-google-calendar @ 46b1be8, built with mock VITE_SUPABASE_URL) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; Supabase auth/REST = local in-memory mock (localhost:8105) shared by server and browser; push service = local mock (localhost:8106); GOOGLE_*_BASE_URL pointed at a recording mock Google server (localhost:8108) and a server-side preload that logs/blocks every outbound request to *.google.com / *.googleapis.com; test student accounts only (never the live Supabase)",
+    "testedAt": "2026-12-01T04:38:59Z"
+  },
+  {
+    "id": "TC-06",
+    "result": "Pass",
+    "actual": "\"No Times Seminar\" → Set your section → Enter times manually → Tue/Thu 10:00–11:15 → Save. Toasts: [\"Saved your class times for No Times Seminar\"]. Saved row: meetings [{\"day\":1,\"start\":600,\"end\":675},{\"day\":3,\"start\":600,\"end\":675}] (MANUAL, \"Tue, Thu 10:00–11:15 am\"). After reload the section button reads \"Your times · Tue, Thu 10:00–11:15 am\". Home Next lecture: \"No Times Seminar starts in\" — \"Tue 10:00 am · PHIL-UA 5 · Your times · Tue, Thu 10:00–11:15 am\" (the new Tue 10:00 time is now the next lecture). Google Calendar/OAuth calls: 0 — mock Google (GOOGLE_*_BASE_URL, :8108) received 0, control mock :8107 received 0; server outbound to *.google.com/*.googleapis.com: 0 (server outbound hosts: localhost); browser requests to Google Calendar/OAuth or /api/google/*: 0; other browser requests to Google hosts (blocked, unrelated): fonts.googleapis.com (3, site web-font stylesheet). 0 page errors.",
+    "evidence": [
+      "evidence/TC-06-1.png",
+      "evidence/TC-06-2.png",
+      "evidence/TC-06-3.png",
+      "evidence/TC-06-4.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8104, branch claude/remove-google-calendar @ 46b1be8, built with mock VITE_SUPABASE_URL) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; Supabase auth/REST = local in-memory mock (localhost:8105) shared by server and browser; push service = local mock (localhost:8106); GOOGLE_*_BASE_URL pointed at a recording mock Google server (localhost:8108) and a server-side preload that logs/blocks every outbound request to *.google.com / *.googleapis.com; test student accounts only (never the live Supabase); Chromium (Playwright, headless), time zone America/New_York; every browser request to *.google.com / *.googleapis.com / *.gstatic.com recorded and aborted (page.route); PushManager.subscribe stubbed to a localhost mock-push subscription; 1280x900 light",
+    "testedAt": "2026-12-01T04:40:35Z"
+  },
+  {
+    "id": "TC-07",
+    "result": "Pass",
+    "actual": "Intro to Psychology (Mon/Wed 9:30 manual times) → class times dialog → \"Clear times\": class_sections rows left 0; after reload the button reads \"Set your section\". Dashboard → Remove Linear Algebra → \"Remove class\": enrollments now 3 (without Linear Algebra); dashboard after reload: [\"Intro to Psychology Prof. Test\",\"No Times Seminar Prof. Test\",\"Organic Chemistry Prof. Test\"]. Toasts: [\"Cleared your class times for Intro to Psychology\",\"Class removed from your dashboard\"]. Google Calendar/OAuth calls: 0 — mock Google (GOOGLE_*_BASE_URL, :8108) received 0, control mock :8107 received 0; server outbound to *.google.com/*.googleapis.com: 0 (server outbound hosts: none); browser requests to Google Calendar/OAuth or /api/google/*: 0; other browser requests to Google hosts (blocked, unrelated): fonts.googleapis.com (4, site web-font stylesheet). 0 page errors.",
+    "evidence": [
+      "evidence/TC-07-1.png",
+      "evidence/TC-07-2.png",
+      "evidence/TC-07-3.png",
+      "evidence/TC-07-4.png",
+      "evidence/TC-07-5.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8104, branch claude/remove-google-calendar @ 46b1be8, built with mock VITE_SUPABASE_URL) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; Supabase auth/REST = local in-memory mock (localhost:8105) shared by server and browser; push service = local mock (localhost:8106); GOOGLE_*_BASE_URL pointed at a recording mock Google server (localhost:8108) and a server-side preload that logs/blocks every outbound request to *.google.com / *.googleapis.com; test student accounts only (never the live Supabase); Chromium (Playwright, headless), time zone America/New_York; every browser request to *.google.com / *.googleapis.com / *.gstatic.com recorded and aborted (page.route); PushManager.subscribe stubbed to a localhost mock-push subscription; 1280x900 light",
+    "testedAt": "2026-12-01T04:40:47Z"
+  },
+  {
+    "id": "TC-08",
+    "result": "Pass",
+    "actual": "Class Tue 10:00 NY. Ticks (POST /api/reminders/tick, body {\"now\"} only): 09:44 → 0 push; 09:45 → 1 (\"Intro to Psychology starts in 15 min · 10:00 am · PSYCH-UA 1\", body \"Tap to open your notes for this class.\", url /class/00000000-0000-4000-8000-0000000c0001); 09:45 again → 0; 09:55 → 1 (\"Intro to Psychology starts in 5 min · 10:00 am · PSYCH-UA 1\"); 10:00 → 0. All ticks HTTP 200; payload kind \"class\", names the class, time and code, no meeting text. reminder_log: 2 rows (offsets 15, 5). Google Calendar/OAuth calls: 0 — mock Google (GOOGLE_*_BASE_URL, :8108) received 0, control mock :8107 received 0; server outbound to *.google.com/*.googleapis.com: 0 (server outbound hosts: localhost); browser requests to Google Calendar/OAuth or /api/google/*: 0.",
+    "evidence": [
+      "evidence/TC-08-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8104, branch claude/remove-google-calendar @ 46b1be8, built with mock VITE_SUPABASE_URL) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; Supabase auth/REST = local in-memory mock (localhost:8105) shared by server and browser; push service = local mock (localhost:8106); GOOGLE_*_BASE_URL pointed at a recording mock Google server (localhost:8108) and a server-side preload that logs/blocks every outbound request to *.google.com / *.googleapis.com; test student accounts only (never the live Supabase)",
+    "testedAt": "2026-12-01T04:38:59Z"
+  },
+  {
+    "id": "TC-09",
+    "result": "Pass",
+    "actual": "52 ticks (every minute 09:40–10:30 NY) with leftover calendar_events \"meeting\" (10:30) and google_calendar_connections rows present: all HTTP 200; pushes 2: 14:45Z \"Intro to Psychology starts in 15 min · 10:00 am · PSYCH-UA 1\"; 14:55Z \"Intro to Psychology starts in 5 min · 10:00 am · PSYCH-UA 1\"; meeting/calendar reminders 0. Tables the tick read/wrote: GET push_subscriptions, GET reminder_settings, GET class_sections, GET classes, POST reminder_log, PATCH push_subscriptions, DELETE reminder_log (no calendar_events / google_calendar_connections). Google Calendar/OAuth calls: 0 — mock Google (GOOGLE_*_BASE_URL, :8108) received 0, control mock :8107 received 0; server outbound to *.google.com/*.googleapis.com: 0 (server outbound hosts: localhost); browser requests to Google Calendar/OAuth or /api/google/*: 0.",
+    "evidence": [
+      "evidence/TC-09-1.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8104, branch claude/remove-google-calendar @ 46b1be8, built with mock VITE_SUPABASE_URL) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; Supabase auth/REST = local in-memory mock (localhost:8105) shared by server and browser; push service = local mock (localhost:8106); GOOGLE_*_BASE_URL pointed at a recording mock Google server (localhost:8108) and a server-side preload that logs/blocks every outbound request to *.google.com / *.googleapis.com; test student accounts only (never the live Supabase)",
+    "testedAt": "2026-12-01T04:39:00Z"
+  },
+  {
+    "id": "TC-10",
+    "result": "Pass",
+    "actual": "1440px light: card (off) \"REMINDERS Get a notification on this device 15 and 5 minutes before each class, even when LectureLoop isn't open. Turn on reminders\"; after \"Turn on\" state \"on\", toast [\"Reminders on for this device\"]; card (on) \"REMINDERS Send test notification Turn off Reminders on for this device · 15 and 5 minutes before each class. Classes Before each class with saved times\"; switches [\"reminders-toggle-classes:Classes reminders:true\"]; Classes toggle off → reminder_settings.classes=false (toast []), on again → true; test push \"LectureLoop reminders are on\" / \"This is a test. You'll get a reminder 15 and 5 minutes before each class.\"; Turn off → \"off\" toast [\"Reminders off for this device\"]; 0 page errors. 390px dark: card (off) \"REMINDERS Get a notification on this device 15 and 5 minutes before each class, even when LectureLoop isn't open. Turn on reminders\"; after \"Turn on\" state \"on\", toast [\"Reminders on for this device\"]; card (on) \"REMINDERS Send test notification Turn off Reminders on for this device · 15 and 5 minutes before each class. Classes Before each class with saved times\"; switches [\"reminders-toggle-classes:Classes reminders:true\"]; Classes toggle off → reminder_settings.classes=false (toast []), on again → true; test push \"LectureLoop reminders are on\" / \"This is a test. You'll get a reminder 15 and 5 minutes before each class.\"; Turn off → \"off\" toast [\"Reminders off for this device\"]; 0 page errors. Google Calendar/OAuth calls: 0 — mock Google (GOOGLE_*_BASE_URL, :8108) received 0, control mock :8107 received 0; server outbound to *.google.com/*.googleapis.com: 0 (server outbound hosts: localhost); browser requests to Google Calendar/OAuth or /api/google/*: 0; other browser requests to Google hosts (blocked, unrelated): fonts.googleapis.com (2, site web-font stylesheet).",
+    "evidence": [
+      "evidence/TC-10-1.png",
+      "evidence/TC-10-2.png",
+      "evidence/TC-10-3.png",
+      "evidence/TC-10-4.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8104, branch claude/remove-google-calendar @ 46b1be8, built with mock VITE_SUPABASE_URL) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; Supabase auth/REST = local in-memory mock (localhost:8105) shared by server and browser; push service = local mock (localhost:8106); GOOGLE_*_BASE_URL pointed at a recording mock Google server (localhost:8108) and a server-side preload that logs/blocks every outbound request to *.google.com / *.googleapis.com; test student accounts only (never the live Supabase); Chromium (Playwright, headless), time zone America/New_York; every browser request to *.google.com / *.googleapis.com / *.gstatic.com recorded and aborted (page.route); PushManager.subscribe stubbed to a localhost mock-push subscription",
+    "testedAt": "2026-12-01T04:42:48Z"
+  },
+  {
+    "id": "TC-11",
+    "result": "Pass",
+    "actual": ".env.example: 0 GOOGLE_OAUTH_*/TOKEN_ENCRYPTION_KEY/CALENDAR entries (only Google mention is the unrelated GOOGLE_GENERATIVE_AI_API_KEY for AI). DEPLOYMENT.md §3 env-var table: no GOOGLE_OAUTH_*/TOKEN_ENCRYPTION_KEY/CALENDAR_REFRESH_SECRET rows; §3c is now \"Google Calendar sync (removed)\" listing those vars as unused/deletable. DEPLOYMENT.md: 24 lines mention Google/Calendar — 72: `GOOGLE_GENERATIVE_AI_API_KEY` and also tick **Preview** (or Preview for the branch ‖ 75: `https://lectureloop-preprod.vercel.app/**` (needed for Google sign-in on pre-prod). ‖ 104: | `GOOGLE_GENERATIVE_AI_API_KEY` | Google AI | `gemini-3.8-flash` | ‖ 121: ## 3a. Google sign-in ‖ 123: Google sign-in uses the Supabase project's own Google provider. ‖ 125: 1. In Supabase → Authentication → Providers, enable **Google** with your own Google ‖ 143: 4. Authentication → Providers → enable **Google** if you want Google sign-in. ‖ 150: ## 3c. Google Calendar sync (removed). Clean-up SQL block present (1), drops google_calendar_connections, calendar_events, class_calendar_events, my_google_calendar_status (4 DROP TABLE statements), labelled \"Run only after this change is deployed to both preprod and production** (an older deployment\". §3d \"Class push reminders\" describes reminders \"15 and 5 minutes before each class\"; its only meeting mentions say the meetings column is no longer used and \"There are no meeting (Google Calendar) reminders\". Remaining Google lines are Google sign-in (§3a) and Google AI, unrelated to Calendar sync.",
+    "evidence": [
+      "evidence/TC-11-1.png"
+    ],
+    "environment": "Checkout of claude/remove-google-calendar @ 46b1be8",
+    "testedAt": "2026-12-01T04:39:27Z"
+  },
+  {
+    "id": "TC-12",
+    "result": "Pass",
+    "actual": "supabase/migrations diff vs preprod: none. supabase/migrations/20261130120000_google_calendar.sql blob 5033cad55b on preprod = 5033cad55b on branch (byte-identical). 43 migration files, none with DROP TABLE/FUNCTION for the Google tables. Clean-up SQL only in DEPLOYMENT.md. #90 requirement folder present, Status \"Reverted\".",
+    "evidence": [
+      "evidence/TC-12-1.png"
+    ],
+    "environment": "Checkout of claude/remove-google-calendar @ 46b1be8 vs origin/preprod @ 2a38062",
+    "testedAt": "2026-12-01T04:38:56Z"
+  },
+  {
+    "id": "TC-13",
+    "result": "Pass",
+    "actual": "typecheck exit 0; unit tests 132 pass,  0 fail (exit 0); build exit 0. No file in src/ or .output/ contains googleapis.com/calendar, calendar/v3, accounts.google.com, oauth2.googleapis.com, /api/google/calendar, calendar.app.created, GOOGLE_OAUTH, TOKEN_ENCRYPTION_KEY or my_google_calendar_status. Remaining Google URLs are unrelated: fonts.googleapis.com (web font), fcm/android.googleapis.com (Web Push endpoints allow-list / web-push library) and generativelanguage.googleapis.com (AI gateway option).",
+    "evidence": [
+      "evidence/TC-13-1.png"
+    ],
+    "environment": "Branch claude/remove-google-calendar @ 46b1be8, bun, Linux",
+    "testedAt": "2026-12-01T04:38:57Z"
+  },
+  {
+    "id": "TC-14",
+    "result": "Pass",
+    "actual": "(now in New York: Mon 23:42) 1) Organic Chemistry → NYU section 002 (TR 11:00–12:15) picked: toast [\"Saved section 002 for Organic Chemistry\"]; Next lecture \"Organic Chemistry starts in\" — \"Tue 11:00 am · CHEM-UA 225 · Section 002 · TR 11a-12:15p\". 2) Manual override Tue/Thu 8:00–9:15: toast [\"Saved your class times for Organic Chemistry\"]; Next lecture \"Organic Chemistry starts in\" — \"Tue 8:00 am · CHEM-UA 225 · Your times · Tue, Thu 8:00–9:15 am\". 3) Dashboard class card → /class/00000000-0000-4000-8000-0000000c0002 via document.startViewTransition (1 call(s)), class header visible true; Back → /dashboard. 4) Theme toggle: dark false → true (stored \"dark\"), after reload dark=true. 5) 390 px dark: Next lecture \"Organic Chemistry starts in\" — \"Tue 8:00 am · CHEM-UA 225 · Your times · Tue, Thu 8:00–9:15 am\", horizontal overflow 0px. Console/page errors: 0; failed app requests: 0. Google Calendar/OAuth calls: 0 — mock Google (GOOGLE_*_BASE_URL, :8108) received 0, control mock :8107 received 0; server outbound to *.google.com/*.googleapis.com: 0 (server outbound hosts: localhost); browser requests to Google Calendar/OAuth or /api/google/*: 0; other browser requests to Google hosts (blocked, unrelated): fonts.googleapis.com (7, site web-font stylesheet).",
+    "evidence": [
+      "evidence/TC-14-1.png",
+      "evidence/TC-14-2.png",
+      "evidence/TC-14-3.png",
+      "evidence/TC-14-4.png",
+      "evidence/TC-14-5.png",
+      "evidence/TC-14-6.png",
+      "evidence/TC-14-7.png"
+    ],
+    "environment": "Local production build (node .output/server/index.mjs on localhost:8104, branch claude/remove-google-calendar @ 46b1be8, built with mock VITE_SUPABASE_URL) with REMINDERS_TEST_MODE=1, throwaway VAPID keys and test cron secret; Supabase auth/REST = local in-memory mock (localhost:8105) shared by server and browser; push service = local mock (localhost:8106); GOOGLE_*_BASE_URL pointed at a recording mock Google server (localhost:8108) and a server-side preload that logs/blocks every outbound request to *.google.com / *.googleapis.com; test student accounts only (never the live Supabase); Chromium (Playwright, headless), time zone America/New_York; every browser request to *.google.com / *.googleapis.com / *.gstatic.com recorded and aborted (page.route); PushManager.subscribe stubbed to a localhost mock-push subscription; 1280x900 and 390x844; NYU section lookup server function answered from test data in the page",
+    "testedAt": "2026-12-01T04:42:20Z"
+  }
+]

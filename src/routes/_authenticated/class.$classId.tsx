@@ -72,6 +72,8 @@ import {
 } from "@/lib/offline/engine";
 import { isNetworkError } from "@/lib/offline/outbox";
 import { isOffline, readLocalSession } from "@/lib/offline/session";
+import { ALL_SAVED, NOTHING_TO_SAVE, planSave, type NotesTab } from "@/lib/save-plan";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   ArrowLeft,
   Download,
@@ -79,6 +81,7 @@ import {
   FileText,
   FileType,
   FileUp,
+  Loader2,
   Lock,
   PenLine,
   Pencil,
@@ -176,6 +179,11 @@ function ClassPage() {
   const [content, setContent] = useState("");
   const [noteId, setNoteId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Which notes tab is open: the top Save button saves what belongs to it.
+  const [notesTab, setNotesTab] = useState<NotesTab>("type");
+  // Typed notes last saved by the Save button (until the refetched copy catches up).
+  const [lastSavedContent, setLastSavedContent] = useState<string | null>(null);
+  const [notebookUnsaved, setNotebookUnsaved] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [converting, setConverting] = useState(false);
@@ -713,6 +721,7 @@ function ClassPage() {
   async function openSavedNotebook(group: SavedNotebook, startIndex = 0) {
     if (!group.id) return;
     const loaded = await Promise.all(group.pages.map(toOpenPage));
+    setNotesTab("write");
     notebookRef.current?.openNotebook({
       id: group.id,
       title: group.title,
@@ -1056,34 +1065,64 @@ function ClassPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [content, offline, queuedNote?.content]);
 
-  async function handleSave() {
+  /** Saves the typed notes (queued on the device when offline). Resolves false on failure. */
+  async function saveTypedNotes(): Promise<boolean> {
     if (!noteToPlainText(content)) {
-      toast.error("Write something first.");
-      return;
+      toast.error(NOTHING_TO_SAVE);
+      return false;
     }
-    setSaving(true);
+    const text = content;
     try {
       // Offline, or an older offline copy is still waiting: queue behind it (keeps the order).
       if (isOffline() || queuedNoteRef.current) {
-        await saveOnDevice(content);
+        await saveOnDevice(text);
+        setLastSavedContent(text);
         toast.success(isOffline() ? "Saved on this device · will sync" : "Notes saved");
-        return;
+        return true;
       }
-      const res = await save({ data: { classId, noteId, content } });
+      const res = await save({ data: { classId, noteId, content: text } });
       setNoteId(res.id);
+      setLastSavedContent(text);
       toast.success("Notes saved");
       queryClient.invalidateQueries({ queryKey: ["my-note", classId] });
+      return true;
     } catch (err) {
       if (isNetworkError(err)) {
         try {
-          await saveOnDevice(content);
+          await saveOnDevice(text);
+          setLastSavedContent(text);
           toast.success("Saved on this device · will sync");
-          return;
+          return true;
         } catch {
           /* fall through to the error below */
         }
       }
       toast.error(friendlyError(err, "Could not save notes"));
+      return false;
+    }
+  }
+
+  async function handleSave() {
+    setSaving(true);
+    try {
+      await saveTypedNotes();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  /** The top Save button: saves what belongs to the open tab (see `planSave`). */
+  async function handleTopSave() {
+    if (saving) return;
+    const plan = currentSavePlan();
+    if (plan.disabled) {
+      if (plan.reason && plan.reason !== ALL_SAVED) toast.info(plan.reason);
+      return;
+    }
+    setSaving(true);
+    try {
+      if (plan.ink) await notebookRef.current?.saveAll();
+      if (plan.typed) await saveTypedNotes();
     } finally {
       setSaving(false);
     }
@@ -1186,6 +1225,23 @@ function ClassPage() {
   /** The handwriting notebook has pages with ink (enables Export → Handwriting). */
   const [notebookHasInk, setNotebookHasInk] = useState(false);
   const canExportHandwriting = notebookHasInk || savedNotebooks.length > 0;
+
+  // What the top Save button would save right now on the open tab.
+  const typedHasText = Boolean(noteToPlainText(content));
+  const savedTypedContent = queuedNote?.content ?? myNote?.content ?? "";
+  const typedUnsaved =
+    typedHasText && content !== savedTypedContent && content !== lastSavedContent;
+  function currentSavePlan() {
+    return planSave({
+      tab: notesTab,
+      typedUnsaved,
+      typedHasText,
+      inkUnsaved: notebookUnsaved,
+      inkHasContent: notebookHasInk,
+    });
+  }
+  const savePlan = currentSavePlan();
+  const saveDisabled = saving || savePlan.disabled;
   // The summary is out of date when the notes were saved (or edited) after it was generated.
   const summaryStale = Boolean(
     mySummary &&
@@ -1445,10 +1501,51 @@ function ClassPage() {
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                  <Button variant="outline" size="sm" onClick={handleSave} disabled={saving}>
-                    <Save className="mr-2 h-4 w-4" />
-                    {saving ? "Saving…" : "Save"}
-                  </Button>
+                  <TooltipProvider delayDuration={100}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        {/* Disabled buttons get no pointer events; the wrapper carries the tooltip. */}
+                        <span
+                          tabIndex={savePlan.disabled && !saving ? 0 : -1}
+                          title={!saving && savePlan.reason ? savePlan.reason : undefined}
+                          data-testid="top-save-wrapper"
+                          className={cn(
+                            "inline-flex",
+                            saveDisabled && "cursor-not-allowed [&>*]:pointer-events-none",
+                          )}
+                        >
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void handleTopSave()}
+                            disabled={saveDisabled}
+                            aria-busy={saving}
+                            aria-label={
+                              saving
+                                ? "Saving"
+                                : savePlan.reason
+                                  ? `Save — ${savePlan.reason}`
+                                  : "Save"
+                            }
+                            data-testid="top-save"
+                          >
+                            {saving ? (
+                              <Loader2
+                                className="mr-2 h-4 w-4 animate-spin"
+                                data-testid="top-save-spinner"
+                              />
+                            ) : (
+                              <Save className="mr-2 h-4 w-4" />
+                            )}
+                            {saving ? "Saving…" : "Save"}
+                          </Button>
+                        </span>
+                      </TooltipTrigger>
+                      {!saving && savePlan.reason && (
+                        <TooltipContent>{savePlan.reason}</TooltipContent>
+                      )}
+                    </Tooltip>
+                  </TooltipProvider>
                   <NeedsInternet offline={offline}>
                     <Button
                       variant="outline"
@@ -1488,7 +1585,11 @@ function ClassPage() {
                 </AlertDialogContent>
               </AlertDialog>
 
-              <Tabs defaultValue="type" className="mt-4 flex min-h-0 flex-1 flex-col">
+              <Tabs
+                value={notesTab}
+                onValueChange={(v) => setNotesTab(v as NotesTab)}
+                className="mt-4 flex min-h-0 flex-1 flex-col"
+              >
                 <TabsList className="w-full shrink-0 justify-start">
                   <TabsTrigger value="type">Type</TabsTrigger>
                   <TabsTrigger value="write">Handwrite</TabsTrigger>
@@ -1520,6 +1621,7 @@ function ClassPage() {
                     <HandwritingNotebook
                       ref={notebookRef}
                       onHasContentChange={setNotebookHasInk}
+                      onUnsavedChange={setNotebookUnsaved}
                       classId={classId}
                       converting={converting}
                       offline={offline}
