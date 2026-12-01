@@ -7,7 +7,7 @@
 | Requested by | Product owner     |
 | Created      | 2026-12-01          |
 | Branch       | `claude/albert-ics-import` |
-| PR           | (added in step 6) |
+| PR           | https://github.com/lalitdev14/scholar-sum-notes/pull/94 |
 
 Status values: Draft → Ready for build → In build → In test → In PM review → Changes requested
 → Approved → PR raised → Merged to preprod → Released.
@@ -264,3 +264,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-01T04:49:06Z | Tester | Tests executed | 24 cases: 21 pass, 2 fail (TC-11 grad course not preferred for Database Systems; TC-21 focus not returned to opener on Esc), 0 blocked, 1 not run (TC-18 Google, out of scope after Google sync removal); mocks only (local prod build, mock Supabase, mock NYU class search, mock push) |
 | 2026-12-01T04:49:06Z | Tester | Evidence generated | test-results.json, 75 screenshots in evidence/, test-evidence.xlsx; status In PM review |
 | 2026-12-01T04:51:16Z | Product owner | PR requested before test run finished | Product owner asked for the PR ('generate pr'); tester run in progress, PM review not done; Google Calendar parts dropped after #92 |
+| 2026-12-01T04:51:54Z | Release | PR raised | lalitdev14/scholar-sum-notes#94 into preprod (requested by product owner before PM review) |
