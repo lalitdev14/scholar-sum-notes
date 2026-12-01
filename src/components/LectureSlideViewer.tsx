@@ -21,7 +21,10 @@ import { slideOverview } from "@/lib/notes.functions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { registerPreparingSlides, registerSlideCapture } from "@/lib/slide-capture";
-import { downloadPdfCopy, ensurePdfCopy } from "@/lib/pptx-to-pdf";
+import { downloadPdfCopy, ensurePdfCopy, pdfCopyPath } from "@/lib/pptx-to-pdf";
+import { getStoredFile, storeFile, useOnline } from "@/lib/offline/engine";
+import { isOffline } from "@/lib/offline/session";
+import { NeedsInternet } from "@/components/OfflineStatus";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -61,6 +64,7 @@ export function LectureSlideViewer({
     numPages: number;
   } | null>(null);
   const isPptx = contentType !== PDF_TYPE;
+  const online = useOnline();
   /** The exact PDF copy of a PowerPoint deck, once it exists (then shown instead of the deck). */
   const [pdfCopy, setPdfCopy] = useState<Blob | null>(null);
   /** "preparing" while the PDF copy is being made, "failed" if it couldn't be made this time. */
@@ -99,20 +103,33 @@ export function LectureSlideViewer({
     async function load() {
       try {
         if (isPptx && !pdfCopy) {
-          // A deck with an exact PDF copy opens as that PDF straight away.
-          const copy = await downloadPdfCopy(filePath);
+          // A deck with an exact PDF copy opens as that PDF straight away (kept on the device
+          // once viewed, for offline use).
+          const copyPath = pdfCopyPath(filePath);
+          const kept = await getStoredFile(copyPath);
+          const copy = kept ?? (isOffline() ? null : await downloadPdfCopy(filePath));
           if (cancelled) return;
           if (copy) {
+            if (!kept) void storeFile(copyPath, copy, fileName);
             setPdfCopy(copy);
             return;
           }
         }
         let data: Blob | null = pdfCopy;
         if (!data) {
+          // Added offline, or viewed before on this device: open the kept copy.
+          data = await getStoredFile(filePath);
+        }
+        if (!data) {
+          if (isOffline())
+            throw new Error(
+              "These slides haven't been opened on this device yet. Open them once with internet to use them offline.",
+            );
           const download = await supabase.storage.from("lecture-slides").download(filePath);
           if (download.error || !download.data)
             throw download.error ?? new Error("Could not open file");
           data = download.data;
+          void storeFile(filePath, data, fileName);
         }
         if (cancelled) return;
         if (!isPptx || pdfCopy) {
@@ -155,6 +172,8 @@ export function LectureSlideViewer({
           setSlide(viewer.currentIndex + 1);
           // Make the exact PDF copy in the background (shared with a conversion already running,
           // e.g. the one started by the upload) and switch to it on the same slide when it's ready.
+          // Converting needs internet: offline the deck is shown as it is.
+          if (isOffline()) return;
           setCopyStatus("preparing");
           void ensurePdfCopy(filePath, data).then((pdf) => {
             if (cancelled) return;
@@ -851,24 +870,27 @@ export function LectureSlideViewer({
             </Button>
           )}
           <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
-            <Button
-              size="sm"
-              className="px-2 sm:px-3"
-              variant={overviewOpen ? "secondary" : "outline"}
-              onClick={() => setOverviewOpen((o) => !o)}
-              aria-pressed={overviewOpen}
-              aria-label="AI overview"
-              title="AI overview"
-            >
-              <Sparkles />
-              <span className="hidden sm:inline">AI overview</span>
-            </Button>
+            <NeedsInternet offline={!online}>
+              <Button
+                size="sm"
+                className="px-2 sm:px-3"
+                variant={overviewOpen ? "secondary" : "outline"}
+                onClick={() => setOverviewOpen((o) => !o)}
+                aria-pressed={overviewOpen}
+                aria-label="AI overview"
+                title="AI overview"
+                disabled={!online}
+              >
+                <Sparkles />
+                <span className="hidden sm:inline">AI overview</span>
+              </Button>
+            </NeedsInternet>
             <Button
               size="sm"
               className="px-2 sm:px-3"
               variant="outline"
               onClick={() => void addBookmark()}
-              disabled={adding}
+              disabled={adding || !online}
               title={`Bookmark this ${unit.toLowerCase()}`}
               aria-label={`Bookmark this ${unit.toLowerCase()}`}
             >

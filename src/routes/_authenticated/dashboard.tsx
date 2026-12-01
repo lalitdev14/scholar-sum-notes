@@ -53,6 +53,8 @@ import {
   boldPrimary,
   grotesk,
 } from "@/lib/bold-theme";
+import { NeedsInternet } from "@/components/OfflineStatus";
+import { useOnline } from "@/lib/offline/engine";
 import { cn, friendlyError } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -79,6 +81,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 function Dashboard() {
+  const offline = !useOnline();
   const viewTransitions = useViewTransitions();
   const queryClient = useQueryClient();
   const uniTheme = useUniversityTheme();
@@ -298,11 +301,17 @@ function Dashboard() {
 
           <div className="flex flex-wrap gap-2">
             <Dialog open={enrollOpen} onOpenChange={setEnrollOpen}>
-              <DialogTrigger asChild>
-                <Button variant="outline" className={`h-11 px-5 ${boldOutline}`}>
-                  <Search className="mr-2 h-4 w-4" /> Enroll in subject
-                </Button>
-              </DialogTrigger>
+              <NeedsInternet offline={offline}>
+                <DialogTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={`h-11 px-5 ${boldOutline}`}
+                    disabled={offline}
+                  >
+                    <Search className="mr-2 h-4 w-4" /> Enroll in subject
+                  </Button>
+                </DialogTrigger>
+              </NeedsInternet>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Find your subjects</DialogTitle>
@@ -355,11 +364,13 @@ function Dashboard() {
             </Dialog>
 
             <Dialog open={open} onOpenChange={setOpen}>
-              <DialogTrigger asChild>
-                <Button className={`h-11 px-5 ${boldPrimary}`}>
-                  <Plus className="mr-2 h-4 w-4" /> Add class
-                </Button>
-              </DialogTrigger>
+              <NeedsInternet offline={offline}>
+                <DialogTrigger asChild>
+                  <Button className={`h-11 px-5 ${boldPrimary}`} disabled={offline}>
+                    <Plus className="mr-2 h-4 w-4" /> Add class
+                  </Button>
+                </DialogTrigger>
+              </NeedsInternet>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Add a class</DialogTitle>

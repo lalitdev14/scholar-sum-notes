@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -21,12 +21,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useUniversityTheme } from "@/hooks/useUniversityTheme";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { removeDeviceBeforeSignOut } from "@/lib/push-client";
 import { AvatarCircle } from "@/components/AvatarUploader";
+import { OfflineIndicator } from "@/components/OfflineStatus";
+import { prepareSignOut, startOffline, useOnline } from "@/lib/offline/engine";
+import { isOffline } from "@/lib/offline/session";
 
 type AuthenticatedHeaderProps = {
   trailing?: ReactNode;
@@ -37,6 +40,12 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
   const { isAdmin } = useRoles();
   const uniTheme = useUniversityTheme();
   const [menuOpen, setMenuOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const online = useOnline();
+  // Offline saving and syncing runs on every signed-in page (the home page too).
+  useEffect(() => {
+    void startOffline(queryClient);
+  }, [queryClient]);
 
   const { data: me } = useQuery({
     queryKey: ["my-profile"],
@@ -55,9 +64,12 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
   });
 
   async function signOut() {
+    // Warns about changes not synced yet, then deletes this student's offline data here.
+    if (!(await prepareSignOut())) return;
     // This device stops getting this student's reminders (other devices keep theirs).
     await removeDeviceBeforeSignOut();
-    await supabase.auth.signOut();
+    // Offline, the server can't be told: forget the session on this device only.
+    await supabase.auth.signOut(isOffline() ? { scope: "local" } : undefined);
     navigate({ to: "/auth" });
   }
 
@@ -119,9 +131,11 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
         </div>
 
         <div className="flex items-center justify-end gap-1">
+          <OfflineIndicator className="mr-1" />
           {/* Page-specific item (e.g. the class code) sits just before the university chip. */}
           {trailing && <span className="mr-1 flex shrink-0 items-center">{trailing}</span>}
-          {universityName && (
+          {/* Offline, the "Offline" pill takes the university chip's place. */}
+          {universityName && online && (
             <span className="hidden items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-sm font-semibold text-white lg:inline-flex">
               {isNyu ? (
                 <img

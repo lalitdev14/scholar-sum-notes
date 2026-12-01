@@ -1,3 +1,5 @@
+import { prepareSignOut } from "@/lib/offline/engine";
+import { isOffline } from "@/lib/offline/session";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState, type ReactNode } from "react";
@@ -790,10 +792,12 @@ function ActionsSection({
   }
 
   async function signOut() {
+    // Same as the account menu: warn about unsynced offline changes and clear this student's
+    // offline data, stop this device's reminders, then sign out (locally when offline).
+    if (!(await prepareSignOut())) return;
     setSigningOut(true);
-    // Same as the account menu: this device stops getting this student's reminders.
     await removeDeviceBeforeSignOut();
-    await supabase.auth.signOut();
+    await supabase.auth.signOut(isOffline() ? { scope: "local" } : undefined);
     navigate({ to: "/auth" });
   }
 

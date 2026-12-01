@@ -49,6 +49,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { NeedsInternet } from "@/components/OfflineStatus";
+import { useOnline } from "@/lib/offline/engine";
 import { cn, friendlyError } from "@/lib/utils";
 
 /** Query keys of the home page and dashboard class lists, refreshed after an import. */
@@ -648,21 +650,26 @@ export function AlbertImportButton({
 }) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
+  // Matching an Albert schedule needs NYU's class search: not available offline.
+  const offline = !useOnline();
   return (
     <>
-      <Button
-        ref={opener}
-        type="button"
-        variant={variant}
-        size={size}
-        className={cn("gap-1.5", className)}
-        style={style}
-        onClick={() => setOpen(true)}
-        data-testid={testId}
-      >
-        <FileUp className="h-4 w-4" aria-hidden="true" />
-        {label}
-      </Button>
+      <NeedsInternet offline={offline}>
+        <Button
+          ref={opener}
+          type="button"
+          variant={variant}
+          size={size}
+          className={cn("gap-1.5", className)}
+          style={style}
+          disabled={offline}
+          onClick={() => setOpen(true)}
+          data-testid={testId}
+        >
+          <FileUp className="h-4 w-4" aria-hidden="true" />
+          {label}
+        </Button>
+      </NeedsInternet>
       <AlbertImportDialog
         open={open}
         onOpenChange={setOpen}

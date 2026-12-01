@@ -1,4 +1,5 @@
-import { defineConfig, loadEnv } from "vite";
+import { createHash } from "node:crypto";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 import viteReact from "@vitejs/plugin-react";
@@ -21,8 +22,9 @@ const CONTENT_SECURITY_POLICY = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://*.supabase.co https://*.googleusercontent.com",
   // PDF Studio's converter makes the exact PDF copy of uploaded PowerPoint decks.
-  "connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://pdf-studio-api-xy4g.onrender.com",
-  // Service worker for push reminders (public/sw.js) and the web app manifest.
+  // Google Fonts too: the service worker keeps the fonts for offline use (fetches under this CSP).
+  "connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://pdf-studio-api-xy4g.onrender.com https://fonts.googleapis.com https://fonts.gstatic.com",
+  // Service worker for push reminders and offline use (public/sw.js) and the web app manifest.
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "media-src 'self' blob:",
@@ -43,6 +45,32 @@ const SECURITY_HEADERS = {
   "Permissions-Policy": "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)",
   "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
 };
+
+/**
+ * Writes /sw-manifest.json next to the built browser files: every hashed file under /assets
+ * plus a version. The service worker (public/sw.js) precaches them so the app opens offline,
+ * and replaces them when the version changes (a new deploy). Build only.
+ */
+function serviceWorkerManifest(): Plugin {
+  return {
+    name: "lectureloop-sw-manifest",
+    apply: "build",
+    applyToEnvironment: (environment) => environment.name === "client",
+    generateBundle(_options, bundle) {
+      const assets = Object.keys(bundle)
+        .filter((file) => file.startsWith("assets/") && !file.endsWith(".map"))
+        .map((file) => `/${file}`)
+        .sort();
+      if (!assets.length) return;
+      const version = createHash("sha256").update(assets.join("\n")).digest("hex").slice(0, 16);
+      this.emitFile({
+        type: "asset",
+        fileName: "sw-manifest.json",
+        source: JSON.stringify({ version, assets }),
+      });
+    },
+  };
+}
 
 export default defineConfig(({ command, mode }) => {
   // Expose VITE_* vars to both the client and SSR bundles.
@@ -91,6 +119,7 @@ export default defineConfig(({ command, mode }) => {
         ? [nitro({ routeRules: { "/**": { headers: SECURITY_HEADERS } } })]
         : []),
       viteReact(),
+      serviceWorkerManifest(),
     ],
   };
 });
