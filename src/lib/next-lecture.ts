@@ -139,7 +139,9 @@ export function findNextLecture(
     const first = parseIsoDate(item.startDate);
     const last = parseIsoDate(item.endDate);
     if (last && civilKey(last) < civilKey(today)) continue;
-    // Start from yesterday (a late lecture could run past midnight) or the first day of term.
+    // Start from yesterday (a late lecture could run past midnight) or the first day of term,
+    // and look 9 days ahead (yesterday … today+7) so that, once this week's only meeting has
+    // ended, the same weekday next week is still found; further only past skipped dates.
     let from = addDays(today, -1);
     if (first && civilKey(first) > civilKey(from)) from = first;
     const skips = new Set(item.skipDates ?? []);
