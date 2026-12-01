@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-01-remove-google-calendar-sync            |
-| Status       | Ready for build   |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-01          |
 | Branch       | `claude/remove-google-calendar` |
@@ -71,7 +71,41 @@ away with the sync.
 
 ## 7. Build summary (developer)
 
-What was changed and how each acceptance criterion is met.
+Commit `0328005` on `claude/remove-google-calendar`: `git revert -m 1 d856d6a` (#90), conflicts
+resolved against #91, then push reminders re-adapted to classes only.
+
+**Removed:** `GoogleCalendarCard.tsx` ("Coming up" card and its toasts), account-menu and mobile
+"Google Calendar" links (the "Reminders" links stay), `src/routes/api/google/calendar/callback.ts`
+and `refresh.ts` (and their routeTree entries), `google-calendar.ts`, `google-calendar.server.ts`,
+`google-calendar.functions.ts`, `crypto.server.ts` and their tests, the Google hooks added by #90
+to `class-sections.ts`, `SectionPicker.tsx`, `SemesterSubjectsDialog.tsx` and `dashboard.tsx`
+(restored to their pre-#90 code), and the four Google tables + `my_google_calendar_status` from
+`types.ts`.
+
+**Push reminders (classes only):** `reminders.ts` drops `ReminderEvent`, meeting reminders and
+`meetingReminderText`; `ReminderSettings` is `{ classes }`. `reminders.server.ts` no longer reads
+`calendar_events` or refreshes Google in the tick, and reads/writes only `reminder_settings.classes`
+(the `meetings` column stays in the DB, unused). The tick route drops the `refreshGoogle` test
+flag; its constant-time secret check (`safeEqual`) moved from `crypto.server.ts` to
+`push.server.ts`. `RemindersCard` has only the Classes toggle and says "before each class".
+
+**Kept:** `supabase/migrations/20261130120000_google_calendar.sql` unchanged; #90's requirement
+folder (Status "Reverted"); all Google tables in the DB.
+
+| AC   | How it is met |
+| ---- | ------------- |
+| AC-1 | Card, menu links and Google toasts deleted; no "Google Calendar" text left in `src/components` / routes. |
+| AC-2 | Route files and routeTree entries removed (build regenerates the same tree); no Google Calendar/OAuth client or server code; `.output/` has no `googleapis.com/calendar`, `google/calendar` or `calendar.app.created`. |
+| AC-3 | `class-sections.ts`, `SectionPicker`, `SemesterSubjectsDialog`, `dashboard` back to pre-#90 code (no Google calls). |
+| AC-4 | 15/5-min class logic unchanged; Meetings toggle, meeting reminders and tick Google refresh removed; copy classes-only. |
+| AC-5 | `WelcomeHome` renders Next lecture card then Reminders card; the Google card slot is gone (no placeholder). |
+| AC-6 | `.env.example` Google block removed; DEPLOYMENT.md env table and §3c rewritten as "removed" with optional clean-up SQL marked "run only after this change is deployed to both preprod and production"; §3d updated. Migration file unchanged; no new migration. |
+| AC-7 | `bun run typecheck` OK; `bun test src` 132 pass / 0 fail (reminder tests updated; new `safeEqual` and classes-only test-payload tests); `bun run build` OK; prettier clean on changed code files (DEPLOYMENT.md and types.ts were already not prettier-formatted on preprod). |
+
+**Tester notes:** with `REMINDERS_TEST_MODE=1` the tick takes `{"now":"..."}` only. Existing
+`reminder_settings` rows with `meetings=false` have no effect. `/api/google/calendar/*` should
+now return the app's 404 page. Test data only; pre-prod shares the live DB, so don't run the
+clean-up SQL.
 
 ## 8. Test summary (tester)
 
@@ -101,3 +135,5 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | ---------- | ---- | ------ | ------- |
 | 2026-12-01T04:26:46Z | Requirement analyst | Requirement created | Remove Google Calendar sync |
 | 2026-12-01T04:27:16Z | Requirement analyst | Requirement ready for build | 7 ACs; revert #90 (not in main); reminders classes-only; tables kept, optional clean-up SQL |
+| 2026-12-01T04:28:07Z | Test master | Test cases written | 14 cases covering AC-1..AC-7 |
+| 2026-12-01T04:31:24Z | Developer | Build complete | Reverted #90 (d856d6a); reminders classes-only (no Meetings toggle/meeting reminders/Google refresh); migration + #90 folder kept; clean-up SQL in DEPLOYMENT 3c; typecheck, 132 tests, build pass; commit 0328005 |
