@@ -26,8 +26,6 @@ import { Route as AuthenticatedFeedbackRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/notes'
 import { Route as AuthenticatedClassClassIdRouteImport } from './routes/_authenticated/class.$classId'
 import { Route as ApiRemindersTickRouteImport } from './routes/api/reminders/tick'
-import { Route as ApiGoogleCalendarCallbackRouteImport } from './routes/api/google/calendar/callback'
-import { Route as ApiGoogleCalendarRefreshRouteImport } from './routes/api/google/calendar/refresh'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -114,18 +112,6 @@ const ApiRemindersTickRoute = ApiRemindersTickRouteImport.update({
   path: '/api/reminders/tick',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiGoogleCalendarCallbackRoute =
-  ApiGoogleCalendarCallbackRouteImport.update({
-    id: '/api/google/calendar/callback',
-    path: '/api/google/calendar/callback',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiGoogleCalendarRefreshRoute =
-  ApiGoogleCalendarRefreshRouteImport.update({
-    id: '/api/google/calendar/refresh',
-    path: '/api/google/calendar/refresh',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -144,8 +130,6 @@ export interface FileRoutesByFullPath {
   '/notes': typeof AuthenticatedNotesRoute
   '/class/$classId': typeof AuthenticatedClassClassIdRoute
   '/api/reminders/tick': typeof ApiRemindersTickRoute
-  '/api/google/calendar/callback': typeof ApiGoogleCalendarCallbackRoute
-  '/api/google/calendar/refresh': typeof ApiGoogleCalendarRefreshRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -164,8 +148,6 @@ export interface FileRoutesByTo {
   '/notes': typeof AuthenticatedNotesRoute
   '/class/$classId': typeof AuthenticatedClassClassIdRoute
   '/api/reminders/tick': typeof ApiRemindersTickRoute
-  '/api/google/calendar/callback': typeof ApiGoogleCalendarCallbackRoute
-  '/api/google/calendar/refresh': typeof ApiGoogleCalendarRefreshRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -186,8 +168,6 @@ export interface FileRoutesById {
   '/_authenticated/notes': typeof AuthenticatedNotesRoute
   '/_authenticated/class/$classId': typeof AuthenticatedClassClassIdRoute
   '/api/reminders/tick': typeof ApiRemindersTickRoute
-  '/api/google/calendar/callback': typeof ApiGoogleCalendarCallbackRoute
-  '/api/google/calendar/refresh': typeof ApiGoogleCalendarRefreshRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -208,8 +188,6 @@ export interface FileRouteTypes {
     | '/notes'
     | '/class/$classId'
     | '/api/reminders/tick'
-    | '/api/google/calendar/callback'
-    | '/api/google/calendar/refresh'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -228,8 +206,6 @@ export interface FileRouteTypes {
     | '/notes'
     | '/class/$classId'
     | '/api/reminders/tick'
-    | '/api/google/calendar/callback'
-    | '/api/google/calendar/refresh'
   id:
     | '__root__'
     | '/'
@@ -249,8 +225,6 @@ export interface FileRouteTypes {
     | '/_authenticated/notes'
     | '/_authenticated/class/$classId'
     | '/api/reminders/tick'
-    | '/api/google/calendar/callback'
-    | '/api/google/calendar/refresh'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -266,8 +240,6 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   ApiRemindersTickRoute: typeof ApiRemindersTickRoute
-  ApiGoogleCalendarCallbackRoute: typeof ApiGoogleCalendarCallbackRoute
-  ApiGoogleCalendarRefreshRoute: typeof ApiGoogleCalendarRefreshRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -391,20 +363,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRemindersTickRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/google/calendar/callback': {
-      id: '/api/google/calendar/callback'
-      path: '/api/google/calendar/callback'
-      fullPath: '/api/google/calendar/callback'
-      preLoaderRoute: typeof ApiGoogleCalendarCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/google/calendar/refresh': {
-      id: '/api/google/calendar/refresh'
-      path: '/api/google/calendar/refresh'
-      fullPath: '/api/google/calendar/refresh'
-      preLoaderRoute: typeof ApiGoogleCalendarRefreshRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -440,8 +398,6 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   ApiRemindersTickRoute: ApiRemindersTickRoute,
-  ApiGoogleCalendarCallbackRoute: ApiGoogleCalendarCallbackRoute,
-  ApiGoogleCalendarRefreshRoute: ApiGoogleCalendarRefreshRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

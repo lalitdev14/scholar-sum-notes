@@ -1,15 +1,16 @@
 /**
- * Push reminders, server side only (REQ-2026-11-30-class-and-meeting-push-reminders):
+ * Push reminders, server side only (REQ-2026-11-30-class-and-meeting-push-reminders; classes
+ * only since REQ-2026-12-01-remove-google-calendar-sync):
  * saving/deleting device subscriptions, settings, the test notification and the scheduler tick.
  *
  * The tick (`runReminderTick`, called by POST /api/reminders/tick about once a minute):
- *   1. refreshes stale Google events (google-calendar.server.ts),
- *   2. loads every student with at least one device, their settings, saved class sections and
- *      Google events starting in the next ~16 minutes,
- *   3. works out the due reminders (pure, reminders.ts),
- *   4. inserts them into `reminder_log` (unique key; duplicates are ignored) and sends only the
+ *   1. loads every student with at least one device, their settings and saved class sections,
+ *   2. works out the due reminders (pure, reminders.ts),
+ *   3. inserts them into `reminder_log` (unique key; duplicates are ignored) and sends only the
  *      ones this tick inserted, so a reminder goes out once even if two ticks overlap,
- *   5. deletes subscriptions the push service reports as gone (404/410).
+ *   4. deletes subscriptions the push service reports as gone (404/410).
+ *
+ * `reminder_settings.meetings` (the old Google meetings toggle) is no longer read or written.
  */
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -17,13 +18,11 @@ import { asMeetings } from "@/lib/meeting-times";
 import { isPushConfigured, sendPush, type StoredSubscription } from "@/lib/push.server";
 import {
   DEFAULT_REMINDER_SETTINGS,
-  LOOKAHEAD_MS,
   computeDueReminders,
   reminderKey,
   testPayload,
   type DueReminder,
   type ReminderClass,
-  type ReminderEvent,
   type ReminderSettings,
 } from "@/lib/reminders";
 
@@ -84,21 +83,18 @@ export async function countSubscriptions(userId: string): Promise<number> {
 export async function loadSettings(userId: string): Promise<ReminderSettings> {
   const { data } = await supabaseAdmin
     .from("reminder_settings")
-    .select("classes, meetings")
+    .select("classes")
     .eq("user_id", userId)
     .maybeSingle();
-  return data ? { classes: data.classes, meetings: data.meetings } : DEFAULT_REMINDER_SETTINGS;
+  return data ? { classes: data.classes } : DEFAULT_REMINDER_SETTINGS;
 }
 
 export async function saveSettings(
   userId: string,
-  patch: { classes?: boolean | undefined; meetings?: boolean | undefined },
+  patch: { classes?: boolean | undefined },
 ): Promise<ReminderSettings> {
   const current = await loadSettings(userId);
-  const next: ReminderSettings = {
-    classes: patch.classes ?? current.classes,
-    meetings: patch.meetings ?? current.meetings,
-  };
+  const next: ReminderSettings = { classes: patch.classes ?? current.classes };
   const { error } = await supabaseAdmin
     .from("reminder_settings")
     .upsert({ user_id: userId, ...next }, { onConflict: "user_id" });
@@ -138,7 +134,6 @@ type SubRow = StoredSubscription & { id: string; user_id: string };
 
 export type TickSummary = {
   now: string;
-  google: { checked: number; refreshed: number; failed: number } | { skipped: string };
   students: number;
   due: number;
   claimed: number;
@@ -166,31 +161,17 @@ async function loadAllSubscriptions(): Promise<SubRow[]> {
 async function loadInputs(userIds: string[], now: Date) {
   const settings = new Map<string, ReminderSettings>();
   const classes: ReminderClass[] = [];
-  const events: ReminderEvent[] = [];
-  const horizon = new Date(now.getTime() + LOOKAHEAD_MS).toISOString();
   for (const ids of chunks(userIds)) {
-    const [st, sections, evs] = await Promise.all([
-      supabaseAdmin
-        .from("reminder_settings")
-        .select("user_id, classes, meetings")
-        .in("user_id", ids),
+    const [st, sections] = await Promise.all([
+      supabaseAdmin.from("reminder_settings").select("user_id, classes").in("user_id", ids),
       supabaseAdmin
         .from("class_sections")
         .select("user_id, class_id, meetings, start_date, end_date")
         .in("user_id", ids),
-      supabaseAdmin
-        .from("calendar_events")
-        .select("user_id, google_event_id, title, starts_at, all_day")
-        .in("user_id", ids)
-        .eq("all_day", false)
-        .gt("starts_at", now.toISOString())
-        .lte("starts_at", horizon),
     ]);
     if (st.error) throw new Error(`Could not read reminder settings: ${st.error.message}`);
     if (sections.error) throw new Error(`Could not read class times: ${sections.error.message}`);
-    if (evs.error) throw new Error(`Could not read Google events: ${evs.error.message}`);
-    for (const s of st.data ?? [])
-      settings.set(s.user_id, { classes: s.classes, meetings: s.meetings });
+    for (const s of st.data ?? []) settings.set(s.user_id, { classes: s.classes });
 
     const withTimes = (sections.data ?? []).filter((s) => asMeetings(s.meetings).length > 0);
     const classIds = [...new Set(withTimes.map((s) => s.class_id))];
@@ -218,17 +199,8 @@ async function loadInputs(userIds: string[], now: Date) {
         endDate: s.end_date,
       });
     }
-    for (const e of evs.data ?? []) {
-      events.push({
-        userId: e.user_id,
-        eventId: e.google_event_id,
-        title: e.title,
-        startsAt: e.starts_at,
-        allDay: e.all_day,
-      });
-    }
   }
-  return { settings, classes, events };
+  return { settings, classes };
 }
 
 /** Inserts the reminders into reminder_log; returns the ones this call inserted (claimed). */
@@ -278,30 +250,10 @@ async function releaseClaim(r: DueReminder) {
     .eq("offset_min", r.offsetMin);
 }
 
-export async function runReminderTick(
-  opts: { now?: Date | undefined; refreshGoogle?: boolean | undefined } = {},
-): Promise<TickSummary> {
-  // 1. Google events older than ~10 minutes are re-read first (bounded so the tick stays quick).
-  let google: TickSummary["google"] = { skipped: "disabled" };
-  if (opts.refreshGoogle !== false) {
-    try {
-      const gc = await import("@/lib/google-calendar.server");
-      const timeout = new Promise<{ skipped: string }>((resolve) =>
-        setTimeout(() => resolve({ skipped: "timeout" }), 20_000),
-      );
-      google = await Promise.race([
-        gc.refreshStaleConnections({ maxAgeMs: 10 * 60_000, limit: 10 }),
-        timeout,
-      ]);
-    } catch (err) {
-      google = { skipped: err instanceof Error ? err.name : "error" };
-    }
-  }
-
+export async function runReminderTick(opts: { now?: Date | undefined } = {}): Promise<TickSummary> {
   const now = opts.now ?? new Date();
   const summary: TickSummary = {
     now: now.toISOString(),
-    google,
     students: 0,
     due: 0,
     claimed: 0,
@@ -311,7 +263,7 @@ export async function runReminderTick(
   };
   if (!isPushConfigured()) return summary;
 
-  // 2. Students with at least one device.
+  // 1. Students with at least one device.
   const subs = await loadAllSubscriptions();
   const byUser = new Map<string, SubRow[]>();
   for (const s of subs) byUser.set(s.user_id, [...(byUser.get(s.user_id) ?? []), s]);
@@ -319,12 +271,12 @@ export async function runReminderTick(
   summary.students = userIds.length;
   if (!userIds.length) return summary;
 
-  // 3. Due reminders.
+  // 2. Due reminders.
   const inputs = await loadInputs(userIds, now);
   const due = computeDueReminders({ ...inputs, now });
   summary.due = due.length;
 
-  // 4. Claim (dedupe) then send.
+  // 3. Claim (dedupe) then send.
   const claimed = await claim(due);
   summary.claimed = claimed.length;
   const gone = new Set<string>();
@@ -352,7 +304,7 @@ export async function runReminderTick(
     if (!delivered && retryable) await releaseClaim(r);
   }
 
-  // 5. Clean up.
+  // 4. Clean up.
   if (gone.size) {
     const { error } = await supabaseAdmin
       .from("push_subscriptions")

@@ -65,9 +65,10 @@ function deniedHelp(): string {
 }
 
 /**
- * Home page "Reminders" card (REQ-2026-11-30-class-and-meeting-push-reminders): turn push
- * reminders on/off for this device, send a test, and choose Classes / Meetings. On an iPhone or
- * iPad that hasn't added LectureLoop to the Home Screen it explains how.
+ * Home page "Reminders" card (REQ-2026-11-30-class-and-meeting-push-reminders; classes only
+ * since REQ-2026-12-01-remove-google-calendar-sync): turn push reminders on/off for this device,
+ * send a test, and turn class reminders on/off. On an iPhone or iPad that hasn't added
+ * LectureLoop to the Home Screen it explains how.
  */
 export function RemindersCard() {
   const queryClient = useQueryClient();
@@ -186,7 +187,7 @@ export function RemindersCard() {
     "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-70";
   const linkBtn =
     "inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-home-label underline-offset-4 transition hover:text-home-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
-  const settings = status?.settings ?? { classes: true, meetings: true };
+  const settings = status?.settings ?? { classes: true };
   const showToggles =
     state === "on" || (state !== "loading" && (status?.devices ?? 0) > 0 && configured);
 
@@ -251,15 +252,15 @@ export function RemindersCard() {
       {state === "on" && (
         <p className="mt-2 text-sm text-home-muted" data-testid="reminders-status">
           <span className="font-medium text-home-text">Reminders on for this device</span> · 15 and
-          5 minutes before each class or meeting.
+          5 minutes before each class.
         </p>
       )}
 
       {state === "off" && (
         <div className="mt-3 flex flex-col gap-3 rounded-xl bg-home-icon-bg/60 p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-home-body">
-            Get a notification on this device 15 and 5 minutes before each class and Google Calendar
-            meeting, even when LectureLoop isn't open.
+            Get a notification on this device 15 and 5 minutes before each class, even when
+            LectureLoop isn't open.
           </p>
           <button
             type="button"
@@ -333,29 +334,26 @@ export function RemindersCard() {
 
       {showToggles && (
         <div className="mt-4 grid gap-2 sm:grid-cols-2" data-testid="reminders-settings">
-          {(
-            [
-              ["classes", "Classes", "Before each class with saved times"],
-              ["meetings", "Meetings", "Before your Google Calendar events"],
-            ] as const
-          ).map(([key, label, hint]) => (
-            <label
-              key={key}
-              className="flex items-center justify-between gap-3 rounded-xl border border-home-line px-4 py-3"
-            >
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-home-ink">{label}</span>
-                <span className="block text-xs text-home-muted">{hint}</span>
-              </span>
-              <Switch
-                checked={settings[key]}
-                disabled={savingSetting === key}
-                onCheckedChange={(v) => void toggle(key, v)}
-                aria-label={`${label} reminders`}
-                data-testid={`reminders-toggle-${key}`}
-              />
-            </label>
-          ))}
+          {([["classes", "Classes", "Before each class with saved times"]] as const).map(
+            ([key, label, hint]) => (
+              <label
+                key={key}
+                className="flex items-center justify-between gap-3 rounded-xl border border-home-line px-4 py-3"
+              >
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-home-ink">{label}</span>
+                  <span className="block text-xs text-home-muted">{hint}</span>
+                </span>
+                <Switch
+                  checked={settings[key]}
+                  disabled={savingSetting === key}
+                  onCheckedChange={(v) => void toggle(key, v)}
+                  aria-label={`${label} reminders`}
+                  data-testid={`reminders-toggle-${key}`}
+                />
+              </label>
+            ),
+          )}
         </div>
       )}
     </section>

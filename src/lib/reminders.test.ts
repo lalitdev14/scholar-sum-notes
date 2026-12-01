@@ -5,10 +5,8 @@ import {
   computeDueReminders,
   formatClockTime,
   isReminderDue,
-  meetingReminderText,
   reminderKey,
   type ReminderClass,
-  type ReminderEvent,
 } from "@/lib/reminders";
 
 // Mon/Wed 9:30–10:45 am New York, autumn term.
@@ -26,8 +24,8 @@ const psych: ReminderClass = {
 };
 
 const at = (iso: string) => new Date(iso);
-const due = (classes: ReminderClass[], events: ReminderEvent[], now: string) =>
-  computeDueReminders({ classes, events, now: at(now) });
+const due = (classes: ReminderClass[], now: string) =>
+  computeDueReminders({ classes, now: at(now) });
 
 describe("isReminderDue", () => {
   const start = at("2026-11-30T14:30:00Z");
@@ -55,8 +53,8 @@ describe("isReminderDue", () => {
 
 describe("class reminders", () => {
   test("T-15 and T-5 on a Monday in winter (EST)", () => {
-    expect(due([psych], [], "2026-11-30T14:14:00Z")).toHaveLength(0);
-    const r15 = due([psych], [], "2026-11-30T14:15:00Z");
+    expect(due([psych], "2026-11-30T14:14:00Z")).toHaveLength(0);
+    const r15 = due([psych], "2026-11-30T14:15:00Z");
     expect(r15).toHaveLength(1);
     expect(r15[0]).toMatchObject({
       userId: "u1",
@@ -70,48 +68,48 @@ describe("class reminders", () => {
     );
     expect(r15[0]!.payload.url).toBe("/class/c-psych");
     for (let m = 16; m <= 24; m++) {
-      expect(
-        due([psych], [], `2026-11-30T14:${m}:00Z`).filter((r) => r.offsetMin === 5),
-      ).toHaveLength(0);
+      expect(due([psych], `2026-11-30T14:${m}:00Z`).filter((r) => r.offsetMin === 5)).toHaveLength(
+        0,
+      );
     }
-    const r5 = due([psych], [], "2026-11-30T14:25:00Z");
+    const r5 = due([psych], "2026-11-30T14:25:00Z");
     expect(r5).toHaveLength(1);
     expect(r5[0]!.offsetMin).toBe(5);
     expect(r5[0]!.payload.title).toBe("Intro to Psychology starts in 5 min · 9:30 am · PSYCH-UA 1");
-    expect(due([psych], [], "2026-11-30T14:31:00Z")).toHaveLength(0);
+    expect(due([psych], "2026-11-30T14:31:00Z")).toHaveLength(0);
   });
 
   test("DST: before fall-back (EDT) the class is at 13:30Z", () => {
-    expect(due([psych], [], "2026-10-26T13:15:00Z")).toHaveLength(1);
-    expect(due([psych], [], "2026-10-26T14:15:00Z")).toHaveLength(0);
+    expect(due([psych], "2026-10-26T13:15:00Z")).toHaveLength(1);
+    expect(due([psych], "2026-10-26T14:15:00Z")).toHaveLength(0);
   });
 
   test("DST: Monday after fall-back the class is at 14:30Z", () => {
-    expect(due([psych], [], "2026-11-02T13:15:00Z")).toHaveLength(0);
-    expect(due([psych], [], "2026-11-02T14:15:00Z")).toHaveLength(1);
+    expect(due([psych], "2026-11-02T13:15:00Z")).toHaveLength(0);
+    expect(due([psych], "2026-11-02T14:15:00Z")).toHaveLength(1);
   });
 
   test("DST: Monday after spring-forward the class is at 13:30Z", () => {
     const spring = { ...psych, startDate: "2026-09-01", endDate: "2027-05-15" };
-    const r = due([spring], [], "2027-03-15T13:15:00Z");
+    const r = due([spring], "2027-03-15T13:15:00Z");
     expect(r).toHaveLength(1);
     expect(r[0]!.startsAt).toBe("2027-03-15T13:30:00.000Z");
     expect(r[0]!.payload.title).toContain("9:30 am");
-    expect(due([spring], [], "2027-03-15T14:15:00Z")).toHaveLength(0);
+    expect(due([spring], "2027-03-15T14:15:00Z")).toHaveLength(0);
   });
 
   test("term dates and meeting days", () => {
-    expect(due([psych], [], "2026-12-01T14:15:00Z")).toHaveLength(0); // Tuesday
-    expect(due([psych], [], "2026-12-16T14:15:00Z")).toHaveLength(0); // Wed after term
-    expect(due([psych], [], "2026-08-31T13:15:00Z")).toHaveLength(0); // Mon before term
-    expect(due([psych], [], "2026-12-14T14:15:00Z")).toHaveLength(1); // last Monday
-    expect(due([psych], [], "2026-12-02T14:15:00Z")).toHaveLength(1); // Wednesday
-    expect(due([{ ...psych, meetings: [] }], [], "2026-11-30T14:15:00Z")).toHaveLength(0);
+    expect(due([psych], "2026-12-01T14:15:00Z")).toHaveLength(0); // Tuesday
+    expect(due([psych], "2026-12-16T14:15:00Z")).toHaveLength(0); // Wed after term
+    expect(due([psych], "2026-08-31T13:15:00Z")).toHaveLength(0); // Mon before term
+    expect(due([psych], "2026-12-14T14:15:00Z")).toHaveLength(1); // last Monday
+    expect(due([psych], "2026-12-02T14:15:00Z")).toHaveLength(1); // Wednesday
+    expect(due([{ ...psych, meetings: [] }], "2026-11-30T14:15:00Z")).toHaveLength(0);
   });
 
   test("unknown term dates: every matching weekday counts", () => {
     const open = { ...psych, startDate: null, endDate: null };
-    expect(due([open], [], "2027-06-07T13:15:00Z")).toHaveLength(1);
+    expect(due([open], "2027-06-07T13:15:00Z")).toHaveLength(1);
   });
 
   test("afternoon time and missing code", () => {
@@ -122,7 +120,7 @@ describe("class reminders", () => {
       code: "",
       meetings: [{ day: 0, start: 13 * 60 + 5, end: 14 * 60 }],
     };
-    const r = due([art], [], "2026-11-30T17:50:00Z");
+    const r = due([art], "2026-11-30T17:50:00Z");
     expect(r[0]!.payload.title).toBe("Drawing starts in 15 min · 1:05 pm");
   });
 
@@ -132,21 +130,22 @@ describe("class reminders", () => {
       meetings: [{ day: 1, start: 5, end: 60 }], // Tue 12:05 am
     };
     // Mon 2026-11-30 23:50 EST = 2026-12-01T04:50Z.
-    const r = due([late], [], "2026-12-01T04:50:00Z");
+    const r = due([late], "2026-12-01T04:50:00Z");
     expect(r).toHaveLength(1);
     expect(r[0]!.startsAt).toBe("2026-12-01T05:05:00.000Z");
   });
 
   test("classes toggle off stops class reminders", () => {
-    const settings = new Map([["u1", { classes: false, meetings: true }]]);
+    const settings = new Map([["u1", { classes: false }]]);
     expect(
-      computeDueReminders({
-        classes: [psych],
-        events: [],
-        settings,
-        now: at("2026-11-30T14:15:00Z"),
-      }),
+      computeDueReminders({ classes: [psych], settings, now: at("2026-11-30T14:15:00Z") }),
     ).toHaveLength(0);
+  });
+
+  test("classes toggle on (or no settings) sends class reminders", () => {
+    const settings = new Map([["u1", { classes: true }]]);
+    const r = computeDueReminders({ classes: [psych], settings, now: at("2026-11-30T14:15:00Z") });
+    expect(r.map((x) => x.kind)).toEqual(["class"]);
   });
 
   test("classStartsSoon only looks ahead ~16 minutes", () => {
@@ -155,66 +154,21 @@ describe("class reminders", () => {
   });
 });
 
-describe("meeting reminders", () => {
-  const study: ReminderEvent = {
-    userId: "u1",
-    eventId: "g-study",
-    title: "Study group",
-    startsAt: "2026-11-30T21:00:00Z",
-    allDay: false,
-  };
-
-  test("T-15 and T-5 with text and home URL", () => {
-    const r15 = due([], [study], "2026-11-30T20:45:00Z");
-    expect(r15).toHaveLength(1);
-    expect(r15[0]).toMatchObject({ kind: "meeting", refId: "g-study", offsetMin: 15 });
-    expect(r15[0]!.payload.title).toBe("Study group starts in 15 min · 4:00 pm");
-    expect(r15[0]!.payload.url).toBe("/");
-    const r5 = due([], [study], "2026-11-30T20:55:00Z");
-    expect(r5[0]!.payload.title).toBe("Study group starts in 5 min · 4:00 pm");
-    expect(due([], [study], "2026-11-30T20:50:00Z")).toHaveLength(0);
-  });
-
-  test("all-day and cancelled events are excluded", () => {
-    const allDay = { ...study, eventId: "g-all", allDay: true, startsAt: "2026-12-01T05:00:00Z" };
-    expect(due([], [allDay], "2026-12-01T04:45:00Z")).toHaveLength(0);
-    expect(due([], [{ ...study, cancelled: true }], "2026-11-30T20:45:00Z")).toHaveLength(0);
-  });
-
-  test("meetings toggle off stops meeting reminders but not classes", () => {
-    const settings = new Map([["u1", { classes: true, meetings: false }]]);
-    const ev = { ...study, startsAt: "2026-11-30T14:30:00Z" };
-    const r = computeDueReminders({
-      classes: [psych],
-      events: [ev],
-      settings,
-      now: at("2026-11-30T14:15:00Z"),
-    });
-    expect(r.map((x) => x.kind)).toEqual(["class"]);
-  });
-
-  test("untitled meeting", () => {
-    expect(meetingReminderText("  ", at("2026-11-30T21:00:00Z"), 5)).toBe(
-      "Meeting starts in 5 min · 4:00 pm",
-    );
-  });
-});
-
 describe("dedupe keys", () => {
   test("same reminder on consecutive ticks has the same key", () => {
-    const a = due([psych], [], "2026-11-30T14:15:00Z")[0]!;
-    const b = due([psych], [], "2026-11-30T14:16:00Z")[0]!;
+    const a = due([psych], "2026-11-30T14:15:00Z")[0]!;
+    const b = due([psych], "2026-11-30T14:16:00Z")[0]!;
     expect(reminderKey(a)).toBe(reminderKey(b));
-    const c = due([psych], [], "2026-11-30T14:25:00Z")[0]!;
+    const c = due([psych], "2026-11-30T14:25:00Z")[0]!;
     expect(reminderKey(c)).not.toBe(reminderKey(a));
   });
 
   test("duplicate input rows produce one reminder", () => {
-    expect(due([psych, psych], [], "2026-11-30T14:15:00Z")).toHaveLength(1);
+    expect(due([psych, psych], "2026-11-30T14:15:00Z")).toHaveLength(1);
   });
 
   test("different students get separate reminders", () => {
-    const r = due([psych, { ...psych, userId: "u2" }], [], "2026-11-30T14:15:00Z");
+    const r = due([psych, { ...psych, userId: "u2" }], "2026-11-30T14:15:00Z");
     expect(r.map((x) => x.userId).sort()).toEqual(["u1", "u2"]);
   });
 
@@ -222,12 +176,12 @@ describe("dedupe keys", () => {
     expect(
       reminderKey({
         userId: "u",
-        kind: "meeting",
-        refId: "e",
+        kind: "class",
+        refId: "c",
         startsAt: "2026-11-30T16:00:00-05:00",
         offsetMin: 5,
       }),
-    ).toBe("u|meeting|e|2026-11-30T21:00:00.000Z|5");
+    ).toBe("u|class|c|2026-11-30T21:00:00.000Z|5");
   });
 });
 

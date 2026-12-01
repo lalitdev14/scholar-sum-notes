@@ -146,3 +146,14 @@ export async function sendPush(
     return { ok: false, statusCode: 0, gone: false };
   }
 }
+
+const utf8 = new TextEncoder();
+
+/** Constant-time string comparison (for shared secrets such as the scheduler secret). */
+export function safeEqual(a: string, b: string): boolean {
+  const x = utf8.encode(a);
+  const y = utf8.encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}

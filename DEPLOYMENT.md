@@ -91,9 +91,7 @@ Copy them from `.env.example`. Set each one for **Production, Preview and Develo
 | `SUPABASE_PUBLISHABLE_KEY` | server functions (auth middleware) |
 | `SUPABASE_SERVICE_ROLE_KEY` | admin panel (user directory, roles, class management) |
 | one AI key (see below) | AI note summaries, handwriting transcription, slide overviews |
-| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY` | Google Calendar sync (optional, see 3c) |
-| `CALENDAR_REFRESH_SECRET` (or `REMINDERS_CRON_SECRET`) | scheduled Google Calendar refresh (optional, see 3c) |
-| `VITE_VAPID_PUBLIC_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `REMINDERS_CRON_SECRET` | class and meeting push reminders (optional, see 3d) |
+| `VITE_VAPID_PUBLIC_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `REMINDERS_CRON_SECRET` | class push reminders (optional, see 3d) |
 
 ### AI key (pluggable)
 
@@ -149,90 +147,37 @@ These are the steps used to set it up, for reference or for a new environment:
    for the first admin.
 
 
-## 3c. Google Calendar sync (optional)
+## 3c. Google Calendar sync (removed)
 
-Students can connect their Google Calendar on the home page ("Coming up" card, or account menu →
-Google Calendar). Their classes are added to a **"LectureLoop classes"** calendar in their Google
-account (weekly recurring events, New York time, within term dates), and their primary-calendar
-events for the next 14 days are shown in LectureLoop. This uses its **own** Google OAuth consent
-(not the Google sign-in in 3a). Without the env vars below the Connect button is simply hidden.
+Google Calendar two-way sync (REQ-2026-11-30-google-calendar-two-way-sync) was reverted before
+release (REQ-2026-12-01-remove-google-calendar-sync). The app no longer asks for Google Calendar
+access and has no `/api/google/calendar/*` routes. The env vars `GOOGLE_OAUTH_CLIENT_ID`,
+`GOOGLE_OAUTH_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY`, `CALENDAR_REFRESH_SECRET`,
+`GOOGLE_OAUTH_REDIRECT_URI` and `GOOGLE_OAUTH_ALLOWED_ORIGINS` are unused and can be deleted from
+Vercel; the "LectureLoop Calendar" OAuth client in Google Cloud can be deleted too.
 
-### Database
+The migration `supabase/migrations/20261130120000_google_calendar.sql` stays in the repo unchanged
+(it already ran on the live database). Its tables are left in place and nothing drops them
+automatically.
 
-Run `supabase/migrations/20261130120000_google_calendar.sql` in the Supabase SQL editor
-**before** merging into `preprod` (pre-prod shares the live database). It only adds tables
-(`google_calendar_connections`, `calendar_events`, `class_calendar_events`) and the function
-`my_google_calendar_status()`.
+### Optional clean-up SQL
 
-### Google Cloud setup (one time)
+**Run only after this change is deployed to both preprod and production** (an older deployment
+still reads these tables). In the Supabase dashboard → SQL editor:
 
-1. [console.cloud.google.com](https://console.cloud.google.com) → pick (or create) the project
-   that owns your Google sign-in client, or a new one, e.g. `lectureloop`.
-2. **APIs & Services → Library → Google Calendar API → Enable.**
-3. **APIs & Services → OAuth consent screen** (Google Auth Platform → Branding / Audience / Data
-   access):
-   - User type **External**; app name LectureLoop, support email, logo optional; app domain
-     `https://lectureloop.org`, privacy policy `https://lectureloop.org/privacy`, terms
-     `https://lectureloop.org/terms`; authorised domain `lectureloop.org` (and `vercel.app` for
-     pre-prod).
-   - **Data access → Add scopes:** `openid`, `.../auth/userinfo.email` (shown as "email"),
-     `https://www.googleapis.com/auth/calendar.app.created` (create and manage the "LectureLoop
-     classes" calendar and its events — nothing else in the student's calendars) and
-     `https://www.googleapis.com/auth/calendar.events.readonly` (read events, used for the primary
-     calendar only).
-   - **Audience → Test users:** while the app is in _Testing_, add every Google account that
-     should be able to connect (up to 100). Test-mode grants expire after 7 days, after which the
-     app shows "Reconnect Google Calendar".
-   - **Publishing / verification:** to let any student connect, click _Publish app_. The calendar
-     scopes are "sensitive", so Google asks for verification (a short video of the Connect flow
-     and an explanation of each scope; usually a few days to a few weeks). Until verified,
-     students see an "unverified app" warning and the 100-user cap applies.
-4. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type **Web
-   application**, name `LectureLoop Calendar`. **Authorised redirect URIs** (exactly):
-   - `https://lectureloop.org/api/google/calendar/callback`
-   - `https://www.lectureloop.org/api/google/calendar/callback`
-   - `https://lectureloop-preprod.vercel.app/api/google/calendar/callback`
-   - `http://localhost:8080/api/google/calendar/callback` (local development)
+```sql
+drop function if exists public.my_google_calendar_status();
+drop table if exists public.class_calendar_pending;
+drop table if exists public.class_calendar_events;
+drop table if exists public.calendar_events;
+drop table if exists public.google_calendar_connections;
+```
 
-   No JavaScript origins are needed (the browser never calls Google directly). Copy the client ID
-   and client secret.
-
-### Environment variables (Vercel → Settings → Environment Variables; Production + Preview)
-
-| Variable                     | Value                                                                                                                                                                                    |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GOOGLE_OAUTH_CLIENT_ID`     | the client ID from step 4                                                                                                                                                                |
-| `GOOGLE_OAUTH_CLIENT_SECRET` | the client secret from step 4                                                                                                                                                            |
-| `TOKEN_ENCRYPTION_KEY`       | `openssl rand -base64 32` (32 random bytes). Encrypts stored Google tokens (AES-256-GCM). Keep it in your password manager and don't change it: a new key makes every student reconnect. |
-| `CALENDAR_REFRESH_SECRET`    | optional, `openssl rand -hex 32`; protects the scheduler endpoint below (falls back to `REMINDERS_CRON_SECRET`)                                                                          |
-| `GOOGLE_OAUTH_REDIRECT_URI`  | optional; only to force one redirect URI. By default it's `<site>/api/google/calendar/callback` for the four addresses above.                                                            |
-
-`SUPABASE_SERVICE_ROLE_KEY` must also be set (tokens live in a table only the service role can
-read). Redeploy after adding them.
-
-### How it behaves
-
-- Refresh tokens never reach the browser or the logs; they are stored encrypted. Students can
-  read only their own synced events (RLS) and their connection status.
-- Saving, changing or clearing a class's times, or removing the class, updates its Google event
-  straight away. Events are re-read on home page load when older than 5 minutes, with the
-  "Refresh" button, and by the scheduler.
-- **Scheduler:** `POST /api/google/calendar/refresh` with header
-  `Authorization: Bearer <CALENDAR_REFRESH_SECRET>` refreshes every connected student whose
-  events are older than 10 minutes (body `{"maxAgeMinutes": 10}` to change it, or
-  `{"userId": "<uuid>"}` for one student). The push reminders tick calls the same server code
-  (`refreshGoogleEventsForUser` / `refreshStaleConnections` in `src/lib/google-calendar.server.ts`).
-- If a student revokes access in their Google account (or a test-mode grant expires), the card
-  shows "Reconnect Google Calendar"; everything else keeps working.
-- "Disconnect" revokes the grant with Google, deletes the stored tokens and synced events, and
-  optionally deletes the "LectureLoop classes" calendar.
-
-## 3d. Class and meeting push reminders (optional)
+## 3d. Class push reminders (optional)
 
 Students can turn on reminders on the home page ("Reminders" card, or account menu → Reminders).
 Each device they turn it on for gets a push notification **15 and 5 minutes before** each class
-with saved times (New York time, within term dates) and each timed Google Calendar event (3c),
-even when LectureLoop isn't open. It uses Web Push (a service worker, `public/sw.js`, and VAPID
+with saved times (New York time, within term dates), even when LectureLoop isn't open. It uses Web Push (a service worker, `public/sw.js`, and VAPID
 keys); no third-party push service account is needed. Without the env vars below the card says
 "Reminders aren't available yet" and nothing is sent.
 
@@ -243,8 +188,9 @@ this, and `public/manifest.webmanifest` + `public/icons/` make the site installa
 
 Run `supabase/migrations/20261130130000_push_reminders.sql` in the Supabase SQL editor **before**
 merging into `preprod`. It only adds tables: `push_subscriptions` (one row per device; students
-see/add/delete only their own), `reminder_settings` (Classes / Meetings toggles) and
-`reminder_log` (server only; its unique key makes every reminder go out once).
+see/add/delete only their own), `reminder_settings` (the Classes toggle; its `meetings` column
+is no longer used) and `reminder_log` (server only; its unique key makes every reminder go out
+once).
 
 ### VAPID keys (one time)
 
@@ -273,11 +219,9 @@ lectureloop.org and pre-prod share the database, so they share the subscriptions
 
 Vercel Hobby crons run only once a day, so the database calls the app instead:
 `POST https://lectureloop.org/api/reminders/tick` with `Authorization: Bearer
-<REMINDERS_CRON_SECRET>`. Each call refreshes Google events older than 10 minutes, works out
-which reminders are due, records them in `reminder_log` (so a reminder is never sent twice, even
+<REMINDERS_CRON_SECRET>`. Each call works out which reminders are due, records them in `reminder_log` (so a reminder is never sent twice, even
 if two calls overlap), sends them, and deletes devices the push service reports as gone
-(404/410). It tolerates being up to ~2 minutes late. It also replaces a separate schedule for
-`/api/google/calendar/refresh`.
+(404/410). It tolerates being up to ~2 minutes late.
 
 In the Supabase dashboard → **SQL editor**, run once (replace the placeholder with the same value
 as `REMINDERS_CRON_SECRET` in Vercel, right there in the editor; **never put the secret in this
@@ -369,12 +313,12 @@ select cron.schedule(
 - "Turn on reminders" asks for notification permission only when pressed, then saves the
   device's subscription. "Turn off", or signing out on that device, deletes only that device.
   "Send test notification" pushes to the current device.
-- Notification text: `<Subject> starts in 15 min · 9:30 am · <Code>` (opens the class page) and
-  `<Title> starts in 15 min · 4:00 pm` (opens the home page). Clicking focuses an open
-  LectureLoop tab if there is one.
+- Notification text: `<Subject> starts in 15 min · 9:30 am · <Code>` (opens the class page).
+  Clicking focuses an open LectureLoop tab if there is one. There are no meeting (Google
+  Calendar) reminders.
 - The server only sends to the browsers' own push services (Google FCM, Mozilla, Apple, Windows).
 - Testing locally: with `REMINDERS_TEST_MODE=1` (never on Vercel) the tick accepts a fake clock,
-  `{"now":"2026-11-30T14:15:00Z","refreshGoogle":false}`, and devices with `http://localhost`
+  `{"now":"2026-11-30T14:15:00Z"}`, and devices with `http://localhost`
   endpoints (a mock push service).
 
 ## 4. Post-deploy checklist
