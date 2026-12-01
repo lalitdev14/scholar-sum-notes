@@ -216,3 +216,71 @@ describe("countdown with days", () => {
     expect(formatLectureTime(next!.start, now)).toBe("Mon 9:30 am");
   });
 });
+
+describe("next week's lecture (REQ-2026-12-01-next-lecture-misses-next-week-s-class)", () => {
+  const DAY_LETTER = ["M", "T", "W", "R", "F", "S", "U"];
+  const weekly = (day: number, start = "2026-09-02", end = "2026-12-14") =>
+    cls("Weekly", `${DAY_LETTER[day]} 4:55-6:55p`, start, end);
+
+  test("Mon-only class, Mon 30 Nov 11:36 pm New York → next Mon 7 Dec 4:55 pm", () => {
+    // 23:36 EST = 04:36 UTC the next day.
+    const now = new Date("2026-12-01T04:36:00Z");
+    const next = findNextLecture([weekly(0)], now);
+    expect(next).not.toBeNull();
+    expect(next!.status).toBe("upcoming");
+    expect(next!.start.toISOString()).toBe("2026-12-07T21:55:00.000Z");
+    expect(next!.end.toISOString()).toBe("2026-12-07T23:55:00.000Z");
+    expect(formatLectureTime(next!.start, now)).toBe("Mon, Dec 7 · 4:55 pm");
+  });
+
+  test("right after this week's meeting ends, next week's is found", () => {
+    // Mon 30 Nov 6:55 pm EST (the instant it ends) and one minute later.
+    for (const iso of ["2026-11-30T23:55:00Z", "2026-11-30T23:56:00Z"]) {
+      const next = findNextLecture([weekly(0)], new Date(iso));
+      expect(next?.start.toISOString()).toBe("2026-12-07T21:55:00.000Z");
+    }
+  });
+
+  test("sweep: every 15 minutes over a whole week, for each single weekday", () => {
+    // Mon 23 Nov 00:00 EST … Mon 30 Nov 00:00 EST (no clock change in between).
+    const sweepStart = Date.UTC(2026, 10, 23, 5, 0);
+    const step = 15 * 60_000;
+    for (let day = 0; day < 7; day++) {
+      const item = weekly(day);
+      for (let t = sweepStart; t <= sweepStart + 7 * 86400_000; t += step) {
+        const now = new Date(t);
+        // Expected, computed independently: first meeting (4:55–6:55 pm EST = 21:55–23:55 UTC)
+        // on that weekday whose end is after now. 2026-11-23 is a Monday.
+        let expected: { start: number; end: number } | null = null;
+        for (let k = -1; k <= 2 && !expected; k++) {
+          const s = Date.UTC(2026, 10, 23 + day + 7 * k, 21, 55);
+          const e = s + 2 * 3600_000;
+          if (e > t) expected = { start: s, end: e };
+        }
+        const next = findNextLecture([item], now);
+        const label = `${DAY_LETTER[day]} @ ${now.toISOString()}`;
+        expect(next, label).not.toBeNull();
+        expect(next!.start.getTime(), label).toBe(expected!.start);
+        expect(next!.status, label).toBe(expected!.start <= t ? "now" : "upcoming");
+      }
+    }
+  });
+
+  test("still 'none' when the term has genuinely no meeting left", () => {
+    // Term ends Fri 4 Dec; the Monday meeting on 30 Nov was the last one.
+    const now = new Date("2026-12-01T04:36:00Z");
+    expect(findNextLecture([weekly(0, "2026-09-02", "2026-12-04")], now)).toBeNull();
+    // Term ends exactly on next Monday: that meeting still counts.
+    expect(findNextLecture([weekly(0, "2026-09-02", "2026-12-07")], now)?.start.toISOString()).toBe(
+      "2026-12-07T21:55:00.000Z",
+    );
+  });
+
+  test("term starting later: the first meeting a week after the start date is found", () => {
+    // Term starts Tue 1 Dec; a Monday-only class first meets Mon 7 Dec.
+    const now = new Date("2026-11-20T15:00:00Z");
+    expect(findNextLecture([weekly(0, "2026-12-01", "2026-12-21")], now)?.start.toISOString()).toBe(
+      "2026-12-07T21:55:00.000Z",
+    );
+  });
+});

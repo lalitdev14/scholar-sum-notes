@@ -100,6 +100,9 @@ function addDays(c: Civil, n: number): Civil {
   return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
 }
 
+/** Days scanned by findNextLecture: yesterday … today+7 (a full week after today). */
+const LOOKAHEAD_DAYS = 9;
+
 const civilKey = (c: Civil) => c.y * 10000 + c.m * 100 + c.d;
 /** 0 = Monday … 6 = Sunday. */
 const weekday = (c: Civil) => (new Date(Date.UTC(c.y, c.m - 1, c.d)).getUTCDay() + 6) % 7;
@@ -121,10 +124,12 @@ export function findNextLecture(
     const first = parseIsoDate(item.startDate);
     const last = parseIsoDate(item.endDate);
     if (last && civilKey(last) < civilKey(today)) continue;
-    // Start from yesterday (a late lecture could run past midnight) or the first day of term.
+    // Start from yesterday (a late lecture could run past midnight) or the first day of term,
+    // and look 9 days ahead (yesterday … today+7) so that, once this week's only meeting has
+    // ended, the same weekday next week is still found.
     let from = addDays(today, -1);
     if (first && civilKey(first) > civilKey(from)) from = first;
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < LOOKAHEAD_DAYS; i++) {
       const day = addDays(from, i);
       if (last && civilKey(day) > civilKey(last)) break;
       const wd = weekday(day);
