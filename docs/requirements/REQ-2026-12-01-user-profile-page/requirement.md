@@ -179,3 +179,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-01T05:01:27Z | Requirement analyst | Requirement ready for build | 11 ACs; view + edit name and school/program; no migration |
 | 2026-12-01T05:02:24Z | Test master | Test cases written | 20 cases covering AC-1..AC-11 |
 | 2026-12-01T05:03:00Z | Product owner | Steps 4-5 waived | Product owner: 'dont do all the work flo' — no tester run or PM review; PR after build |
+| 2026-12-01T05:06:58Z | Developer | Build complete | profile.tsx + lib/profile.ts (23 unit tests) + header menu links; typecheck, bun test src (196 pass), build, prettier pass; checked light/dark at 1280 and 390 px (no horizontal scroll) with mocked Supabase |
