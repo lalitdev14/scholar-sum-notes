@@ -25,10 +25,7 @@ const SubscribeInput = z.object({
   userAgent: z.string().max(500).default(""),
 });
 const EndpointInput = z.object({ endpoint: Endpoint });
-const SettingsInput = z.object({
-  classes: z.boolean().optional(),
-  meetings: z.boolean().optional(),
-});
+const SettingsInput = z.object({ classes: z.boolean().optional() });
 
 export const getReminderStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

@@ -277,3 +277,18 @@ describe("skipped dates and rooms (Albert import)", () => {
     expect(next?.location).toBeUndefined();
   });
 });
+
+describe("week gap (same weekday next week)", () => {
+  test("after this week's only meeting has ended, next week's is found", () => {
+    // Mon-only class; now Mon Dec 7, 8 pm EST, after the 4:55–6:55 pm lecture.
+    const mon: ScheduledClass = {
+      classId: "m",
+      name: "Mon class",
+      meetings: [{ day: 0, start: 16 * 60 + 55, end: 18 * 60 + 55 }],
+      startDate: "2026-09-07",
+      endDate: "2026-12-21",
+    };
+    const next = findNextLecture([mon], new Date("2026-12-08T01:00:00Z"));
+    expect(next?.start.toISOString()).toBe("2026-12-14T21:55:00.000Z");
+  });
+});

@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-11-30-google-calendar-two-way-sync            |
-| Status       | PR raised |
+| Status       | Reverted |
 | Requested by | Product owner     |
 | Created      | 2026-11-30          |
 | Branch       | `claude/google-calendar-sync` |
@@ -307,3 +307,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-11-30T22:38:37Z | Tester | Re-test after fix | 7cbd227: TC-09, TC-11 now Pass; regressions TC-05/06/08/10/16/18 Pass; TC-21 RLS re-run on Postgres 16 incl. class_calendar_pending Pass; totals 25 pass, 0 fail, 0 blocked; 149 unit tests pass |
 | 2026-11-30T22:40:10Z | Product manager | Approved | AC-1..AC-10 met on 7cbd227 (25/25 tests, evidence reviewed). Accepted deviations: connect via server function (bearer-token auth), narrower scopes calendar.app.created + calendar.events.readonly. Non-blocking follow-ups: last-synced time, DEPLOYMENT table list missing class_calendar_pending, email wrap at 390px. Owner: Google app unverified warning until verification; run migration before merge |
 | 2026-11-30T22:41:08Z | Release | PR raised | lalitdev14/scholar-sum-notes#90 into preprod |
+| 2026-12-01T04:30:45Z | Release | Reverted | Reverted by REQ-2026-12-01-remove-google-calendar-sync |

@@ -1,4 +1,4 @@
-/* LectureLoop service worker: shows class and meeting reminders (Web Push) and opens the right
+/* LectureLoop service worker: shows class reminders (Web Push) and opens the right
  * page when one is clicked. No caching: pages and files always come from the network, so a new
  * deploy is picked up as usual. (REQ-2026-11-30-class-and-meeting-push-reminders) */
 

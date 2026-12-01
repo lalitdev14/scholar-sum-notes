@@ -1,7 +1,13 @@
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { createECDH, randomBytes } from "node:crypto";
 import { generateVAPIDKeys } from "web-push";
-import { isAllowedEndpoint, sendPush, setPushHttpFetch, setPushSender } from "./push.server";
+import {
+  isAllowedEndpoint,
+  safeEqual,
+  sendPush,
+  setPushHttpFetch,
+  setPushSender,
+} from "./push.server";
 import { testPayload } from "./reminders";
 
 // A browser-like subscription: P-256 public key + 16-byte auth secret (base64url).
@@ -107,5 +113,22 @@ describe("sendPush", () => {
     const r = await sendPush(fakeSubscription("mock://device-a"), testPayload());
     expect(r.ok).toBe(true);
     expect(sent).toEqual(["mock://device-a LectureLoop reminders are on"]);
+  });
+});
+
+describe("safeEqual (scheduler secret check)", () => {
+  test("equal strings match, anything else doesn't", () => {
+    expect(safeEqual("s3cret", "s3cret")).toBe(true);
+    expect(safeEqual("s3cret", "s3creT")).toBe(false);
+    expect(safeEqual("s3cret", "s3cret!")).toBe(false);
+    expect(safeEqual("", "x")).toBe(false);
+  });
+});
+
+describe("test notification text", () => {
+  test("mentions classes only", () => {
+    const p = testPayload();
+    expect(p.body).toContain("each class");
+    expect(p.body.toLowerCase()).not.toContain("meeting");
   });
 });

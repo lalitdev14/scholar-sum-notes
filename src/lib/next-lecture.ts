@@ -33,8 +33,12 @@ export type NextLecture = {
   location?: string;
 };
 
-/** Days looked ahead for the next lecture: a week, or longer past skipped dates (a break). */
-const LOOKAHEAD_DAYS = 8;
+/**
+ * Days scanned by findNextLecture: yesterday … today+7 (a full week after today, so the same
+ * weekday next week is found once this week's only meeting has ended), or further past
+ * skipped dates (a break), up to MAX_LOOKAHEAD_DAYS.
+ */
+const LOOKAHEAD_DAYS = 9;
 const MAX_LOOKAHEAD_DAYS = 70;
 
 /** "YYYY-MM-DD" of a civil date. */
@@ -141,7 +145,7 @@ export function findNextLecture(
     const skips = new Set(item.skipDates ?? []);
     let found = false;
     for (let i = 0; i < MAX_LOOKAHEAD_DAYS; i++) {
-      // A week covers every weekly meeting; look further only when skipped dates hid them all.
+      // Nine days cover every weekly meeting; look further only when skipped dates hid them.
       if (i >= LOOKAHEAD_DAYS && (found || !skips.size)) break;
       const day = addDays(from, i);
       if (last && civilKey(day) > civilKey(last)) break;

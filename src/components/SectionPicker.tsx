@@ -24,7 +24,6 @@ import {
   type ManualMeetingDraft,
 } from "@/lib/manual-schedule";
 import {
-  GOOGLE_SYNC_WARNING,
   deleteSection,
   saveSection,
   useMySections,
@@ -809,18 +808,18 @@ export function ClassSectionButton({
 
   async function onPick(section: NyuSection | null) {
     try {
-      const google = section ? await saveSection(classId, section) : await deleteSection(classId);
+      if (section) await saveSection(classId, section);
+      else await deleteSection(classId);
       refresh();
-      const done = !section
-        ? isManualSection(current)
-          ? `Cleared your class times for ${subject}`
-          : `Section cleared for ${subject}`
-        : isManualSection(section)
-          ? `Saved your class times for ${subject}`
-          : `Saved section ${section.no} for ${subject}`;
-      // Saved, but Google Calendar wasn't updated: say so (the server retries it).
-      if (google === "failed") toast.warning(`${done}. ${GOOGLE_SYNC_WARNING}`);
-      else toast.success(done);
+      toast.success(
+        !section
+          ? isManualSection(current)
+            ? `Cleared your class times for ${subject}`
+            : `Section cleared for ${subject}`
+          : isManualSection(section)
+            ? `Saved your class times for ${subject}`
+            : `Saved section ${section.no} for ${subject}`,
+      );
     } catch (err) {
       toast.error(friendlyError(err, "Could not save your section"));
       throw err;

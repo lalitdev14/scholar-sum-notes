@@ -25,12 +25,7 @@ import {
   termLabelFor,
   type AlbertCourse,
 } from "@/lib/albert-import";
-import {
-  CLASS_SECTIONS_KEY,
-  GOOGLE_CALENDAR_KEY,
-  GOOGLE_SYNC_WARNING,
-  saveSection,
-} from "@/lib/class-sections";
+import { CLASS_SECTIONS_KEY, saveSection } from "@/lib/class-sections";
 import { addCourseWithId } from "@/lib/class-enroll";
 import { schoolById } from "@/lib/nyu-schools";
 import { Button } from "@/components/ui/button";
@@ -251,7 +246,6 @@ export function AlbertImportDialog({
     setImporting(true);
     let imported = 0;
     let failed = 0;
-    let googleFailed = 0;
     try {
       const userId = mine.data?.userId ?? (await supabase.auth.getUser()).data.user?.id;
       if (!userId) throw new Error("Please sign in again.");
@@ -283,8 +277,7 @@ export function AlbertImportDialog({
               known?.id ?? (await addCourseWithId(course, termLabel, userId, universityId)).classId;
           }
           if (!classId) throw new Error("Class not found");
-          const google = await saveSection(classId, buildAlbertSection(r.course, term?.id ?? ""));
-          if (google === "failed") googleFailed++;
+          await saveSection(classId, buildAlbertSection(r.course, term?.id ?? ""));
           imported++;
         } catch (err) {
           console.error("[albert-import] could not import", r.course.title, err);
@@ -294,7 +287,6 @@ export function AlbertImportDialog({
       for (const queryKey of [
         ...CLASS_LIST_KEYS,
         [...CLASS_SECTIONS_KEY],
-        [...GOOGLE_CALENDAR_KEY],
         ["albert-import-classes"],
       ])
         void queryClient.invalidateQueries({ queryKey });
@@ -302,7 +294,6 @@ export function AlbertImportDialog({
         const text = `Imported ${imported} class${imported === 1 ? "" : "es"}`;
         if (failed) toast.warning(`${text} · ${failed} couldn't be imported`);
         else toast.success(text);
-        if (googleFailed) toast.warning(GOOGLE_SYNC_WARNING);
         onImported?.();
         onOpenChange(false);
       } else {

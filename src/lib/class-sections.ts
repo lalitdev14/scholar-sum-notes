@@ -8,7 +8,6 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { asMeetings, type Meeting } from "@/lib/meeting-times";
 import type { NyuSection } from "@/lib/nyu-courses.functions";
-import { syncGoogleClass } from "@/lib/google-calendar.functions";
 
 export type SavedSection = {
   classId: string;
@@ -28,36 +27,6 @@ export type SectionToSave = NyuSection & { skipDates?: string[] };
 
 /** React Query key of the signed-in student's saved sections. */
 export const CLASS_SECTIONS_KEY = ["class-sections"] as const;
-/** React Query key of the Google Calendar status + events (GoogleCalendarCard). */
-export const GOOGLE_CALENDAR_KEY = ["google-calendar"] as const;
-
-/**
- * Outcome of updating Google Calendar after a class change: "failed" means the class was saved
- * but Google wasn't updated (the server retries it automatically).
- */
-export type GoogleSyncOutcome = "ok" | "failed" | "not_connected";
-
-/** Warning shown when a class change saved but Google Calendar couldn't be updated. */
-export const GOOGLE_SYNC_WARNING = "Couldn't update Google Calendar — we'll retry";
-
-/**
- * Brings the class's event in the student's "LectureLoop classes" Google calendar in line with
- * its saved times (create / update / delete). Does nothing when Google Calendar isn't
- * connected. Never throws: saving or removing a class must not fail because of Google.
- */
-export async function syncClassToGoogle(classId: string): Promise<GoogleSyncOutcome> {
-  try {
-    const r = await syncGoogleClass({ data: { classId } });
-    if (!r.ok) {
-      console.warn("[sections] Google Calendar sync failed");
-      return "failed";
-    }
-    return r.result === "not_connected" ? "not_connected" : "ok";
-  } catch (err) {
-    console.warn("[sections] Google Calendar sync failed", err);
-    return "failed";
-  }
-}
 
 async function currentUserId(): Promise<string | null> {
   const { data } = await supabase.auth.getUser();
@@ -104,21 +73,14 @@ export function useMySections(enabled = true) {
 
 export function useRefreshSections() {
   const queryClient = useQueryClient();
-  return () => {
-    void queryClient.invalidateQueries({ queryKey: CLASS_SECTIONS_KEY });
-    void queryClient.invalidateQueries({ queryKey: GOOGLE_CALENDAR_KEY });
-  };
+  return () => void queryClient.invalidateQueries({ queryKey: CLASS_SECTIONS_KEY });
 }
 
 /**
- * Saves (or replaces) the student's section for a class, then syncs it to Google Calendar.
- * Replacing clears any skipped dates unless the new section has its own (an Albert import).
- * Throws only if saving fails; returns whether Google was updated.
+ * Saves (or replaces) the student's section for a class. Replacing clears any skipped dates
+ * unless the new section has its own (an Albert import).
  */
-export async function saveSection(
-  classId: string,
-  section: SectionToSave,
-): Promise<GoogleSyncOutcome> {
+export async function saveSection(classId: string, section: SectionToSave): Promise<void> {
   const userId = await currentUserId();
   if (!userId) throw new Error("Not signed in");
   const { error } = await supabase.from("class_sections").upsert(
@@ -137,18 +99,16 @@ export async function saveSection(
     { onConflict: "user_id,class_id" },
   );
   if (error) throw error;
-  return syncClassToGoogle(classId);
 }
 
 /**
- * Forgets the student's section for a class, and removes its Google Calendar event (also after
- * the class was removed). Never throws: removing a class must not fail because of this (the
- * database also removes the section when the enrollment is deleted).
+ * Forgets the student's section for a class. Never throws: removing a class must not fail
+ * because of this (the database also removes it when the enrollment is deleted).
  */
-export async function deleteSection(classId: string, userId?: string): Promise<GoogleSyncOutcome> {
+export async function deleteSection(classId: string, userId?: string): Promise<void> {
   try {
     const uid = userId ?? (await currentUserId());
-    if (!uid) return "not_connected";
+    if (!uid) return;
     const { error } = await supabase
       .from("class_sections")
       .delete()
@@ -158,22 +118,19 @@ export async function deleteSection(classId: string, userId?: string): Promise<G
   } catch (err) {
     console.warn("[sections] could not delete saved section", err);
   }
-  return syncClassToGoogle(classId);
 }
 
 /**
  * Saves sections picked for courses just added in the subjects form, finding each class by
- * its code among the student's enrollments. Returns how many could not be saved, and how many
- * saved but couldn't be updated in Google Calendar.
+ * its code among the student's enrollments. Returns how many could not be saved.
  */
 export async function savePendingSections(
   userId: string,
   pending: { code: string; section: NyuSection }[],
-): Promise<{ failed: number; googleFailed: number }> {
-  if (!pending.length) return { failed: 0, googleFailed: 0 };
+): Promise<number> {
+  if (!pending.length) return 0;
   const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
   let failed = 0;
-  let googleFailed = 0;
   try {
     const { data: enrollments, error } = await supabase
       .from("enrollments")
@@ -192,7 +149,7 @@ export async function savePendingSections(
         continue;
       }
       try {
-        if ((await saveSection(klass.id, p.section)) === "failed") googleFailed++;
+        await saveSection(klass.id, p.section);
       } catch (err) {
         console.error("[sections] could not save", p.code, err);
         failed++;
@@ -200,7 +157,7 @@ export async function savePendingSections(
     }
   } catch (err) {
     console.error("[sections] could not save sections", err);
-    return { failed: pending.length, googleFailed };
+    return pending.length;
   }
-  return { failed, googleFailed };
+  return failed;
 }

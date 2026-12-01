@@ -1,9 +1,10 @@
 /**
- * Which push reminders are due right now (REQ-2026-11-30-class-and-meeting-push-reminders).
+ * Which push reminders are due right now (REQ-2026-11-30-class-and-meeting-push-reminders;
+ * classes only since REQ-2026-12-01-remove-google-calendar-sync).
  * Pure (the current time is passed in), client-safe and unit-tested.
  *
- * Every class meeting and every timed Google event gets two reminders: 15 and 5 minutes before
- * it starts. The scheduler runs about once a minute, so a reminder is "due" when its time
+ * Every class meeting (a weekly time slot of a saved section) gets two reminders: 15 and 5
+ * minutes before it starts. The scheduler runs about once a minute, so a reminder is "due" when its time
  * (start − offset) lies in the window [now − 2.5 min, now + 30 s] and the event hasn't started
  * yet. The small lead (30 s) absorbs a tick that fires a few seconds early; the lag (2.5 min)
  * lets a late or skipped tick still send it. Overlapping windows on consecutive ticks are fine:
@@ -27,10 +28,10 @@ export const EARLY_TOLERANCE_MS = 30_000;
 /** Only events starting within this horizon can have a reminder due (largest offset + margin). */
 export const LOOKAHEAD_MS = (15 + 1) * 60_000;
 
-export type ReminderKind = "class" | "meeting";
+export type ReminderKind = "class";
 
-export type ReminderSettings = { classes: boolean; meetings: boolean };
-export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = { classes: true, meetings: true };
+export type ReminderSettings = { classes: boolean };
+export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = { classes: true };
 
 /** A student's saved section for one class (from `class_sections` + `classes`). */
 export type ReminderClass = {
@@ -47,17 +48,6 @@ export type ReminderClass = {
   skipDates?: string[];
 };
 
-/** A synced Google event (from `calendar_events`). */
-export type ReminderEvent = {
-  userId: string;
-  eventId: string;
-  title: string;
-  /** ISO instant. */
-  startsAt: string;
-  allDay: boolean;
-  cancelled?: boolean;
-};
-
 export type PushPayload = {
   title: string;
   body: string;
@@ -72,7 +62,7 @@ export type DueReminder = {
   userId: string;
   kind: ReminderKind;
   refId: string;
-  /** ISO instant of the class/meeting start. */
+  /** ISO instant of the class start. */
   startsAt: string;
   offsetMin: ReminderOffset;
   payload: PushPayload;
@@ -151,11 +141,6 @@ export function classReminderText(subject: string, code: string, start: Date, of
   return parts.join(" · ");
 }
 
-/** "Study group starts in 15 min · 4:00 pm" */
-export function meetingReminderText(title: string, start: Date, offsetMin: number) {
-  return `${clip(title.trim() || "Meeting", 120)} starts in ${offsetMin} min · ${formatClockTime(start)}`;
-}
-
 /** The dedupe key, matching `reminder_log`'s unique constraint. */
 export function reminderKey(
   r: Pick<DueReminder, "userId" | "kind" | "refId" | "startsAt" | "offsetMin">,
@@ -164,13 +149,11 @@ export function reminderKey(
 }
 
 /**
- * All reminders due at `now`, for every student in the input (classes only when the student's
- * classes toggle is on, meetings only when the meetings toggle is on; no settings = both on).
- * All-day and cancelled events are skipped. Each reminder appears once (deduplicated by key).
+ * All reminders due at `now`, for every student in the input whose classes toggle is on (no
+ * settings = on). Each reminder appears once (deduplicated by key).
  */
 export function computeDueReminders(input: {
   classes: ReminderClass[];
-  events: ReminderEvent[];
   settings?: Map<string, ReminderSettings>;
   now: Date;
 }): DueReminder[] {
@@ -203,31 +186,6 @@ export function computeDueReminders(input: {
           },
         });
       }
-    }
-  }
-
-  for (const ev of input.events) {
-    if (ev.allDay || ev.cancelled) continue;
-    if (!prefs(ev.userId).meetings) continue;
-    const start = new Date(ev.startsAt);
-    if (Number.isNaN(start.getTime())) continue;
-    for (const offsetMin of REMINDER_OFFSETS) {
-      if (!isReminderDue(start, offsetMin, now)) continue;
-      const startsAt = start.toISOString();
-      add({
-        userId: ev.userId,
-        kind: "meeting",
-        refId: ev.eventId,
-        startsAt,
-        offsetMin,
-        payload: {
-          title: meetingReminderText(ev.title, start, offsetMin),
-          body: "From your Google Calendar.",
-          url: "/",
-          tag: `meeting:${ev.eventId}:${startsAt}`,
-          kind: "meeting",
-        },
-      });
     }
   }
 
