@@ -3,7 +3,7 @@
 | Field        | Value                                   |
 | ------------ | --------------------------------------- |
 | ID           | REQ-2026-12-01-offline-notes-and-slides |
-| Status       | In test                                 |
+| Status       | PR raised |
 | Requested by | Product owner                           |
 | Created      | 2026-12-01                              |
 | Branch       | `claude/offline-notes`                  |
@@ -182,3 +182,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-01T05:05:44Z | Requirement analyst | Requirement ready for build | 10 ACs; offline app shell, notes, handwriting, PDF slides, sync + conflicts                                                                                                                                                                                                                                                                                                                                                     |
 | 2026-12-01T05:05:44Z | Product owner       | Steps 3-5 waived            | Product owner: develop and raise PR without the test/PM workflow                                                                                                                                                                                                                                                                                                                                                                |
 | 2026-12-01T05:39:58Z | Developer           | Build complete              | Offline app shell (SW precache from sw-manifest.json), per-user IndexedDB cache + outbox sync engine (backoff, idempotent ids, conflict copies), offline notes/handwriting/PDF slides, Offline header pill + sync labels + reconnect toast, Needs-internet gating, sign-out clearing. typecheck, bun test src (206 pass), build, prettier pass; Playwright offline smoke 33/33 desktop+390px light+dark. Status set to In test. |
+| 2026-12-01T05:42:12Z | Release | Merged preprod | Resolved header conflict with profile/photo; profile Sign out now clears offline data too |
