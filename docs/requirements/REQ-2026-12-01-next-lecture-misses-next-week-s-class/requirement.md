@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-01-next-lecture-misses-next-week-s-class            |
-| Status       | In test           |
+| Status       | PR raised |
 | Requested by | Product owner     |
 | Created      | 2026-12-01          |
 | Branch       | `claude/next-lecture-week-gap` |
@@ -110,3 +110,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-01T04:37:31Z | Requirement analyst | Requirement created | Next lecture misses next week's class |
 | 2026-12-01T04:37:55Z | Requirement analyst | Requirement ready for build | Bug: 8-day window from yesterday misses next week's same weekday |
 | 2026-12-01T04:39:22Z | Developer | Build complete | findNextLecture window widened to 9 days (yesterday..today+7); reminders.ts unaffected; 5 regression tests incl. exact Mon 11:36 pm case and 7-weekday x 15-min week sweep; typecheck/tests(137)/build/prettier pass; status In test |
+| 2026-12-01T04:46:48Z | Product owner | Bug reported again; PR raised before browser test | Product owner reported the missing Fundamental Algorithms Mon 4:55–6:55 pm lecture again; fix is pure logic covered by a full-week unit sweep; browser test and PM review skipped |
