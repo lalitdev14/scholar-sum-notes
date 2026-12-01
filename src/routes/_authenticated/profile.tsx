@@ -1,19 +1,17 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   ArrowRight,
   Bell,
   BookOpen,
+  ChevronRight,
   GraduationCap,
   KeyRound,
   Loader2,
   LogOut,
-  Mail,
-  Palette,
   Sparkles,
-  University,
   UserRound,
 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
@@ -103,11 +101,14 @@ async function loadProfile(): Promise<ProfileData | null> {
 
 const accent = "var(--home-accent)";
 const fill = "var(--uni-primary, #57068c)";
-const card = "min-w-0 rounded-2xl border border-home-line bg-home-block p-5 sm:p-6";
+/** The one content surface; sections inside are split by thin dividers only. */
+const surface =
+  "motion-rise min-w-0 divide-y divide-home-line rounded-2xl border border-home-line bg-home-block";
 const primaryBtn =
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
-const outlineBtn =
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-home-chip-line bg-home-block px-4 py-2.5 text-sm font-semibold text-home-ink transition hover:border-home-chip-line-hover focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
+  "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
+/** Quiet button: no fill, thin line (also the resting state of the name Save). */
+const quietBtn =
+  "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-home-chip-line bg-transparent px-4 text-sm font-medium text-home-ink transition hover:border-home-chip-line-hover focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:text-home-muted";
 const textLink =
   "inline-flex items-center gap-1.5 rounded text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
 
@@ -121,7 +122,7 @@ function ProfilePage() {
         className="mx-auto w-full max-w-[100rem] flex-1 px-4 pb-20 pt-10 sm:px-6 sm:pt-14 lg:px-10 xl:px-16"
         data-testid="profile-page"
       >
-        <div className="max-w-5xl">
+        <div className="mx-auto max-w-4xl">
           {isPending ? (
             <ProfileSkeleton />
           ) : error || !data ? (
@@ -148,11 +149,7 @@ function ProfileSkeleton() {
           <Skeleton className="h-10 w-64" />
         </div>
       </div>
-      <div className="mt-10 grid gap-5 lg:grid-cols-2">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-48 rounded-2xl" />
-        ))}
-      </div>
+      <Skeleton className="mt-10 h-[32rem] rounded-2xl" />
     </div>
   );
 }
@@ -165,13 +162,13 @@ function ProfileContent({ profile }: { profile: ProfileData }) {
 
   return (
     <>
-      {/* Hero: avatar, name and the facts that never change here. */}
+      {/* Header: avatar, name and member since. */}
       <section
         aria-labelledby="profile-title"
-        className="motion-rise flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-7"
+        className="motion-rise flex items-center gap-4 sm:gap-6"
       >
         <span
-          className="grid h-20 w-20 shrink-0 place-items-center rounded-full text-2xl font-bold text-white shadow-[0_18px_40px_-20px_rgba(60,10,90,0.7)] sm:h-24 sm:w-24 sm:text-3xl"
+          className="grid h-16 w-16 shrink-0 place-items-center rounded-full text-xl font-bold text-white sm:h-20 sm:w-20 sm:text-2xl"
           style={{ backgroundColor: fill }}
           aria-hidden="true"
           data-testid="profile-avatar"
@@ -186,58 +183,55 @@ function ProfileContent({ profile }: { profile: ProfileData }) {
             Your profile
           </h1>
           <p
-            className="mt-2 text-[2.25rem] font-bold leading-[1.05] tracking-[-0.035em] break-words text-home-ink sm:text-5xl"
+            className="mt-1 text-[1.75rem] font-bold leading-[1.1] tracking-[-0.03em] break-words text-home-ink sm:text-4xl"
             data-testid="profile-name"
           >
             {fullName || "Your name"}
           </p>
           {memberSince && (
-            <p className="mt-2 text-sm text-home-muted" data-testid="profile-member-since">
+            <p className="mt-1 text-sm text-home-muted" data-testid="profile-member-since">
               {memberSince}
             </p>
           )}
         </div>
       </section>
 
-      <div className="mt-10 grid gap-5 lg:grid-cols-2">
-        <Card title="Account" icon={<UserRound />} index={0} testId="profile-account">
-          <dl className="space-y-4">
-            <Fact label="Email" icon={<Mail />} testId="profile-email">
+      <div className={cn(surface, "mt-8 sm:mt-10")}>
+        <Section title="Account" icon={<UserRound />} testId="profile-account">
+          <dl>
+            <Row label="Email" testId="profile-email">
               <span className="break-all">{user.email ?? "—"}</span>
-            </Fact>
-            <Fact label="Signs in with" icon={<KeyRound />} testId="profile-sign-in">
+            </Row>
+            <Row label="Signs in with" testId="profile-sign-in">
               {SIGN_IN_LABEL[method]}
-            </Fact>
-            <Fact label="University" icon={<University />} testId="profile-university">
+            </Row>
+            <Row label="University" testId="profile-university">
               {profile.university || "Not set"}
-            </Fact>
+            </Row>
           </dl>
-          <div className="mt-6 border-t border-home-line pt-5">
-            <NameForm saved={profile.fullName} />
-          </div>
-        </Card>
+          <NameForm saved={profile.fullName} />
+        </Section>
 
-        <SchoolCard user={user} />
-        <PlanCard />
-        <ClassesCard />
-        <DeviceCard />
-        <ActionsCard email={user.email ?? ""} canChangePassword={hasPassword(method)} />
+        <SchoolSection user={user} />
+        <PlanSection />
+        <ClassesSection />
+        <DeviceSection />
+        <ActionsSection email={user.email ?? ""} canChangePassword={hasPassword(method)} />
       </div>
     </>
   );
 }
 
-function Card({
+/** One section of the surface: small heading (+ optional action) beside or above its rows. */
+function Section({
   title,
   icon,
-  index,
   testId,
   children,
   action,
 }: {
   title: string;
   icon: ReactNode;
-  index: number;
   testId: string;
   children: ReactNode;
   action?: ReactNode;
@@ -245,15 +239,14 @@ function Card({
   const id = useId();
   return (
     <section
-      className={cn(card, "motion-rise")}
-      style={{ "--i": index + 1 } as CSSProperties}
+      className="grid min-w-0 gap-3 px-5 py-6 sm:px-8 sm:py-7 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-10"
       aria-labelledby={id}
       data-testid={testId}
     >
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 lg:flex-col lg:items-start lg:justify-start">
         <h2
           id={id}
-          className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-home-label [&_svg]:h-4 [&_svg]:w-4"
+          className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-home-label [&_svg]:h-3.5 [&_svg]:w-3.5"
         >
           <span style={{ color: accent }} aria-hidden="true">
             {icon}
@@ -262,37 +255,27 @@ function Card({
         </h2>
         {action}
       </div>
-      {children}
+      <div className="min-w-0">{children}</div>
     </section>
   );
 }
 
-function Fact({
+/** Label/value row: muted label, regular value; two columns from `sm` up. */
+function Row({
   label,
-  icon,
   testId,
   children,
 }: {
-  label: string;
-  icon: ReactNode;
-  testId: string;
+  label: ReactNode;
+  testId?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-3">
-      <span
-        className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-home-icon-bg [&_svg]:h-4 [&_svg]:w-4"
-        style={{ color: accent }}
-        aria-hidden="true"
-      >
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <dt className="text-xs text-home-muted">{label}</dt>
-        <dd className="text-[0.95rem] font-medium text-home-ink" data-testid={testId}>
-          {children}
-        </dd>
-      </div>
+    <div className="grid min-w-0 gap-0.5 py-2 first:pt-0 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-6">
+      <dt className="text-sm text-home-muted">{label}</dt>
+      <dd className="min-w-0 text-sm text-home-ink" data-testid={testId}>
+        {children}
+      </dd>
     </div>
   );
 }
@@ -340,51 +323,60 @@ function NameForm({ saved }: { saved: string }) {
   }
 
   return (
-    <form onSubmit={save} noValidate data-testid="profile-name-form">
-      <Label htmlFor={inputId} className="text-sm font-semibold text-home-ink">
+    <form
+      onSubmit={save}
+      noValidate
+      className="grid min-w-0 gap-1.5 pt-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-6"
+      data-testid="profile-name-form"
+    >
+      <Label htmlFor={inputId} className="text-sm font-normal text-home-muted sm:pt-2.5">
         Full name
       </Label>
-      <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-        <Input
-          id={inputId}
-          value={draft}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            setError(null);
-          }}
-          maxLength={FULL_NAME_MAX + 20}
-          autoComplete="name"
-          aria-invalid={shownError ? true : undefined}
-          aria-describedby={`${inputId}-hint`}
-          className="h-11 min-w-0 flex-1 rounded-xl border-home-chip-line bg-home-block text-home-ink"
-          data-testid="profile-name-input"
-        />
-        <button
-          type="submit"
-          disabled={!changed || saving}
-          className={primaryBtn}
-          style={{ backgroundColor: fill, outlineColor: accent }}
-          data-testid="profile-name-save"
+      <div className="min-w-0">
+        <div className="flex min-w-0 gap-2">
+          <Input
+            id={inputId}
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setError(null);
+            }}
+            maxLength={FULL_NAME_MAX + 20}
+            autoComplete="name"
+            aria-invalid={shownError ? true : undefined}
+            aria-describedby={`${inputId}-hint`}
+            className="h-10 min-w-0 flex-1 rounded-lg border-home-chip-line bg-home-block text-home-ink"
+            data-testid="profile-name-input"
+          />
+          <button
+            type="submit"
+            disabled={!changed || saving}
+            className={changed ? primaryBtn : quietBtn}
+            style={
+              changed ? { backgroundColor: fill, outlineColor: accent } : { outlineColor: accent }
+            }
+            data-testid="profile-name-save"
+          >
+            {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            Save
+          </button>
+        </div>
+        <p
+          id={`${inputId}-hint`}
+          className={cn("mt-1.5 text-xs", shownError ? "text-destructive" : "text-home-muted")}
+          role={shownError ? "alert" : undefined}
+          data-testid="profile-name-hint"
         >
-          {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-          Save
-        </button>
+          {shownError ??
+            `Shown in the header and on your home page. Up to ${FULL_NAME_MAX} characters.`}
+        </p>
       </div>
-      <p
-        id={`${inputId}-hint`}
-        className={cn("mt-1.5 text-xs", shownError ? "text-destructive" : "text-home-muted")}
-        role={shownError ? "alert" : undefined}
-        data-testid="profile-name-hint"
-      >
-        {shownError ??
-          `Shown in the header and on your home page. Up to ${FULL_NAME_MAX} characters.`}
-      </p>
     </form>
   );
 }
 
 /** AC-3 / AC-8: NYU school and program, stored like the subjects dialog does. */
-function SchoolCard({ user }: { user: User }) {
+function SchoolSection({ user }: { user: User }) {
   const queryClient = useQueryClient();
   const saved = savedSchoolProgram(user.user_metadata);
   const [editing, setEditing] = useState(false);
@@ -425,17 +417,16 @@ function SchoolCard({ user }: { user: User }) {
   }
 
   return (
-    <Card
+    <Section
       title="NYU school and program"
       icon={<GraduationCap />}
-      index={1}
       testId="profile-school"
       action={
         !editing && (
           <button
             type="button"
             onClick={startEditing}
-            className={cn(textLink, "text-xs")}
+            className={textLink}
             style={{ color: accent, outlineColor: accent }}
             data-testid="profile-school-edit"
           >
@@ -445,16 +436,16 @@ function SchoolCard({ user }: { user: User }) {
       }
     >
       {!editing ? (
-        <dl className="space-y-4">
-          <Fact label="School" icon={<University />} testId="profile-school-value">
+        <dl>
+          <Row label="School" testId="profile-school-value">
             {saved.school?.name ?? "Not set"}
-          </Fact>
-          <Fact label="Program" icon={<BookOpen />} testId="profile-program-value">
+          </Row>
+          <Row label="Program" testId="profile-program-value">
             {saved.program || "Not set"}
-          </Fact>
+          </Row>
         </dl>
       ) : (
-        <form onSubmit={save} className="space-y-4" data-testid="profile-school-form">
+        <form onSubmit={save} className="max-w-md space-y-4" data-testid="profile-school-form">
           <div className="min-w-0 space-y-1.5">
             <Label htmlFor={schoolId} className="text-home-ink">
               Your NYU school
@@ -525,7 +516,7 @@ function SchoolCard({ user }: { user: User }) {
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className={outlineBtn}
+              className={quietBtn}
               style={{ outlineColor: accent }}
             >
               Cancel
@@ -533,12 +524,12 @@ function SchoolCard({ user }: { user: User }) {
           </div>
         </form>
       )}
-    </Card>
+    </Section>
   );
 }
 
 /** AC-4: plan and this week's AI summaries (same source as /plans and the quota). */
-function PlanCard() {
+function PlanSection() {
   const { data: plan, isPending } = usePlan();
   const isPro = plan?.plan === "pro";
   const used = plan?.summariesUsedThisWeek ?? 0;
@@ -546,59 +537,58 @@ function PlanCard() {
   const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
 
   return (
-    <Card title="Plan" icon={<Sparkles />} index={2} testId="profile-plan">
+    <Section title="Plan" icon={<Sparkles />} testId="profile-plan">
       {isPending ? (
-        <Skeleton className="h-16 rounded-xl" />
+        <Skeleton className="h-14 rounded-lg" />
       ) : (
-        <>
-          <p
-            className="text-2xl font-bold tracking-[-0.02em] text-home-ink"
-            data-testid="profile-plan-name"
-          >
-            {isPro ? PLANS.pro.name : PLANS.free.name}
-          </p>
-          {isPro ? (
-            <p className="mt-1 text-sm text-home-text" data-testid="profile-plan-usage">
-              {used} AI summar{used === 1 ? "y" : "ies"} this week · unlimited (up to 20 a day)
-            </p>
-          ) : (
-            <>
-              <p className="mt-1 text-sm text-home-text" data-testid="profile-plan-usage">
-                {used} of {limit} AI summaries used this week
-              </p>
-              <div
-                className="mt-3 h-2 overflow-hidden rounded-full bg-home-icon-bg"
-                role="progressbar"
-                aria-label="AI summaries used this week"
-                aria-valuemin={0}
-                aria-valuemax={limit}
-                aria-valuenow={Math.min(used, limit)}
-              >
+        <dl>
+          <Row label="Current plan" testId="profile-plan-name">
+            <span className="font-semibold">{isPro ? PLANS.pro.name : PLANS.free.name}</span>
+          </Row>
+          <Row label="This week">
+            {isPro ? (
+              <span data-testid="profile-plan-usage">
+                {used} AI summar{used === 1 ? "y" : "ies"} · unlimited (up to 20 a day)
+              </span>
+            ) : (
+              <>
+                <span data-testid="profile-plan-usage">
+                  {used} of {limit} AI summaries used
+                </span>
                 <div
-                  className="h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none"
-                  style={{ width: `${pct}%`, backgroundColor: fill }}
-                />
-              </div>
-              <p className="mt-2 text-xs text-home-muted">Resets every Monday (UTC).</p>
-            </>
-          )}
-        </>
+                  className="mt-2 h-1.5 max-w-xs overflow-hidden rounded-full bg-home-icon-bg"
+                  role="progressbar"
+                  aria-label="AI summaries used this week"
+                  aria-valuemin={0}
+                  aria-valuemax={limit}
+                  aria-valuenow={Math.min(used, limit)}
+                >
+                  <div
+                    className="h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none"
+                    style={{ width: `${pct}%`, backgroundColor: fill }}
+                  />
+                </div>
+                <p className="mt-1.5 text-xs text-home-muted">Resets every Monday (UTC).</p>
+              </>
+            )}
+          </Row>
+        </dl>
       )}
       <Link
         to="/plans"
-        className={cn(textLink, "mt-4")}
+        className={cn(textLink, "mt-3")}
         style={{ color: accent, outlineColor: accent }}
         data-testid="profile-plans-link"
       >
         {isPro ? "See plans" : "See plans and upgrade"}{" "}
         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
       </Link>
-    </Card>
+    </Section>
   );
 }
 
 /** AC-5: enrolled classes (own enrollments only). */
-function ClassesCard() {
+function ClassesSection() {
   const viewTransitions = useViewTransitions();
   const { data: ids } = useQuery(myEnrollmentsQueryOptions());
   const { data: classes, isPending } = useQuery({
@@ -609,10 +599,9 @@ function ClassesCard() {
   const loading = ids === undefined || isPending;
 
   return (
-    <Card
+    <Section
       title="Classes"
       icon={<BookOpen />}
-      index={3}
       testId="profile-classes"
       action={
         !loading && (
@@ -624,8 +613,8 @@ function ClassesCard() {
     >
       {loading ? (
         <div className="space-y-2">
-          <Skeleton className="h-12 rounded-xl" />
-          <Skeleton className="h-12 rounded-xl" />
+          <Skeleton className="h-9 rounded-lg" />
+          <Skeleton className="h-9 rounded-lg" />
         </div>
       ) : list.length === 0 ? (
         <div data-testid="profile-classes-empty">
@@ -642,7 +631,7 @@ function ClassesCard() {
       ) : (
         <>
           <ul
-            className="max-h-72 space-y-2 overflow-y-auto pr-1"
+            className="-mt-2 max-h-80 divide-y divide-home-line overflow-y-auto"
             data-testid="profile-classes-list"
           >
             {list.map((c) => (
@@ -652,17 +641,17 @@ function ClassesCard() {
                   params={{ classId: c.id }}
                   viewTransition={viewTransitions}
                   preload="intent"
-                  className="group flex items-center gap-3 rounded-xl border border-home-line px-4 py-3 transition hover:border-home-line-hover focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="group flex min-w-0 items-baseline gap-x-4 rounded-md py-2.5 text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2"
                   style={{ outlineColor: accent }}
                 >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-mono text-xs text-home-muted">
-                      {c.code}
-                    </span>
-                    <span className="block truncate font-semibold text-home-ink">{c.subject}</span>
+                  <span className="shrink-0 font-mono text-xs text-home-muted sm:w-28 sm:truncate">
+                    {c.code}
                   </span>
-                  <ArrowRight
-                    className="h-4 w-4 shrink-0 text-home-muted transition group-hover:translate-x-0.5 motion-reduce:transition-none"
+                  <span className="min-w-0 flex-1 break-words text-home-ink underline-offset-4 group-hover:underline sm:truncate">
+                    {c.subject}
+                  </span>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 self-center text-home-muted opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
                     aria-hidden="true"
                   />
                 </Link>
@@ -671,7 +660,7 @@ function ClassesCard() {
           </ul>
           <Link
             to="/dashboard"
-            className={cn(textLink, "mt-4")}
+            className={cn(textLink, "mt-3")}
             style={{ color: accent, outlineColor: accent }}
             data-testid="profile-dashboard-link"
           >
@@ -679,7 +668,7 @@ function ClassesCard() {
           </Link>
         </>
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -723,37 +712,43 @@ function useDeviceReminders() {
 }
 
 /** AC-6: reminders on this device and the theme. */
-function DeviceCard() {
+function DeviceSection() {
   const reminders = useDeviceReminders();
   const theme = useTheme();
   return (
-    <Card title="This device" icon={<Bell />} index={4} testId="profile-device">
-      <dl className="space-y-4">
-        <Fact label="Reminders" icon={<Bell />} testId="profile-reminders">
+    <Section title="This device" icon={<Bell />} testId="profile-device">
+      <dl>
+        <Row label="Reminders" testId="profile-reminders">
           <span data-state={reminders}>{REMINDER_LABEL[reminders]}</span>
-        </Fact>
-        <Fact label="Theme" icon={<Palette />} testId="profile-theme">
+        </Row>
+        <Row label="Theme" testId="profile-theme">
           <span className="inline-flex items-center gap-2">
             {theme === "dark" ? "Dark" : "Light"}
-            <ThemeToggle className="h-8 w-8 border border-home-chip-line text-home-ink hover:border-home-chip-line-hover" />
+            <ThemeToggle className="-my-1.5 h-8 w-8 text-home-muted hover:text-home-ink" />
           </span>
-        </Fact>
+        </Row>
       </dl>
       <Link
         to="/"
         hash="reminders"
-        className={cn(textLink, "mt-5")}
+        className={cn(textLink, "mt-3")}
         style={{ color: accent, outlineColor: accent }}
         data-testid="profile-reminders-link"
       >
         Manage reminders <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
       </Link>
-    </Card>
+    </Section>
   );
 }
 
 /** AC-9: change password (email accounts) and sign out. */
-function ActionsCard({ email, canChangePassword }: { email: string; canChangePassword: boolean }) {
+function ActionsSection({
+  email,
+  canChangePassword,
+}: {
+  email: string;
+  canChangePassword: boolean;
+}) {
   const navigate = useNavigate();
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -790,14 +785,14 @@ function ActionsCard({ email, canChangePassword }: { email: string; canChangePas
   }
 
   return (
-    <Card title="Account actions" icon={<KeyRound />} index={5} testId="profile-actions">
+    <Section title="Account actions" icon={<KeyRound />} testId="profile-actions">
       <div className="flex flex-wrap gap-2">
         {canChangePassword && (
           <button
             type="button"
             onClick={() => void changePassword()}
             disabled={sending || !email}
-            className={outlineBtn}
+            className={quietBtn}
             style={{ outlineColor: accent }}
             data-testid="profile-change-password"
           >
@@ -813,7 +808,7 @@ function ActionsCard({ email, canChangePassword }: { email: string; canChangePas
           type="button"
           onClick={() => void signOut()}
           disabled={signingOut}
-          className={outlineBtn}
+          className={quietBtn}
           style={{ outlineColor: accent }}
           data-testid="profile-sign-out"
         >
@@ -850,6 +845,6 @@ function ActionsCard({ email, canChangePassword }: { email: string; canChangePas
         </Link>
         .
       </p>
-    </Card>
+    </Section>
   );
 }
