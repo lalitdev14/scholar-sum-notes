@@ -20,6 +20,7 @@ import {
   type ReminderStatus,
 } from "@/lib/reminders.functions";
 import type { ReminderSettings } from "@/lib/reminders";
+import { useOnline } from "@/lib/offline/engine";
 import { friendlyError } from "@/lib/utils";
 
 export const REMINDERS_KEY = ["reminders-status"] as const;
@@ -71,6 +72,7 @@ function deniedHelp(): string {
  * LectureLoop to the Home Screen it explains how.
  */
 export function RemindersCard() {
+  const offline = !useOnline();
   const queryClient = useQueryClient();
   const { device, refresh } = useDevice();
   const [busy, setBusy] = useState<null | "on" | "off" | "test">(null);
@@ -198,6 +200,8 @@ export function RemindersCard() {
       aria-labelledby="reminders-title"
       data-testid="reminders-card"
       data-reminders-state={state}
+      // Changing reminders needs internet: the controls are inactive offline.
+      inert={offline}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2
@@ -206,6 +210,14 @@ export function RemindersCard() {
         >
           <Bell className="h-4 w-4" style={{ color: accent }} aria-hidden="true" />
           Reminders
+          {offline && (
+            <span
+              className="rounded-full bg-muted px-2 py-0.5 text-[0.65rem] normal-case tracking-normal text-muted-foreground"
+              data-testid="reminders-needs-internet"
+            >
+              Needs internet
+            </span>
+          )}
         </h2>
         {state === "on" && (
           <div className="flex flex-wrap items-center gap-1">

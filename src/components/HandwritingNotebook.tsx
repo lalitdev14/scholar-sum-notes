@@ -306,6 +306,8 @@ async function renderPage(page: Page): Promise<string> {
 type Props = {
   classId: string;
   converting?: boolean;
+  /** No internet: "Convert to text" (AI) is unavailable; saving still works on the device. */
+  offline?: boolean;
   /** Turns the page into typed text (AI) and saves it. Returns the save result or null. */
   onConvert: (page: RenderedPage) => Promise<SavedPageResult | null>;
   /** Saves the page to the class. Returns the save result or null on failure. */
@@ -324,6 +326,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
   {
     classId,
     converting = false,
+    offline = false,
     onConvert,
     onSave,
     onRenameNotebook,
@@ -1571,10 +1574,14 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
                       ],
                       [
                         Sparkles,
-                        converting ? "Converting…" : "Convert to text",
+                        converting
+                          ? "Converting…"
+                          : offline
+                            ? "Convert to text · Needs internet"
+                            : "Convert to text",
                         "Convert to text",
                         () => void convert(),
-                        isEmpty || converting,
+                        isEmpty || converting || offline,
                       ],
                       [BookPlus, "New notebook", "New notebook", () => void newNotebook(), false],
                     ] as const

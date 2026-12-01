@@ -48,6 +48,8 @@ import { ClassSectionButton, PendingSectionsList } from "@/components/SectionPic
 import { CLASS_SECTIONS_KEY, deleteSection, savePendingSections } from "@/lib/class-sections";
 import { addCourse, type EnrollOutcome } from "@/lib/class-enroll";
 import { ALBERT_HINT, AlbertImportButton } from "@/components/AlbertImportDialog";
+import { OfflineNotice } from "@/components/OfflineStatus";
+import { useOnline } from "@/lib/offline/engine";
 
 export type CurrentClass = { id: string; subject: string; code: string };
 
@@ -98,6 +100,8 @@ export function SemesterSubjectsDialog({
   /** Element to focus when the form closes (the button that opened it). */
   returnFocusTo?: RefObject<HTMLElement | null> | undefined;
 }) {
+  // NYU class search and Albert matching need internet: the form is inactive offline.
+  const offline = !useOnline();
   const queryClient = useQueryClient();
   const fetchTerms = useServerFn(getNyuTerms);
   const fetchCourses = useServerFn(searchNyuCourses);
@@ -386,7 +390,16 @@ export function SemesterSubjectsDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1">
+          {offline && (
+            <OfflineNotice>
+              Searching NYU classes and importing from Albert work once you're back online.
+            </OfflineNotice>
+          )}
+          <div
+            className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 data-[offline]:opacity-60"
+            inert={offline}
+            data-offline={offline ? "" : undefined}
+          >
             <div
               className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-muted/40 p-3"
               data-testid="albert-import-panel"
@@ -686,7 +699,7 @@ export function SemesterSubjectsDialog({
             )}
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-2">
+          <DialogFooter className="gap-2 sm:gap-2" inert={offline}>
             <Button type="button" onClick={() => void done()} disabled={saving}>
               {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               {chosen.length

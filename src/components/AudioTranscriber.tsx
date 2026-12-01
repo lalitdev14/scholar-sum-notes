@@ -53,6 +53,8 @@ type Props = {
   whisperAvailable?: boolean;
   /** Called with true while the microphone is live. */
   onRecordingChange?: (recording: boolean) => void;
+  /** No internet: transcription can't start (a recording already running carries on). */
+  offline?: boolean;
 };
 
 const LANGUAGES = [
@@ -117,6 +119,7 @@ export function AudioTranscriber({
   onRecordingChange,
   whisperAvailable = false,
   audioAvailable = false,
+  offline = false,
 }: Props) {
   const draftKey = `lectureloop:transcript-draft:${classId}`;
   const browserSupported = useRef(false);
@@ -609,7 +612,9 @@ export function AudioTranscriber({
           className="motion-rec-btn"
           onClick={() => (status === "recording" ? pause() : void start())}
           disabled={
-            status === "saving" || (status === "paused" && seconds >= MAX_RECORDING_SECONDS)
+            status === "saving" ||
+            (status === "paused" && seconds >= MAX_RECORDING_SECONDS) ||
+            (offline && status === "idle")
           }
           aria-label={
             status === "recording"
@@ -622,9 +627,11 @@ export function AudioTranscriber({
           title={
             status === "paused" && seconds >= MAX_RECORDING_SECONDS
               ? "This recording reached the 40-minute limit. Save it and start a new one."
-              : status === "recording"
-                ? "Stop recording. You can resume, or finish and save."
-                : undefined
+              : offline && status === "idle"
+                ? "Needs internet"
+                : status === "recording"
+                  ? "Stop recording. You can resume, or finish and save."
+                  : undefined
           }
           data-testid="record-button"
           data-state={status}
@@ -642,7 +649,9 @@ export function AudioTranscriber({
               </span>
             </span>
           </span>
-          {status === "idle" && <span>Start transcribing</span>}
+          {status === "idle" && (
+            <span>{offline ? "Transcribing needs internet" : "Start transcribing"}</span>
+          )}
           {status === "paused" && <span>Resume</span>}
         </button>
         {(status === "recording" || status === "paused" || status === "saving") && (

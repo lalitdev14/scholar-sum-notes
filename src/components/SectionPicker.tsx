@@ -50,6 +50,8 @@ import {
 import { cn, friendlyError } from "@/lib/utils";
 import { albertLabel, isAlbertSection } from "@/lib/albert-import";
 import { AlbertImportButton } from "@/components/AlbertImportDialog";
+import { NeedsInternet } from "@/components/OfflineStatus";
+import { useOnline } from "@/lib/offline/engine";
 
 const slug = (s: string) =>
   s
@@ -802,6 +804,7 @@ export function ClassSectionButton({
   tone?: "default" | "quiet";
 }) {
   const [open, setOpen] = useState(false);
+  const offline = !useOnline();
   const { data: saved } = useMySections();
   const refresh = useRefreshSections();
   const current: SavedSection | undefined = saved?.get(classId);
@@ -828,22 +831,25 @@ export function ClassSectionButton({
 
   return (
     <>
-      <Button
-        type="button"
-        variant={tone === "quiet" ? "ghost" : "outline"}
-        size="sm"
-        className={cn("h-8 max-w-full gap-1.5", className)}
-        aria-label={
-          current
-            ? `Change your section of ${subject} (now ${sectionLabel(current)})`
-            : `Set your section of ${subject}`
-        }
-        data-testid={`section-button-${classId}`}
-        onClick={() => setOpen(true)}
-      >
-        <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="truncate">{current ? sectionLabel(current) : "Set your section"}</span>
-      </Button>
+      <NeedsInternet offline={offline}>
+        <Button
+          type="button"
+          disabled={offline}
+          variant={tone === "quiet" ? "ghost" : "outline"}
+          size="sm"
+          className={cn("h-8 max-w-full gap-1.5", className)}
+          aria-label={
+            current
+              ? `Change your section of ${subject} (now ${sectionLabel(current)})`
+              : `Set your section of ${subject}`
+          }
+          data-testid={`section-button-${classId}`}
+          onClick={() => setOpen(true)}
+        >
+          <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="truncate">{current ? sectionLabel(current) : "Set your section"}</span>
+        </Button>
+      </NeedsInternet>
       <SectionPickerDialog
         open={open}
         onOpenChange={setOpen}
@@ -872,24 +878,28 @@ export function PendingSectionButton({
   onChange: (section: NyuSection | null) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const offline = !useOnline();
   return (
     <>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="h-8 max-w-full gap-1.5"
-        aria-label={
-          value
-            ? `Change section of ${course.code} (now ${sectionLabel(value)})`
-            : `Choose your section of ${course.code} (optional)`
-        }
-        data-testid={`pending-section-${slug(course.code)}`}
-        onClick={() => setOpen(true)}
-      >
-        <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="truncate">{value ? sectionLabel(value) : "Choose section"}</span>
-      </Button>
+      <NeedsInternet offline={offline}>
+        <Button
+          type="button"
+          disabled={offline}
+          variant="outline"
+          size="sm"
+          className="h-8 max-w-full gap-1.5"
+          aria-label={
+            value
+              ? `Change section of ${course.code} (now ${sectionLabel(value)})`
+              : `Choose your section of ${course.code} (optional)`
+          }
+          data-testid={`pending-section-${slug(course.code)}`}
+          onClick={() => setOpen(true)}
+        >
+          <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="truncate">{value ? sectionLabel(value) : "Choose section"}</span>
+        </Button>
+      </NeedsInternet>
       <SectionPickerDialog
         open={open}
         onOpenChange={setOpen}
