@@ -4,7 +4,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useRoles } from "@/hooks/useRoles";
-import { Bell, ChevronDown, GraduationCap, LogOut, Menu, University } from "lucide-react";
+import {
+  Bell,
+  ChevronDown,
+  GraduationCap,
+  LogOut,
+  Menu,
+  University,
+  UserRound,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -159,6 +167,11 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
+                <Link to="/profile" data-testid="menu-profile">
+                  <UserRound className="mr-2 h-4 w-4" /> Profile
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
                 <Link to="/" hash="reminders" data-testid="menu-reminders">
                   <Bell className="mr-2 h-4 w-4" /> Reminders
                 </Link>
@@ -209,6 +222,15 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                 style={{ backgroundColor: uniTheme.primary }}
               >
                 {navLinks}
+                <Link
+                  to="/profile"
+                  onClick={() => setMenuOpen(false)}
+                  className="inline-flex h-9 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  activeProps={{ className: "bg-white/15 font-semibold text-white" }}
+                  data-testid="mobile-menu-profile"
+                >
+                  <UserRound className="mr-2 h-4 w-4" /> Profile
+                </Link>
                 <Link
                   to="/"
                   hash="reminders"
