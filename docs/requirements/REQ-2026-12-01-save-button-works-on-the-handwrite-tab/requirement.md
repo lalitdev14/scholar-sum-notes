@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-01-save-button-works-on-the-handwrite-tab            |
-| Status       | In test           |
+| Status       | PR raised |
 | Requested by | Product owner     |
 | Created      | 2026-12-01          |
 | Branch       | `claude/save-handwriting` |
@@ -110,3 +110,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-01T05:50:09Z | Requirement analyst | Requirement ready for build | 6 ACs; bug from product owner screenshot |
 | 2026-12-01T05:50:09Z | Product owner | Steps 3-5 waived | Develop and raise PR directly (standing instruction) |
 | 2026-12-01T05:55:37Z | Developer | Build complete | planSave helper + notebook saveAll/hasUnsaved handle; top Save per tab; typecheck/tests/build pass; Playwright smoke OK |
+| 2026-12-01T05:56:14Z | Release | Included in release PR | Product owner asked for everything in one prod PR; shipped via claude/release-2026-12-01 → main |
