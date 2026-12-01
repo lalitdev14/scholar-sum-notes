@@ -1,0 +1,213 @@
+[
+  {
+    "id": "TC-01",
+    "ac": ["AC-1", "AC-5"],
+    "title": "Home page (desktop, light) shows no Google card or Google items; Next lecture and Reminders cards present with no gap",
+    "type": "Functional / UI",
+    "priority": "High",
+    "preconditions": "Local production build of claude/remove-google-calendar; signed in as a test student (mocked/test Supabase) enrolled in at least 2 classes with manual class times set; viewport 1440x900; light theme",
+    "steps": [
+      "Open the home page (dashboard)",
+      "Scan the whole page, including below the fold, for any 'Connect Google Calendar', 'Disconnect', 'Reconnect', 'Refresh' Google card or 'Coming up' list with Google events",
+      "Check the Next lecture card and the Reminders card are visible",
+      "Inspect the layout around those cards and the classes grid for an empty slot/column/gap where the Google card used to be",
+      "Search the rendered DOM text (Ctrl+F / document.body.innerText) for 'Google' and 'Calendar'"
+    ],
+    "expected": "No Google Calendar card, no 'Coming up' Google items and no occurrence of 'Google' in the page text. Next lecture card (with countdown) and Reminders card render as before; cards and classes flow with no empty gap or placeholder"
+  },
+  {
+    "id": "TC-02",
+    "ac": ["AC-1", "AC-5"],
+    "title": "Home page at phone width (390 px) in dark theme has no Google UI and no gap",
+    "type": "UI / Responsive",
+    "priority": "High",
+    "preconditions": "As TC-01; viewport 390x844; dark theme selected via the theme switch",
+    "steps": [
+      "Open the home page at 390 px width in dark theme",
+      "Scroll from top to bottom",
+      "Look for any Google Calendar card, 'Coming up' Google items, or empty block between cards",
+      "Confirm there is no horizontal scroll"
+    ],
+    "expected": "No Google UI anywhere; Next lecture and Reminders cards stack cleanly with consistent spacing and no empty gap; dark theme colours correct; no horizontal page scroll"
+  },
+  {
+    "id": "TC-03",
+    "ac": ["AC-1"],
+    "title": "Account menu (desktop) and mobile menu contain no 'Google Calendar' link, in light and dark themes",
+    "type": "UI",
+    "priority": "High",
+    "preconditions": "Signed in as a test student; tested at 1440 px and at 390 px, each in light and dark theme",
+    "steps": [
+      "Desktop 1440 px, light: open the account/avatar menu and read every item",
+      "Switch to dark theme and repeat",
+      "Phone 390 px, light: open the mobile navigation menu and read every item",
+      "Switch to dark theme and repeat"
+    ],
+    "expected": "In all four combinations, no 'Google Calendar' (or any Google-related) menu item is present; remaining menu items (e.g. theme switch, sign out) still work"
+  },
+  {
+    "id": "TC-04",
+    "ac": ["AC-1"],
+    "title": "Other app pages (class page, settings/profile) show no Google UI or Google toasts",
+    "type": "UI / Regression",
+    "priority": "Medium",
+    "preconditions": "Signed in as a test student enrolled in a class; desktop light and 390 px dark",
+    "steps": [
+      "Open a class page from the dashboard",
+      "Open the class times / sections dialog for that class",
+      "Open any profile/settings page reachable from the menu",
+      "On each page search page text for 'Google' and watch for any toast during load"
+    ],
+    "expected": "No Google Calendar text, buttons, banners or toasts on any page or dialog"
+  },
+  {
+    "id": "TC-05",
+    "ac": ["AC-2"],
+    "title": "Former Google Calendar API routes return 404",
+    "type": "Functional / API",
+    "priority": "High",
+    "preconditions": "Local production build running (e.g. http://localhost:3000 or dev server :8080)",
+    "steps": [
+      "GET /api/google/calendar/callback?code=test&state=test (signed out and signed in)",
+      "GET and POST /api/google/calendar/refresh (signed out and signed in)",
+      "Record HTTP status codes and bodies"
+    ],
+    "expected": "Every request returns 404 Not Found; no redirect to accounts.google.com, no OAuth handling, no server error (5xx)"
+  },
+  {
+    "id": "TC-06",
+    "ac": ["AC-2", "AC-3"],
+    "title": "Saving class times makes no Google network calls and works as before",
+    "type": "Functional / Network",
+    "priority": "High",
+    "preconditions": "Signed in as a test student; browser DevTools Network tab open (preserve log); server outbound requests logged or Google hosts blocked/mocked (googleapis.com, oauth2.googleapis.com, accounts.google.com) so any call is visible",
+    "steps": [
+      "Open a class's times dialog",
+      "Set manual class times (e.g. Mon/Wed 10:00-11:15) and save",
+      "Reload the page",
+      "Inspect browser network log and server outbound log for requests to any *.google.com / googleapis.com host or /api/google/*"
+    ],
+    "expected": "Times save with the normal success feedback (no Google-related toast) and persist after reload; Next lecture countdown reflects the new times; zero requests to Google hosts or /api/google/* from browser or server"
+  },
+  {
+    "id": "TC-07",
+    "ac": ["AC-2", "AC-3"],
+    "title": "Clearing class times and removing a class make no Google calls",
+    "type": "Functional / Network",
+    "priority": "High",
+    "preconditions": "As TC-06; test student has a class with saved manual times and a second disposable test class",
+    "steps": [
+      "Open the class with saved times and clear them; save",
+      "Remove the disposable test class from the dashboard",
+      "Reload and inspect browser and server network logs for Google requests"
+    ],
+    "expected": "Times are cleared and the class is removed exactly as before (normal feedback, state persists after reload); no Google-related toast; zero requests to Google hosts or /api/google/*"
+  },
+  {
+    "id": "TC-08",
+    "ac": ["AC-4"],
+    "title": "Class push reminders still sent at T-15 and T-5 (fake clock, mocked push)",
+    "type": "Functional / Backend",
+    "priority": "High",
+    "preconditions": "Test student with reminders enabled and a mocked push subscription; class with a manual time at 10:00 today; web-push sender mocked to record payloads; system clock faked; Google hosts blocked/mocked to record any call",
+    "steps": [
+      "Set fake clock to 09:44 and invoke the reminders tick route",
+      "Set fake clock to 09:45 and invoke the tick",
+      "Invoke the tick again at 09:45 (duplicate run)",
+      "Set fake clock to 09:55 and invoke the tick",
+      "Set fake clock to 10:00 and invoke the tick",
+      "Inspect recorded push payloads"
+    ],
+    "expected": "No push at 09:44; exactly one push at 09:45 (15 min before) and none on the duplicate run; exactly one push at 09:55 (5 min before); no further push at 10:00. Payload names the class and time; text refers to the class only"
+  },
+  {
+    "id": "TC-09",
+    "ac": ["AC-4", "AC-2"],
+    "title": "Reminders tick makes no Google calls and sends no meeting reminders",
+    "type": "Functional / Backend",
+    "priority": "High",
+    "preconditions": "As TC-08; additionally, if the (kept) Google tables contain leftover test event rows for this user, leave them in place; outbound request logging on the server",
+    "steps": [
+      "Invoke the reminders tick route several times across a fake-clock window covering a class and a leftover test 'meeting' event time",
+      "Inspect server outbound requests",
+      "Inspect recorded push payloads"
+    ],
+    "expected": "Tick succeeds (2xx) with no requests to any Google host (no event refresh, no token refresh); only class reminders are sent; no reminder is sent for any meeting/calendar event"
+  },
+  {
+    "id": "TC-10",
+    "ac": ["AC-4", "AC-1"],
+    "title": "Reminders card has no Meetings toggle and copy mentions classes only (desktop and 390 px, light and dark)",
+    "type": "UI / Copy",
+    "priority": "High",
+    "preconditions": "Signed in as a test student; push permission mocked as granted",
+    "steps": [
+      "Open the home page and read the Reminders card at 1440 px light",
+      "Repeat at 390 px dark",
+      "Toggle reminders off and on (mocked push)",
+      "Read all text on the card and any resulting toast"
+    ],
+    "expected": "No 'Meetings' toggle or meeting-related text; copy says reminders come before each class (e.g. 'before each class'); enabling/disabling class reminders works as before with its normal feedback"
+  },
+  {
+    "id": "TC-11",
+    "ac": ["AC-6"],
+    "title": "DEPLOYMENT.md and .env.example contain no Google Calendar setup; optional clean-up SQL documented",
+    "type": "Documentation",
+    "priority": "Medium",
+    "preconditions": "Checkout of the branch",
+    "steps": [
+      "Read DEPLOYMENT.md: check there is no Google Calendar setup section (OAuth client, redirect URI, GOOGLE_OAUTH_*, TOKEN_ENCRYPTION_KEY as required config)",
+      "Read .env.example: check there are no GOOGLE_OAUTH_* or TOKEN_ENCRYPTION_KEY entries",
+      "Find the optional clean-up SQL in the docs",
+      "Check the push-reminders section describes classes only"
+    ],
+    "expected": "No Google Calendar setup instructions or env vars remain; an optional clean-up SQL is documented that drops the four Google tables and my_google_calendar_status(), clearly labelled 'run only after this is deployed' (optional, manual); reminders docs describe class reminders only"
+  },
+  {
+    "id": "TC-12",
+    "ac": ["AC-6"],
+    "title": "Original Google migration unchanged and no destructive migration added",
+    "type": "Documentation / Database",
+    "priority": "High",
+    "preconditions": "Checkout of the branch and of preprod for comparison",
+    "steps": [
+      "Diff supabase/migrations/ between preprod and the branch",
+      "Confirm the original Google Calendar migration file is byte-identical",
+      "Check that no new migration contains DROP TABLE / DROP FUNCTION for the Google tables or my_google_calendar_status()",
+      "Confirm the #90 requirement folder still exists with Status 'Reverted'"
+    ],
+    "expected": "Original migration unchanged; no new destructive migration; clean-up SQL exists only as documentation; REQ-2026-11-30-google-calendar-two-way-sync kept with Status 'Reverted'"
+  },
+  {
+    "id": "TC-13",
+    "ac": ["AC-7", "AC-2"],
+    "title": "Typecheck, unit tests and build pass; no Google code remains",
+    "type": "Build / Static",
+    "priority": "High",
+    "preconditions": "Branch checked out, dependencies installed",
+    "steps": [
+      "Run bun run typecheck",
+      "Run the unit tests (bun test / project test script)",
+      "Run bun run build",
+      "Search the built output (.output/) and src/ for 'googleapis', 'accounts.google.com', '/api/google/calendar'"
+    ],
+    "expected": "Typecheck, tests and build all exit 0; no references to Google Calendar/OAuth endpoints or /api/google/calendar routes in source or build output"
+  },
+  {
+    "id": "TC-14",
+    "ac": ["AC-7"],
+    "title": "Regression: sections, manual times, countdown, class transition and theme switch",
+    "type": "Regression",
+    "priority": "High",
+    "preconditions": "Signed in as a test student with classes; desktop and 390 px",
+    "steps": [
+      "Pick/change a class section and confirm the Next lecture countdown uses the section's time",
+      "Override with manual class times and confirm the countdown updates",
+      "Click a class card and observe the smooth transition to the class page; go back",
+      "Toggle light/dark theme and reload; confirm it persists",
+      "Watch the browser console throughout"
+    ],
+    "expected": "All features behave as before the change; countdown correct; card-to-page transition smooth; theme persists; no console errors or failed requests"
+  }
+]
