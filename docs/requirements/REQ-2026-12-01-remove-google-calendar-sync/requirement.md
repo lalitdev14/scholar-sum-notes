@@ -137,3 +137,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-01T04:27:16Z | Requirement analyst | Requirement ready for build | 7 ACs; revert #90 (not in main); reminders classes-only; tables kept, optional clean-up SQL |
 | 2026-12-01T04:28:07Z | Test master | Test cases written | 14 cases covering AC-1..AC-7 |
 | 2026-12-01T04:31:24Z | Developer | Build complete | Reverted #90 (d856d6a); reminders classes-only (no Meetings toggle/meeting reminders/Google refresh); migration + #90 folder kept; clean-up SQL in DEPLOYMENT 3c; typecheck, 132 tests, build pass; commit 0328005 |
+| 2026-12-01T04:32:11Z | Product owner | PR requested before test run | Product owner asked for the PR ('generate pr'); tester run in progress, PM review not done |
