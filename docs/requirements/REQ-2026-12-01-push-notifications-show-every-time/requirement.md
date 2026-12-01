@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-01-push-notifications-show-every-time            |
-| Status       | Ready for build   |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-01          |
 | Branch       | `claude/push-unique-tags` |
@@ -47,7 +47,12 @@ in `data`).
 
 ## 7. Build summary (developer)
 
-What was changed and how each acceptance criterion is met.
+Commit `f61280c` on `claude/push-unique-tags`. Files: `src/lib/reminders.ts`, `src/lib/reminders.test.ts`, `public/sw.js`.
+
+- **AC-1:** `testPayload(now = new Date())` returns `tag: "test:<epoch ms>:<random>"`, so every press has a new tag and shows a new banner.
+- **AC-2:** Class reminders use `classReminderTag(classId, startsAt, offsetMin)` = `class:<classId>:<start ISO>:<15|5>`. The 15- and 5-minute tags differ. Repeated sends of the same reminder produce the same tag. The payload also carries `meetingKey` = `class:<classId>:<start ISO>` (`classMeetingKey`). `PushPayload` only gains the optional `meetingKey` field; the existing fields, `reminderKey` and the server's `reminder_log` dedupe are unchanged.
+- **AC-3:** The `sw.js` push handler reads the open notifications with `registration.getNotifications()`. It closes any whose `data.meetingKey` matches the incoming one but whose tag is different, so the 5-minute reminder replaces the 15-minute one. It sets `timestamp: Date.now()`. It sets `renotify: true` only when a notification with the same tag is already showing. If `getNotifications` fails, it just shows the notification. `meetingKey` is stored in `notification.data`.
+- **AC-4:** New tests under "notification tags (show every time)": tags differ by offset, `meetingKey` is shared, a repeated send keeps the same tag, different meetings and classes get different keys, and test tags are unique. `bun run typecheck` passes, `bun test src` passes (257 pass, 0 fail), `bun run build` succeeds, and prettier and eslint are clean on the changed files.
 
 ## 8. Test summary (tester)
 
@@ -78,3 +83,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-01T06:43:25Z | Requirement analyst | Requirement created | Push notifications show every time |
 | 2026-12-01T06:43:45Z | Requirement analyst | Requirement ready for build | Bug: same tag → macOS Chrome replaces silently |
 | 2026-12-01T06:43:45Z | Product owner | Steps 3-5 waived | Develop and raise PR directly (standing instruction) |
+| 2026-12-01T06:45:01Z | Developer | Build complete | Unique test tag, offset in class tag + meetingKey, SW closes same-meeting notification, timestamp, renotify on reused tag; typecheck/tests/build pass |
