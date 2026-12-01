@@ -283,3 +283,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-01T04:49:06Z | Tester | Evidence generated | test-results.json, 75 screenshots in evidence/, test-evidence.xlsx; status In PM review |
 | 2026-12-01T04:51:16Z | Product owner | PR requested before test run finished | Product owner asked for the PR ('generate pr'); tester run in progress, PM review not done; Google Calendar parts dropped after #92 |
 | 2026-12-01T04:51:54Z | Release | PR raised | lalitdev14/scholar-sum-notes#94 into preprod (requested by product owner before PM review) |
+| 2026-12-01T04:54:02Z | Developer | Fix after test | TC-11: level preference (file name GRAD/UGRD, else nyu_program) in NYU match ranking, unit-tested; TC-21: focus returns to the Import from Albert button on close; section 7 updated; typecheck, bun test (168 pass), build pass |
