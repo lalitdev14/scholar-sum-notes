@@ -225,3 +225,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-01T04:22:25Z | Requirement analyst | Requirement created | Import NYU Albert class calendar file |
 | 2026-12-01T04:22:55Z | Requirement analyst | Requirement ready for build | 10 ACs; student uploads Albert .ics; skip dates + rooms through countdown, Google sync, reminders; additive migration |
 | 2026-12-01T04:24:40Z | Test master | Test cases written | 24 cases covering AC-1..AC-10 |
+| 2026-12-01T04:33:14Z | Developer | Build complete | ics parser + Albert import dialog (subjects dialog, section picker, Next-lecture invite); skip dates + rooms in countdown and class reminders; migration 20261201120000_class_sections_skip_dates.sql (owner runs before merge); Google Calendar code untouched per scope change; typecheck, bun test (209 pass), build pass |
