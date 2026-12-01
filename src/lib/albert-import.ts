@@ -202,34 +202,137 @@ export function matchExistingClass<T extends { subject: string }>(
   return classes.find((c) => normTitle(c.subject) === key) ?? null;
 }
 
+/** Graduate or undergraduate courses to prefer when matching; null for no preference. */
+export type CourseLevel = "graduate" | "undergraduate" | null;
+
 /**
- * The NYU search result to suggest for a title: in the student's school first (an exact title
- * match, else the top result), then the other schools the same way. Null when none.
+ * The level in Albert's file name, e.g. "…_Class_Calendar_GRAD_Fall_2026.ics" → graduate,
+ * "…_UGRD_…" → undergraduate; null when the name says neither.
+ */
+export function levelFromFileName(name: string | null | undefined): CourseLevel {
+  const tokens = (name ?? "")
+    .replace(/\.ics$/i, "")
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/);
+  if (tokens.includes("UGRD") || tokens.includes("UGRAD")) return "undergraduate";
+  if (tokens.includes("GRAD") || tokens.includes("GRD")) return "graduate";
+  return null;
+}
+
+const GRAD_TOKENS = new Set([
+  "MS",
+  "MA",
+  "MBA",
+  "MPA",
+  "MFA",
+  "MPH",
+  "MSW",
+  "MENG",
+  "MPS",
+  "MM",
+  "MUP",
+  "MSN",
+  "PHD",
+  "LLM",
+  "JD",
+  "EDD",
+  "DDS",
+  "DNP",
+  "DPT",
+  "MD",
+  "GRADUATE",
+  "MASTER",
+  "MASTERS",
+  "DOCTORAL",
+  "DOCTORATE",
+]);
+const UNDERGRAD_TOKENS = new Set([
+  "BA",
+  "BS",
+  "BFA",
+  "BM",
+  "BSN",
+  "MINOR",
+  "UNDERGRADUATE",
+  "BACHELOR",
+  "BACHELORS",
+]);
+
+/**
+ * The level of the student's saved program (`nyu_program`), e.g. "Computer Science (MS)" or
+ * "Full-time MBA" → graduate, "Computer Science (BA)" or "Mathematics (Minor)" →
+ * undergraduate; null when unknown ("Other / undeclared").
+ */
+export function levelFromProgram(program: string | null | undefined): CourseLevel {
+  const tokens = (program ?? "")
+    .toUpperCase()
+    .split(/[^A-Z]+/)
+    .filter(Boolean);
+  if (tokens.some((t) => GRAD_TOKENS.has(t))) return "graduate";
+  if (tokens.some((t) => UNDERGRAD_TOKENS.has(t))) return "undergraduate";
+  return null;
+}
+
+/** The level to prefer: from the file name, else from the saved program, else none. */
+export function preferredLevel(
+  fileName: string | null | undefined,
+  program: string | null | undefined,
+): CourseLevel {
+  return levelFromFileName(fileName) ?? levelFromProgram(program);
+}
+
+/**
+ * The level of an NYU course code: the first letter after the dash is G for graduate
+ * ("CSCI-GA 2433", "FINC-GB 2302", "CS-GY 6033") and U for undergraduate ("CSCI-UA 60").
+ */
+export function codeLevel(code: string): CourseLevel {
+  const m = /^\s*[A-Z0-9]+-([A-Z])[A-Z]/i.exec(code);
+  const c = m?.[1]?.toUpperCase();
+  return c === "G" ? "graduate" : c === "U" ? "undergraduate" : null;
+}
+
+/**
+ * Search results in preference order: own school at the preferred level, the rest of the own
+ * school, other schools at the preferred level, then the rest (original order within each).
+ */
+function rankTiers(
+  results: NyuCourse[],
+  schoolId: string | null | undefined,
+  level: CourseLevel,
+): NyuCourse[][] {
+  const { own, other } = groupBySchool(results, schoolId);
+  const others = other.map((o) => o.item);
+  if (!level) return [own, others];
+  const at = (list: NyuCourse[], yes: boolean) =>
+    list.filter((c) => (codeLevel(c.code) === level) === yes);
+  return [at(own, true), at(own, false), at(others, true), at(others, false)];
+}
+
+/**
+ * The NYU search result to suggest for a title, taking the first preference tier (see
+ * rankTiers) that has results: an exact title match in it, else its top result. Null when none.
  */
 export function pickNyuMatch(
   results: NyuCourse[],
   title: string,
   schoolId: string | null | undefined,
+  level: CourseLevel = null,
 ): NyuCourse | null {
   const key = normTitle(title);
-  const { own, other } = groupBySchool(results, schoolId);
-  const others = other.map((o) => o.item);
-  return (
-    own.find((c) => normTitle(c.title) === key) ??
-    own[0] ??
-    others.find((c) => normTitle(c.title) === key) ??
-    others[0] ??
-    null
-  );
+  for (const tier of rankTiers(results, schoolId, level)) {
+    const hit = tier.find((c) => normTitle(c.title) === key) ?? tier[0];
+    if (hit) return hit;
+  }
+  return null;
 }
 
-/** Results with the student's school first (the order the dialog lists them). */
+/** Results in preference order (the order the dialog lists them). */
 export function rankResults(
   results: NyuCourse[],
   schoolId: string | null | undefined,
+  level: CourseLevel = null,
 ): NyuCourse[] {
-  const { own, other } = groupBySchool(results, schoolId);
-  return [...own, ...other.map((o) => o.item)];
+  return rankTiers(results, schoolId, level).flat();
 }
 
 /** NYU course code typed by hand, e.g. "CS-GY 6033" (same rule as the sections lookup). */

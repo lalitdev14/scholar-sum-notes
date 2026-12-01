@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -18,6 +18,7 @@ import {
   matchExistingClass,
   meetingLines,
   pickNyuMatch,
+  preferredLevel,
   pickTerm,
   rankResults,
   readAlbertCalendar,
@@ -95,11 +96,14 @@ export function AlbertImportDialog({
   open,
   onOpenChange,
   onImported,
+  returnFocusTo,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Called after a successful import (before the dialog closes). */
   onImported?: (() => void) | undefined;
+  /** Element to focus when the dialog closes (the button that opened it), if still shown. */
+  returnFocusTo?: RefObject<HTMLElement | null> | undefined;
 }) {
   const queryClient = useQueryClient();
   const fetchTerms = useServerFn(getNyuTerms);
@@ -115,6 +119,7 @@ export function AlbertImportDialog({
   const [codes, setCodes] = useState<Record<number, string>>({});
   const [importing, setImporting] = useState(false);
   const [school, setSchool] = useState<string | null>(null);
+  const [program, setProgram] = useState<string | null>(null);
 
   // A fresh start each time it opens.
   useEffect(() => {
@@ -132,7 +137,10 @@ export function AlbertImportDialog({
       .then(({ data }) => {
         const meta = data.session?.user?.user_metadata as Record<string, unknown> | undefined;
         const id = typeof meta?.["nyu_school"] === "string" ? meta["nyu_school"] : null;
-        if (!cancelled) setSchool(schoolById(id)?.id ?? null);
+        const p = typeof meta?.["nyu_program"] === "string" ? meta["nyu_program"] : null;
+        if (cancelled) return;
+        setSchool(schoolById(id)?.id ?? null);
+        setProgram(p);
       })
       .catch(() => undefined);
     return () => {
@@ -181,16 +189,18 @@ export function AlbertImportDialog({
   });
 
   const myClasses = mine.data?.classes ?? [];
+  /** Graduate or undergraduate courses first: from the file name, else the saved program. */
+  const level = preferredLevel(fileName, program);
 
   /** Per course: the existing class, ranked results, the suggested choice, and lookup state. */
   const rows = courses.map((course, i) => {
     const existing = matchExistingClass(course.title, myClasses);
     const search = searches[i];
-    const results = rankResults(search?.data ?? [], school);
+    const results = rankResults(search?.data ?? [], school, level);
     const searchFailed = !!search?.isError || termsQuery.isError;
     const searching =
       !searchFailed && course.title.trim().length >= 2 && (!term || !!search?.isPending);
-    const top = pickNyuMatch(search?.data ?? [], course.title, school);
+    const top = pickNyuMatch(search?.data ?? [], course.title, school, level);
     const suggested: ChoiceValue | null = existing
       ? `existing:${existing.id}`
       : top
@@ -312,6 +322,15 @@ export function AlbertImportDialog({
         className="flex max-h-[92dvh] flex-col gap-4 overflow-hidden sm:max-w-xl"
         data-testid="albert-import-dialog"
         data-stage={calendar ? "preview" : "upload"}
+        data-level={level ?? "none"}
+        onCloseAutoFocus={(e) => {
+          // Back to the button that opened the import (Esc, Cancel or ×), when still on screen.
+          const el = returnFocusTo?.current;
+          if (el?.isConnected) {
+            e.preventDefault();
+            el.focus();
+          }
+        }}
       >
         <DialogHeader>
           <DialogTitle>Import from Albert (.ics)</DialogTitle>
@@ -399,6 +418,11 @@ export function AlbertImportDialog({
               <h3 id={`${baseId}-found`} className="text-sm font-semibold">
                 {courses.length} course{courses.length === 1 ? "" : "s"} found
                 {termLabel ? ` · ${termLabel}` : ""}
+                {level && (
+                  <span className="font-normal text-muted-foreground" data-testid="albert-level">
+                    {` · ${level} courses first`}
+                  </span>
+                )}
               </h3>
               <ul className="mt-2 space-y-3">
                 {rows.map((r, i) => (
@@ -623,9 +647,11 @@ export function AlbertImportButton({
   testId?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
   return (
     <>
       <Button
+        ref={opener}
         type="button"
         variant={variant}
         size={size}
@@ -637,7 +663,12 @@ export function AlbertImportButton({
         <FileUp className="h-4 w-4" aria-hidden="true" />
         {label}
       </Button>
-      <AlbertImportDialog open={open} onOpenChange={setOpen} onImported={onImported} />
+      <AlbertImportDialog
+        open={open}
+        onOpenChange={setOpen}
+        onImported={onImported}
+        returnFocusTo={opener}
+      />
     </>
   );
 }

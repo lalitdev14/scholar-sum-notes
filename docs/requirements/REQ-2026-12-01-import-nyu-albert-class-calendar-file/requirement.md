@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-01-import-nyu-albert-class-calendar-file            |
-| Status       | In PM review      |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-01          |
 | Branch       | `claude/albert-ics-import` |
@@ -138,9 +138,13 @@ Kept: upload/parse/preview/match/import, skip dates + rooms in the schedule, hom
 - `src/lib/meeting-times.ts` — `Meeting.location?`; `asMeetings` keeps a non-blank room.
 - `src/lib/class-sections.ts` — `SavedSection.skipDates`, `loadMySections` reads
   `skip_dates`; `saveSection` writes `skip_dates` (`[]` for NYU/manual, so picking another
-  section later replaces the Albert schedule cleanly).
+  section later replaces the Albert schedule cleanly). After merging preprod (#92, Google
+  Calendar sync removed) `saveSection`/`deleteSection` return `void` and no longer sync to
+  Google; no Google code or types remain on this branch.
 - `src/lib/next-lecture.ts` — `ScheduledClass.skipDates`, `NextLecture.location`; skipped
-  dates are passed over and the lookahead extends (up to 70 days) past breaks.
+  dates are passed over. The base window is 9 days (yesterday … today+7, same fix as PR #93),
+  so a once-a-week class is still found after this week's meeting has ended; it extends (up
+  to 70 days) only when skipped dates hide every meeting (a break).
 - `src/components/NextLectureCard.tsx` — passes skip dates, shows "Mon 4:55 pm · Warren Weaver
   109 · From Albert · …", Albert label instead of "Section Albert", and an "Import from Albert
   (.ics)" button + hint in the invite.
@@ -168,6 +172,15 @@ Kept: upload/parse/preview/match/import, skip dates + rooms in the schedule, hom
   for the file's term (own school first, top 10), "Enter course code…", "Skip this course".
   NYU search failure (or no results) defaults to "Enter course code" with an input
   (`albert-code-input`, validated) so the course can still be imported.
+  **Fix after test (TC-11):** suggestions and result order also prefer the student's level:
+  graduate vs undergraduate from the file name (Albert's `…_Class_Calendar_GRAD_…` /
+  `…_UGRD_…`), else the saved program (`nyu_program`: MS/MA/MBA/MPA/PhD/LLM/Graduate →
+  graduate; BA/BS/BFA/Minor/Undergraduate → undergraduate), else none. Order: own school at
+  that level (code suffix starting G, e.g. -GA/-GB/-GY, or U, e.g. -UA), rest of own school,
+  other schools at that level, the rest. A graduate Courant student's "Database Systems" now
+  suggests CSCI-GA 2433, not CSCI-UA 60. The preview heading shows "· graduate courses first"
+  (`albert-level`; dialog `data-level`). Helpers `levelFromFileName`, `levelFromProgram`,
+  `preferredLevel`, `codeLevel` in `albert-import.ts`, unit-tested.
 - AC-5: Import (`albert-import-submit`, "Import N classes") enrols/creates each class (same code
   path as the subjects dialog), saves one `class_sections` row per class with all meetings,
   rooms, term start/end, skip dates (upsert replaces NYU/manual times); toast "Imported N
@@ -181,8 +194,13 @@ Kept: upload/parse/preview/match/import, skip dates + rooms in the schedule, hom
 - AC-9: file read with `File.text()` in the browser and never sent; only the schedule is
   saved. Labelled controls, `aria-describedby` status per course, role=alert errors, theme
   tokens (light/dark), wraps at 390 px, no new motion.
-- AC-10: `bun run typecheck`, `bun test src` (209 pass), `bun run build` pass; prettier/eslint
-  clean on changed files.
+  **Fix after test (TC-21):** closing the import (Esc, Cancel or ×) returns focus to the
+  "Import from Albert (.ics)" button that opened it, at all four entry points
+  (`AlbertImportButton` passes its ref; the dialog focuses it in `onCloseAutoFocus` when it is
+  still on screen — after a successful import from the Next-lecture invite the button is gone,
+  so the default applies).
+- AC-10: `bun run typecheck`, `bun test src` (168 pass after the preprod merge removed the
+  Google tests), `bun run build` pass; prettier/eslint clean on changed files.
 
 **Tester notes**
 

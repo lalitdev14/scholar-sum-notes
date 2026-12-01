@@ -10,13 +10,17 @@ import {
   albertMeetsText,
   buildAlbertSection,
   checkIcsFile,
+  codeLevel,
   isAlbertSection,
   isValidCourseCode,
+  levelFromFileName,
+  levelFromProgram,
   matchExistingClass,
   meetingLines,
   normTitle,
   pickNyuMatch,
   pickTerm,
+  preferredLevel,
   rankResults,
   readAlbertCalendar,
   shortRoom,
@@ -217,5 +221,99 @@ describe("saved section", () => {
       "Mon 4:55–6:55 pm · Warren Weaver 109",
       "Fri 2:45–3:35 pm · 19 W 4th St Room 101",
     ]);
+  });
+});
+
+describe("graduate / undergraduate preference (TC-11)", () => {
+  const dbResults = [
+    { code: "CSCI-UA 60", title: "Database Design and Implementation", instructor: "" },
+    { code: "CSCI-GA 2433", title: "Database Systems", instructor: "" },
+    { code: "CS-GY 6083", title: "Principles of Database Systems", instructor: "" },
+    { code: "INFO-GB 2335", title: "Database Systems", instructor: "" },
+  ];
+
+  test("level from Albert's file name", () => {
+    expect(levelFromFileName("Jane_Doe_Class_Calendar_GRAD_Fall_2026.ics")).toBe("graduate");
+    expect(levelFromFileName("N12345678_Class_Calendar_UGRD_1268.ics")).toBe("undergraduate");
+    expect(levelFromFileName("class-calendar-grad.ics")).toBe("graduate");
+    expect(levelFromFileName("my calendar.ics")).toBeNull();
+    expect(levelFromFileName("Gradebook.ics")).toBeNull();
+    expect(levelFromFileName(undefined)).toBeNull();
+  });
+
+  test("level from the saved program", () => {
+    expect(levelFromProgram("Computer Science (MS)")).toBe("graduate");
+    expect(levelFromProgram("Economics (MA/PhD)")).toBe("graduate");
+    expect(levelFromProgram("Full-time MBA")).toBe("graduate");
+    expect(levelFromProgram("Public Administration (MPA)")).toBe("graduate");
+    expect(levelFromProgram("Law (LLM)")).toBe("graduate");
+    expect(levelFromProgram("Graduate non-degree")).toBe("graduate");
+    expect(levelFromProgram("Computer Science (BA)")).toBe("undergraduate");
+    expect(levelFromProgram("Business (BS)")).toBe("undergraduate");
+    expect(levelFromProgram("Film and Television (BFA)")).toBe("undergraduate");
+    expect(levelFromProgram("Mathematics (Minor)")).toBe("undergraduate");
+    expect(levelFromProgram("Undergraduate non-degree")).toBe("undergraduate");
+    expect(levelFromProgram("Other / undeclared")).toBeNull();
+    expect(levelFromProgram(null)).toBeNull();
+  });
+
+  test("file name wins over program; else program; else none", () => {
+    expect(preferredLevel("x_Class_Calendar_GRAD_Fall_2026.ics", "Computer Science (BA)")).toBe(
+      "graduate",
+    );
+    expect(preferredLevel("calendar.ics", "Computer Science (BA)")).toBe("undergraduate");
+    expect(preferredLevel("calendar.ics", "Other / undeclared")).toBeNull();
+  });
+
+  test("level of a course code", () => {
+    expect(codeLevel("CSCI-GA 2433")).toBe("graduate");
+    expect(codeLevel("FINC-GB 2302")).toBe("graduate");
+    expect(codeLevel("CS-GY 6083")).toBe("graduate");
+    expect(codeLevel("CSCI-UA 60")).toBe("undergraduate");
+    expect(codeLevel("ECON-UA.1")).toBe("undergraduate");
+    expect(codeLevel("LAW-LW 10000")).toBeNull();
+    expect(codeLevel("nonsense")).toBeNull();
+  });
+
+  test("graduate Courant student: Database Systems → CSCI-GA 2433, not CSCI-UA 60", () => {
+    expect(pickNyuMatch(dbResults, "Database Systems", "courant", "graduate")?.code).toBe(
+      "CSCI-GA 2433",
+    );
+    // Without a level the own school's exact title still wins here…
+    expect(pickNyuMatch(dbResults, "Database Systems", "courant", null)?.code).toBe("CSCI-GA 2433");
+    // …but the top own-school result (UA) is taken when the titles differ.
+    const fuzzy = dbResults.map((c) => ({ ...c, title: `${c.title} I` }));
+    expect(pickNyuMatch(fuzzy, "Database Systems", "courant", null)?.code).toBe("CSCI-UA 60");
+    expect(pickNyuMatch(fuzzy, "Database Systems", "courant", "graduate")?.code).toBe(
+      "CSCI-GA 2433",
+    );
+    expect(pickNyuMatch(fuzzy, "Database Systems", "courant", "undergraduate")?.code).toBe(
+      "CSCI-UA 60",
+    );
+  });
+
+  test("ranking: own school + level, own school, other + level, others", () => {
+    expect(rankResults(dbResults, "courant", "graduate").map((c) => c.code)).toEqual([
+      "CSCI-GA 2433",
+      "CSCI-UA 60",
+      "CS-GY 6083",
+      "INFO-GB 2335",
+    ]);
+    expect(rankResults(dbResults, "courant", "undergraduate").map((c) => c.code)).toEqual([
+      "CSCI-UA 60",
+      "CSCI-GA 2433",
+      "CS-GY 6083",
+      "INFO-GB 2335",
+    ]);
+    // No school saved: graduate courses of any school first, in search order.
+    expect(rankResults(dbResults, null, "graduate").map((c) => c.code)).toEqual([
+      "CSCI-GA 2433",
+      "CS-GY 6083",
+      "INFO-GB 2335",
+      "CSCI-UA 60",
+    ]);
+    expect(pickNyuMatch(dbResults, "Database Systems", null, "undergraduate")?.code).toBe(
+      "CSCI-UA 60",
+    );
   });
 });
