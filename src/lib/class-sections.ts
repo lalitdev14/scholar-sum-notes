@@ -18,7 +18,12 @@ export type SavedSection = {
   meetings: Meeting[];
   startDate: string | null;
   endDate: string | null;
+  /** "YYYY-MM-DD" dates without class (from an Albert class calendar import). */
+  skipDates: string[];
 };
+
+/** A section to save, optionally with dates without class (an Albert import). */
+export type SectionToSave = NyuSection & { skipDates?: string[] };
 
 /** React Query key of the signed-in student's saved sections. */
 export const CLASS_SECTIONS_KEY = ["class-sections"] as const;
@@ -35,7 +40,9 @@ export async function loadMySections(): Promise<Map<string, SavedSection>> {
   if (!userId) return out;
   const { data, error } = await supabase
     .from("class_sections")
-    .select("class_id, term, section_no, schedule_type, meets, meetings, start_date, end_date")
+    .select(
+      "class_id, term, section_no, schedule_type, meets, meetings, start_date, end_date, skip_dates",
+    )
     .eq("user_id", userId);
   if (error) throw error;
   for (const r of data ?? []) {
@@ -48,6 +55,7 @@ export async function loadMySections(): Promise<Map<string, SavedSection>> {
       meetings: asMeetings(r.meetings),
       startDate: r.start_date,
       endDate: r.end_date,
+      skipDates: Array.isArray(r.skip_dates) ? r.skip_dates : [],
     });
   }
   return out;
@@ -68,8 +76,11 @@ export function useRefreshSections() {
   return () => void queryClient.invalidateQueries({ queryKey: CLASS_SECTIONS_KEY });
 }
 
-/** Saves (or replaces) the student's section for a class. */
-export async function saveSection(classId: string, section: NyuSection): Promise<void> {
+/**
+ * Saves (or replaces) the student's section for a class. Replacing clears any skipped dates
+ * unless the new section has its own (an Albert import).
+ */
+export async function saveSection(classId: string, section: SectionToSave): Promise<void> {
   const userId = await currentUserId();
   if (!userId) throw new Error("Not signed in");
   const { error } = await supabase.from("class_sections").upsert(
@@ -83,6 +94,7 @@ export async function saveSection(classId: string, section: NyuSection): Promise
       meetings: section.meetings as unknown as Json,
       start_date: section.startDate,
       end_date: section.endDate,
+      skip_dates: section.skipDates ?? [],
     },
     { onConflict: "user_id,class_id" },
   );

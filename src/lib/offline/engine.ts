@@ -1,0 +1,525 @@
+/**
+ * Offline engine (browser): opens the signed-in student's device store, restores and saves
+ * cached reads, queues writes made offline and sends them when the connection returns.
+ * React reads its state through the hooks at the bottom.
+ */
+import { onlineManager, type QueryClient } from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
+import { toast } from "sonner";
+import { supabaseHandlers, type StoredFile } from "./handlers";
+import { persistQueries, restoreQueries } from "./persist";
+import { isOffline, readLocalSession } from "./session";
+import { idbStoreFactory, type KV, type StoreFactory } from "./store";
+import { SyncQueue, type SyncEvent } from "./sync";
+import type {
+  HandwritingPayload,
+  ItemSyncState,
+  NotePayload,
+  Op,
+  OpKind,
+  SlidePayload,
+} from "./types";
+
+export const noteKey = (classId: string) => `note:${classId}`;
+export const slideKey = (slideId: string) => `slide:${slideId}`;
+export const handwritingKey = (pageId: string) => `hw:${pageId}`;
+export const summaryKey = (classId: string) => `summary:${classId}`;
+const classGroup = (classId: string) => `class:${classId}`;
+
+/** Name of the Cache Storage bucket the service worker keeps signed-in files in (see sw.js). */
+export const FILES_CACHE = "lectureloop-files";
+/** How many viewed slide files are kept for offline use (files added offline always stay). */
+const MAX_CACHED_FILES = 30;
+/** How often due retries are checked while the app is open. */
+const TICK_MS = 10_000;
+/** "Synced" stays next to an item this long after it reached the server. */
+const SYNCED_FOR_MS = 60_000;
+
+/** An op as shown in the UI (no file contents). */
+export type OpView = {
+  id: string;
+  kind: OpKind;
+  key: string;
+  attempts: number;
+  lastError?: string | undefined;
+  nextAttemptAt: number;
+  note?: { classId: string; content: string; editedAt: number };
+  slide?: SlidePayload;
+};
+
+export type OfflineState = {
+  /** The browser reports a connection and the last request got through. */
+  online: boolean;
+  userId: string | null;
+  ops: OpView[];
+  inflightId: string | null;
+  lastNetworkFailure: boolean;
+  /** Item keys that reached the server recently → when. */
+  synced: Record<string, number>;
+};
+
+const SERVER_STATE: OfflineState = {
+  online: true,
+  userId: null,
+  ops: [],
+  inflightId: null,
+  lastNetworkFailure: false,
+  synced: {},
+};
+
+let state: OfflineState = {
+  ...SERVER_STATE,
+  online: typeof navigator === "undefined" ? true : navigator.onLine,
+};
+const listeners = new Set<() => void>();
+function setState(patch: Partial<OfflineState>) {
+  state = { ...state, ...patch };
+  for (const l of listeners) l();
+}
+
+type Session = {
+  userId: string;
+  kv: KV;
+  queue: SyncQueue;
+  client: QueryClient;
+  stop: () => void;
+};
+
+let factory: StoreFactory = idbStoreFactory;
+let session: Session | null = null;
+let starting: Promise<Session | null> | null = null;
+/** Changes synced since the connection came back (for the "Back online" toast). */
+let announce: { count: number } | null = null;
+
+function toView(op: Op): OpView {
+  const view: OpView = {
+    id: op.id,
+    kind: op.kind,
+    key: op.key,
+    attempts: op.attempts,
+    lastError: op.lastError,
+    nextAttemptAt: op.nextAttemptAt,
+  };
+  if (op.kind === "note")
+    view.note = {
+      classId: op.payload.classId,
+      content: op.payload.content,
+      editedAt: op.payload.editedAt,
+    };
+  if (op.kind === "slide") view.slide = op.payload;
+  return view;
+}
+
+async function refreshOps() {
+  if (!session) return;
+  const ops = await session.queue.list();
+  setState({ ops: ops.map(toView), inflightId: session.queue.inflightId });
+}
+
+function onSyncEvent(e: SyncEvent) {
+  if (e.type === "start") {
+    setState({ inflightId: e.op.id });
+    return;
+  }
+  if (e.type === "fail") {
+    if (e.network && state.online) {
+      announce ??= { count: 0 };
+      setState({ lastNetworkFailure: true, online: false });
+    }
+    void refreshOps();
+    return;
+  }
+  if (e.type === "done") {
+    if (state.lastNetworkFailure || !state.online)
+      setState({ lastNetworkFailure: false, online: !isOffline() });
+    setState({ synced: { ...state.synced, [e.op.key]: Date.now() } });
+    if (announce) announce.count++;
+    afterSync(e.op, e.result ?? {});
+  }
+  void refreshOps();
+}
+
+/** Brings the open pages up to date after a write reached the server. */
+function afterSync(
+  op: Op,
+  result: {
+    note?: { id: string; content: string; updatedAt: string };
+    conflict?: boolean;
+    notice?: string;
+  },
+) {
+  const client = session?.client;
+  if (result.notice) toast.message(result.notice);
+  if (!client) return;
+  switch (op.kind) {
+    case "note": {
+      const classId = op.payload.classId;
+      if (result.note) {
+        const note = result.note;
+        client.setQueryData(
+          ["my-note", classId],
+          (old: Record<string, unknown> | null | undefined) => ({
+            summary: "",
+            key_points: [],
+            summary_updated_at: null,
+            ...(old ?? {}),
+            id: note.id,
+            content: note.content,
+            updated_at: note.updatedAt,
+          }),
+        );
+      }
+      if (result.conflict)
+        toast.message("Your notes changed on another device too — both versions were kept.", {
+          description: "Look for “Conflict copy” at the end of your notes.",
+        });
+      void client.invalidateQueries({ queryKey: ["classes"] });
+      break;
+    }
+    case "slide":
+      void client.invalidateQueries({ queryKey: ["lecture-slides", op.payload.classId] });
+      break;
+    case "handwriting":
+      void client.invalidateQueries({ queryKey: ["handwriting", op.payload.classId] });
+      break;
+    case "summary":
+      void client.invalidateQueries({ queryKey: ["my-note", op.payload.classId] });
+      void client.invalidateQueries({ queryKey: ["classes"] });
+      void client.invalidateQueries({ queryKey: ["my-plan"] });
+      break;
+  }
+}
+
+/** Sends what is due; reports "Back online — synced N changes" once the queue has drained. */
+export async function syncNow(): Promise<void> {
+  const s = session;
+  if (!s || isOffline()) return;
+  const summary = await s.queue.run();
+  // Still offline: keep counting until the queue gets through.
+  if (announce && !summary.offline) {
+    const n = announce.count;
+    announce = null;
+    if (n > 0) toast.success(`Back online — synced ${n} change${n === 1 ? "" : "s"}`);
+  }
+}
+
+function handleOnline() {
+  onlineManager.setOnline(true);
+  setState({ online: true, lastNetworkFailure: false });
+  announce ??= { count: 0 };
+  void session?.queue.retryNow().then(syncNow);
+}
+
+function handleOffline() {
+  onlineManager.setOnline(false);
+  setState({ online: false });
+  announce ??= { count: 0 };
+}
+
+async function open(client: QueryClient): Promise<Session | null> {
+  const local = readLocalSession();
+  if (!local) return null;
+  if (session && session.userId === local.userId) {
+    session.client = client;
+    return session;
+  }
+  if (session) stopSession();
+  let kv: KV;
+  try {
+    kv = await factory.open(local.userId);
+  } catch (err) {
+    console.warn("[offline] device storage unavailable", err);
+    return null;
+  }
+  const userId = local.userId;
+  const queue = new SyncQueue(
+    kv,
+    supabaseHandlers(() => userId, kv),
+    { onEvent: onSyncEvent },
+  );
+  try {
+    await restoreQueries(kv, client);
+  } catch (err) {
+    console.warn("[offline] could not restore cached data", err);
+  }
+  const unpersist = persistQueries(kv, client);
+  const tick = setInterval(() => {
+    if (!isOffline() && state.ops.some((o) => o.nextAttemptAt <= Date.now())) void syncNow();
+  }, TICK_MS);
+  window.addEventListener("online", handleOnline);
+  window.addEventListener("offline", handleOffline);
+  const s: Session = {
+    userId,
+    kv,
+    queue,
+    client,
+    stop: () => {
+      unpersist();
+      clearInterval(tick);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      kv.close();
+    },
+  };
+  session = s;
+  // TanStack Query assumes "online" until an event says otherwise; start from the truth.
+  onlineManager.setOnline(!isOffline());
+  setState({ userId, online: !isOffline() });
+  await refreshOps();
+  if (state.ops.length && !isOffline()) {
+    announce ??= { count: 0 };
+    void syncNow();
+  }
+  return s;
+}
+
+/**
+ * Starts the engine for the student signed in on this device (no-op when already running for
+ * them). Safe to call from several places; resolves once cached data is restored.
+ */
+export function startOffline(client: QueryClient): Promise<Session | null> {
+  if (typeof window === "undefined") return Promise.resolve(null);
+  const local = readLocalSession();
+  if (session && local && session.userId === local.userId) {
+    session.client = client;
+    return Promise.resolve(session);
+  }
+  starting ??= open(client).finally(() => {
+    starting = null;
+  });
+  return starting;
+}
+
+function stopSession() {
+  session?.stop();
+  session = null;
+  setState({ ...SERVER_STATE, online: !isOffline() });
+}
+
+/* ------------------------------------------------------------------ queueing writes */
+
+async function ready(): Promise<Session> {
+  const s = session ?? (await starting);
+  if (!s) throw new Error("Offline saving isn't available. Check that you're signed in.");
+  return s;
+}
+
+function kick() {
+  if (!isOffline()) void syncNow();
+}
+
+/** Saves typed notes on the device and queues them for the server. */
+export async function queueNote(
+  input: Omit<NotePayload, "newNoteId" | "editedAt"> & { editedAt?: number },
+): Promise<void> {
+  const s = await ready();
+  await s.queue.enqueue({
+    kind: "note",
+    key: noteKey(input.classId),
+    group: classGroup(input.classId),
+    payload: { ...input, newNoteId: crypto.randomUUID(), editedAt: input.editedAt ?? Date.now() },
+  });
+  await refreshOps();
+  kick();
+}
+
+/** Stores a PDF picked offline and queues its upload. Returns the slide as listed in the UI. */
+export async function queueSlide(
+  file: Blob,
+  input: { classId: string; fileName: string; contentType: string },
+): Promise<SlidePayload> {
+  const s = await ready();
+  const slideId = crypto.randomUUID();
+  const ext = input.contentType === "application/pdf" ? "pdf" : "pptx";
+  const payload: SlidePayload = {
+    classId: input.classId,
+    slideId,
+    filePath: `${s.userId}/${input.classId}/${crypto.randomUUID()}.${ext}`,
+    fileName: input.fileName.slice(0, 255),
+    title: input.fileName.replace(/\.(pdf|pptx)$/i, "").slice(0, 120),
+    contentType: input.contentType,
+    createdAt: new Date().toISOString(),
+  };
+  const stored: StoredFile = {
+    blob: new Blob([file], { type: input.contentType }),
+    name: payload.fileName,
+    type: input.contentType,
+    savedAt: Date.now(),
+    pending: true,
+  };
+  await s.kv.put("files", payload.filePath, stored);
+  await s.queue.enqueue({
+    kind: "slide",
+    key: slideKey(slideId),
+    group: slideKey(slideId),
+    payload,
+  });
+  await refreshOps();
+  kick();
+  return payload;
+}
+
+/** Keeps a handwritten page on the device and queues it for the server. */
+export async function queueHandwriting(payload: HandwritingPayload): Promise<void> {
+  const s = await ready();
+  await s.queue.enqueue({
+    kind: "handwriting",
+    key: handwritingKey(payload.pageId),
+    group: handwritingKey(payload.pageId),
+    payload,
+  });
+  await refreshOps();
+  kick();
+}
+
+/** Queues "Summarize my notes" to run once online (after the notes themselves are sent). */
+export async function queueSummary(classId: string): Promise<void> {
+  const s = await ready();
+  await s.queue.enqueue({
+    kind: "summary",
+    key: summaryKey(classId),
+    group: classGroup(classId),
+    payload: { classId },
+  });
+  await refreshOps();
+  kick();
+}
+
+/** Drops queued writes for an item (e.g. slides removed before they were uploaded). */
+export async function removeQueued(key: string): Promise<void> {
+  const s = await ready();
+  for (const op of await s.queue.list()) {
+    if (op.key === key && op.id !== s.queue.inflightId) await s.queue.remove(op.id);
+  }
+  await refreshOps();
+}
+
+/* ------------------------------------------------------------------ files */
+
+/** A slide file kept on this device (added offline, or viewed before), or null. */
+export async function getStoredFile(path: string): Promise<Blob | null> {
+  const s = session ?? (await starting);
+  if (!s) return null;
+  try {
+    const f = await s.kv.get<StoredFile>("files", path);
+    return f?.blob ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps a downloaded slide file for offline viewing (oldest viewed files make room). */
+export async function storeFile(path: string, blob: Blob, name = ""): Promise<void> {
+  const s = session;
+  if (!s) return;
+  try {
+    const existing = await s.kv.get<StoredFile>("files", path);
+    if (existing?.pending) return;
+    await s.kv.put("files", path, { blob, name, type: blob.type, savedAt: Date.now() });
+    const all = await s.kv.entries<StoredFile>("files");
+    const viewed = all.filter(([, f]) => !f.pending).sort((a, b) => b[1].savedAt - a[1].savedAt);
+    for (const [key] of viewed.slice(MAX_CACHED_FILES)) await s.kv.delete("files", key);
+  } catch {
+    /* storage full: just not available offline */
+  }
+}
+
+export async function forgetFile(path: string): Promise<void> {
+  try {
+    await session?.kv.delete("files", path);
+  } catch {
+    /* ignore */
+  }
+}
+
+/* ------------------------------------------------------------------ sign-out */
+
+/** Number of changes saved only on this device. */
+export function unsyncedCount(): number {
+  return state.ops.length;
+}
+
+/**
+ * Before signing out: warns when changes haven't reached the server yet (returns false if the
+ * student cancels), then deletes this student's offline data from the device.
+ */
+export async function prepareSignOut(opts: { confirm?: (msg: string) => boolean } = {}) {
+  const ask = opts.confirm ?? ((m: string) => window.confirm(m));
+  const n = unsyncedCount();
+  if (
+    n > 0 &&
+    !ask(
+      `${n} change${n === 1 ? " is" : "s are"} saved only on this device and not synced yet. ` +
+        "Signing out deletes them. Sign out anyway?",
+    )
+  )
+    return false;
+  await clearOfflineData();
+  return true;
+}
+
+/** Deletes the signed-in (or last) student's offline data: queue, files, cached reads. */
+export async function clearOfflineData(userId?: string): Promise<void> {
+  const id = userId ?? session?.userId ?? readLocalSession()?.userId;
+  const client = session?.client;
+  stopSession();
+  announce = null;
+  client?.clear();
+  if (id) await factory.destroy(id);
+  try {
+    if (typeof caches !== "undefined") await caches.delete(FILES_CACHE);
+  } catch {
+    /* ignore */
+  }
+}
+
+/* ------------------------------------------------------------------ React */
+
+function subscribe(cb: () => void) {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+
+export function useOfflineState(): OfflineState {
+  return useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => SERVER_STATE,
+  );
+}
+
+/** False while the device is offline (or the last request found no connection). */
+export function useOnline(): boolean {
+  return useOfflineState().online;
+}
+
+export function itemSyncState(s: OfflineState, key: string, now = Date.now()): ItemSyncState {
+  const op = s.ops.find((o) => o.key === key);
+  if (op) {
+    if (op.id === s.inflightId) return "syncing";
+    if (op.lastError && s.online && !s.lastNetworkFailure) return "error";
+    return "pending";
+  }
+  const at = s.synced[key];
+  return at && now - at < SYNCED_FOR_MS ? "synced" : null;
+}
+
+export function useItemSyncState(key: string): ItemSyncState {
+  return itemSyncState(useOfflineState(), key);
+}
+
+/** The newest unsynced device copy of a class's notes, if any. */
+export function pendingNote(s: OfflineState, classId: string) {
+  const mine = s.ops.filter((o) => o.key === noteKey(classId));
+  return mine[mine.length - 1]?.note ?? null;
+}
+
+/** Slides added offline for a class that haven't been uploaded yet. */
+export function pendingSlides(s: Pick<OfflineState, "ops">, classId: string): SlidePayload[] {
+  return s.ops.flatMap((o) => (o.slide && o.slide.classId === classId ? [o.slide] : []));
+}
+
+/** Test hook: use another store (e.g. in memory). */
+export function __setStoreFactory(f: StoreFactory) {
+  factory = f;
+}

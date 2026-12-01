@@ -20,6 +20,8 @@ export type ScheduledClass = {
   startDate: string | null;
   /** "YYYY-MM-DD" (last day of classes), or null if unknown. */
   endDate: string | null;
+  /** "YYYY-MM-DD" dates with no class (holidays from an Albert import). */
+  skipDates?: string[];
 };
 
 export type NextLecture = {
@@ -27,7 +29,22 @@ export type NextLecture = {
   item: ScheduledClass;
   start: Date;
   end: Date;
+  /** The meeting's room, when known. */
+  location?: string;
 };
+
+/**
+ * Days scanned by findNextLecture: yesterday … today+7 (a full week after today, so the same
+ * weekday next week is found once this week's only meeting has ended), or further past
+ * skipped dates (a break), up to MAX_LOOKAHEAD_DAYS.
+ */
+const LOOKAHEAD_DAYS = 9;
+const MAX_LOOKAHEAD_DAYS = 70;
+
+/** "YYYY-MM-DD" of a civil date. */
+export function isoOf(c: { y: number; m: number; d: number }): string {
+  return `${c.y}-${String(c.m).padStart(2, "0")}-${String(c.d).padStart(2, "0")}`;
+}
 
 type Civil = { y: number; m: number; d: number };
 
@@ -106,7 +123,8 @@ const weekday = (c: Civil) => (new Date(Date.UTC(c.y, c.m - 1, c.d)).getUTCDay()
 
 /**
  * The lecture happening now (if any) or else the soonest upcoming one, across all classes,
- * counting only days within each section's start and end dates. Null when none is left.
+ * counting only days within each section's start and end dates and not on its skipped dates.
+ * Null when none is left.
  */
 export function findNextLecture(
   items: ScheduledClass[],
@@ -121,12 +139,19 @@ export function findNextLecture(
     const first = parseIsoDate(item.startDate);
     const last = parseIsoDate(item.endDate);
     if (last && civilKey(last) < civilKey(today)) continue;
-    // Start from yesterday (a late lecture could run past midnight) or the first day of term.
+    // Start from yesterday (a late lecture could run past midnight) or the first day of term,
+    // and look 9 days ahead (yesterday … today+7) so that, once this week's only meeting has
+    // ended, the same weekday next week is still found; further only past skipped dates.
     let from = addDays(today, -1);
     if (first && civilKey(first) > civilKey(from)) from = first;
-    for (let i = 0; i < 8; i++) {
+    const skips = new Set(item.skipDates ?? []);
+    let found = false;
+    for (let i = 0; i < MAX_LOOKAHEAD_DAYS; i++) {
+      // Nine days cover every weekly meeting; look further only when skipped dates hid them.
+      if (i >= LOOKAHEAD_DAYS && (found || !skips.size)) break;
       const day = addDays(from, i);
       if (last && civilKey(day) > civilKey(last)) break;
+      if (skips.size && skips.has(isoOf(day))) continue;
       const wd = weekday(day);
       for (const m of item.meetings) {
         if (m.day !== wd) continue;
@@ -135,6 +160,8 @@ export function findNextLecture(
         if (end.getTime() <= now.getTime()) continue;
         const status = start.getTime() <= now.getTime() ? "now" : "upcoming";
         const cand: NextLecture = { status, item, start, end };
+        if (m.location) cand.location = m.location;
+        found = true;
         if (!best || better(cand, best)) best = cand;
       }
     }

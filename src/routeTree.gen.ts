@@ -24,7 +24,9 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedFeedbackRouteImport } from './routes/_authenticated/feedback'
 import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/notes'
+import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedClassClassIdRouteImport } from './routes/_authenticated/class.$classId'
+import { Route as ApiRemindersTickRouteImport } from './routes/api/reminders/tick'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -100,12 +102,22 @@ const AuthenticatedNotesRoute = AuthenticatedNotesRouteImport.update({
   path: '/notes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedClassClassIdRoute =
   AuthenticatedClassClassIdRouteImport.update({
     id: '/class/$classId',
     path: '/class/$classId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiRemindersTickRoute = ApiRemindersTickRouteImport.update({
+  id: '/api/reminders/tick',
+  path: '/api/reminders/tick',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -122,7 +134,9 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/feedback': typeof AuthenticatedFeedbackRoute
   '/notes': typeof AuthenticatedNotesRoute
+  '/profile': typeof AuthenticatedProfileRoute
   '/class/$classId': typeof AuthenticatedClassClassIdRoute
+  '/api/reminders/tick': typeof ApiRemindersTickRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -139,7 +153,9 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/feedback': typeof AuthenticatedFeedbackRoute
   '/notes': typeof AuthenticatedNotesRoute
+  '/profile': typeof AuthenticatedProfileRoute
   '/class/$classId': typeof AuthenticatedClassClassIdRoute
+  '/api/reminders/tick': typeof ApiRemindersTickRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -158,7 +174,9 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/feedback': typeof AuthenticatedFeedbackRoute
   '/_authenticated/notes': typeof AuthenticatedNotesRoute
+  '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/class/$classId': typeof AuthenticatedClassClassIdRoute
+  '/api/reminders/tick': typeof ApiRemindersTickRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -177,7 +195,9 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/feedback'
     | '/notes'
+    | '/profile'
     | '/class/$classId'
+    | '/api/reminders/tick'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -194,7 +214,9 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/feedback'
     | '/notes'
+    | '/profile'
     | '/class/$classId'
+    | '/api/reminders/tick'
   id:
     | '__root__'
     | '/'
@@ -212,7 +234,9 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/feedback'
     | '/_authenticated/notes'
+    | '/_authenticated/profile'
     | '/_authenticated/class/$classId'
+    | '/api/reminders/tick'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -227,6 +251,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
+  ApiRemindersTickRoute: typeof ApiRemindersTickRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -336,12 +361,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedNotesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/profile': {
+      id: '/_authenticated/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof AuthenticatedProfileRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/class/$classId': {
       id: '/_authenticated/class/$classId'
       path: '/class/$classId'
       fullPath: '/class/$classId'
       preLoaderRoute: typeof AuthenticatedClassClassIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/reminders/tick': {
+      id: '/api/reminders/tick'
+      path: '/api/reminders/tick'
+      fullPath: '/api/reminders/tick'
+      preLoaderRoute: typeof ApiRemindersTickRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -351,6 +390,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedFeedbackRoute: typeof AuthenticatedFeedbackRoute
   AuthenticatedNotesRoute: typeof AuthenticatedNotesRoute
+  AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedClassClassIdRoute: typeof AuthenticatedClassClassIdRoute
 }
 
@@ -359,6 +399,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedFeedbackRoute: AuthenticatedFeedbackRoute,
   AuthenticatedNotesRoute: AuthenticatedNotesRoute,
+  AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedClassClassIdRoute: AuthenticatedClassClassIdRoute,
 }
 
@@ -377,6 +418,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
+  ApiRemindersTickRoute: ApiRemindersTickRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

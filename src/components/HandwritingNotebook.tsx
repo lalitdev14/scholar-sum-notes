@@ -129,6 +129,13 @@ export type NotebookHandle = {
   }) => void;
   /** Downloads every page with ink as one PDF (same as the ⋯ menu's Download PDF). */
   downloadPdf: () => Promise<void>;
+  /**
+   * Saves every page with unsaved ink, slide pages included (same as "Save all": same toast,
+   * queued on the device when offline). Resolves false if a page failed to save.
+   */
+  saveAll: () => Promise<boolean>;
+  /** Whether any page (slide pages included) has unsaved ink. */
+  hasUnsaved: () => boolean;
 };
 
 const INK = ["#141414", "#1d4ed8", "#dc2626", "#15803d", "#57068c", "#ea580c"];
@@ -306,6 +313,8 @@ async function renderPage(page: Page): Promise<string> {
 type Props = {
   classId: string;
   converting?: boolean;
+  /** No internet: "Convert to text" (AI) is unavailable; saving still works on the device. */
+  offline?: boolean;
   /** Turns the page into typed text (AI) and saves it. Returns the save result or null. */
   onConvert: (page: RenderedPage) => Promise<SavedPageResult | null>;
   /** Saves the page to the class. Returns the save result or null on failure. */
@@ -318,18 +327,22 @@ type Props = {
   slidesPanel?: ReactNode;
   /** Told whether the open notebook has any ink or slide pages (e.g. to enable Export). */
   onHasContentChange?: (hasContent: boolean) => void;
+  /** Called when the notebook gains or loses unsaved pages. */
+  onUnsavedChange?: (hasUnsaved: boolean) => void;
 };
 
 export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function HandwritingNotebook(
   {
     classId,
     converting = false,
+    offline = false,
     onConvert,
     onSave,
     onRenameNotebook,
     defaultTitle = "Notebook",
     slidesPanel,
     onHasContentChange,
+    onUnsavedChange,
   },
   ref,
 ) {
@@ -1113,9 +1126,13 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
 
   const anyContent = pages.some(hasContent);
   useEffect(() => onHasContentChange?.(anyContent), [anyContent, onHasContentChange]);
+  const anyUnsaved = unsavedPages.length > 0;
+  useEffect(() => onUnsavedChange?.(anyUnsaved), [anyUnsaved, onUnsavedChange]);
 
   useImperativeHandle(ref, () => ({
     downloadPdf,
+    saveAll,
+    hasUnsaved: () => anyUnsaved,
     openNotebook: (nb) => {
       void (async () => {
         if (nb.id === notebookId && pages.some((p) => p.savedId)) {
@@ -1571,10 +1588,14 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
                       ],
                       [
                         Sparkles,
-                        converting ? "Converting…" : "Convert to text",
+                        converting
+                          ? "Converting…"
+                          : offline
+                            ? "Convert to text · Needs internet"
+                            : "Convert to text",
                         "Convert to text",
                         () => void convert(),
-                        isEmpty || converting,
+                        isEmpty || converting || offline,
                       ],
                       [BookPlus, "New notebook", "New notebook", () => void newNotebook(), false],
                     ] as const

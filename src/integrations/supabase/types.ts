@@ -240,6 +240,7 @@ export type Database = {
           meets: string
           schedule_type: string
           section_no: string
+          skip_dates: string[]
           start_date: string | null
           term: string
           updated_at: string
@@ -254,6 +255,7 @@ export type Database = {
           meets?: string
           schedule_type?: string
           section_no: string
+          skip_dates?: string[]
           start_date?: string | null
           term: string
           updated_at?: string
@@ -268,6 +270,7 @@ export type Database = {
           meets?: string
           schedule_type?: string
           section_no?: string
+          skip_dates?: string[]
           start_date?: string | null
           term?: string
           updated_at?: string
@@ -642,18 +645,21 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar_path: string | null
           created_at: string
           full_name: string
           id: string
           university_id: string | null
         }
         Insert: {
+          avatar_path?: string | null
           created_at?: string
           full_name?: string
           id: string
           university_id?: string | null
         }
         Update: {
+          avatar_path?: string | null
           created_at?: string
           full_name?: string
           id?: string
@@ -668,6 +674,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          last_used_at: string | null
+          p256dh: string
+          user_agent: string
+          user_id: string
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          last_used_at?: string | null
+          p256dh: string
+          user_agent?: string
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          last_used_at?: string | null
+          p256dh?: string
+          user_agent?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       registration_allowlist: {
         Row: {
@@ -684,6 +723,57 @@ export type Database = {
           created_at?: string
           email?: string
           note?: string
+        }
+        Relationships: []
+      }
+      reminder_log: {
+        Row: {
+          id: number
+          kind: string
+          offset_min: number
+          ref_id: string
+          sent_at: string
+          starts_at: string
+          user_id: string
+        }
+        Insert: {
+          id?: number
+          kind: string
+          offset_min: number
+          ref_id: string
+          sent_at?: string
+          starts_at: string
+          user_id: string
+        }
+        Update: {
+          id?: number
+          kind?: string
+          offset_min?: number
+          ref_id?: string
+          sent_at?: string
+          starts_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      reminder_settings: {
+        Row: {
+          classes: boolean
+          meetings: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          classes?: boolean
+          meetings?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          classes?: boolean
+          meetings?: boolean
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }

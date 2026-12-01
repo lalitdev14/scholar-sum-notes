@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ClassSectionButton } from "@/components/SectionPicker";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -56,6 +56,24 @@ import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
 import { classQueryOptions, myNoteQueryOptions, preloadClass } from "@/lib/class-queries";
 import { toast } from "sonner";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
+import { NeedsInternet, SyncStateLabel } from "@/components/OfflineStatus";
+import {
+  forgetFile,
+  noteKey,
+  pendingNote,
+  pendingSlides,
+  queueHandwriting,
+  queueNote,
+  queueSlide,
+  queueSummary,
+  removeQueued,
+  slideKey,
+  useOfflineState,
+} from "@/lib/offline/engine";
+import { isNetworkError } from "@/lib/offline/outbox";
+import { isOffline, readLocalSession } from "@/lib/offline/session";
+import { ALL_SAVED, NOTHING_TO_SAVE, planSave, type NotesTab } from "@/lib/save-plan";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   ArrowLeft,
   Download,
@@ -63,6 +81,7 @@ import {
   FileText,
   FileType,
   FileUp,
+  Loader2,
   Lock,
   PenLine,
   Pencil,
@@ -160,6 +179,11 @@ function ClassPage() {
   const [content, setContent] = useState("");
   const [noteId, setNoteId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Which notes tab is open: the top Save button saves what belongs to it.
+  const [notesTab, setNotesTab] = useState<NotesTab>("type");
+  // Typed notes last saved by the Save button (until the refetched copy catches up).
+  const [lastSavedContent, setLastSavedContent] = useState<string | null>(null);
+  const [notebookUnsaved, setNotebookUnsaved] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [converting, setConverting] = useState(false);
@@ -175,7 +199,11 @@ function ClassPage() {
   const deckTabs = useTabIndicator<HTMLDivElement>("fill");
   const notebookDeckTabs = useTabIndicator<HTMLDivElement>("fill");
 
-  const { data: lectureSlides } = useQuery({
+  // Offline state: queued notes/slides and whether there is a connection.
+  const offlineState = useOfflineState();
+  const offline = !offlineState.online;
+
+  const { data: serverSlides } = useQuery({
     queryKey: ["lecture-slides", classId],
     queryFn: async () => {
       const { data: userData } = await supabase.auth.getUser();
@@ -192,8 +220,51 @@ function ClassPage() {
     },
   });
 
+  // Slides added offline show at once (newest first), until they're uploaded and listed.
+  const offlineOps = offlineState.ops;
+  const queuedSlides = useMemo(
+    () => pendingSlides({ ops: offlineOps }, classId),
+    [offlineOps, classId],
+  );
+  const queuedSlideIds = new Set(queuedSlides.map((q) => q.slideId));
+  const lectureSlides = useMemo(
+    () =>
+      serverSlides === undefined && queuedSlides.length === 0
+        ? undefined
+        : [
+            ...queuedSlides
+              .filter((q) => !serverSlides?.some((row) => row.id === q.slideId))
+              .reverse()
+              .map((q) => ({
+                id: q.slideId,
+                title: q.title,
+                file_name: q.fileName,
+                file_path: q.filePath,
+                content_type: q.contentType,
+                created_at: q.createdAt,
+              })),
+            ...(serverSlides ?? []),
+          ],
+    [serverSlides, queuedSlides],
+  );
+
   const activeSlides =
     lectureSlides?.find((item) => item.id === selectedSlideId) ?? lectureSlides?.[0];
+
+  /** Keeps a PDF picked without internet on the device and shows it at once. */
+  async function queueSlideOffline(file: File, contentType: string) {
+    const queued = await queueSlide(file, {
+      classId,
+      fileName: file.name,
+      contentType,
+    });
+    setSelectedSlideId(queued.slideId);
+    rightViewChosen.current = true;
+    setRightView("slides");
+    toast.success("Slides saved on this device", {
+      description: "They'll upload when you're back online.",
+    });
+  }
 
   async function handleSlideUpload(file: File | undefined) {
     if (!file) return;
@@ -216,12 +287,24 @@ function ClassPage() {
       );
       return;
     }
+    if (isOffline()) {
+      if (contentType !== PDF_TYPE) {
+        toast.error("PowerPoint files need internet to convert. Add a PDF, or try again online.");
+      } else {
+        try {
+          await queueSlideOffline(file, contentType);
+        } catch (err) {
+          toast.error(friendlyError(err, "Could not keep the slides on this device"));
+        }
+      }
+      if (slidesInputRef.current) slidesInputRef.current.value = "";
+      return;
+    }
     setUploadingSlides(true);
     slideUpload.start(file.size);
     let uploaded = false;
     try {
-      const { data: userData } = await supabase.auth.getUser();
-      const userId = userData.user?.id;
+      const userId = readLocalSession()?.userId ?? (await supabase.auth.getUser()).data.user?.id;
       if (!userId) throw new Error("Sign in to upload slides.");
       const filePath = `${userId}/${classId}/${crypto.randomUUID()}.${contentType === PDF_TYPE ? "pdf" : "pptx"}`;
       const { error: uploadError } = await supabase.storage
@@ -254,7 +337,16 @@ function ClassPage() {
       uploaded = true;
       toast.success("Slides uploaded");
     } catch (err) {
-      toast.error(friendlyError(err, "Could not upload slides"));
+      // The connection dropped: keep a PDF on the device and upload it later.
+      if (isNetworkError(err) && contentType === PDF_TYPE) {
+        try {
+          await queueSlideOffline(file, contentType);
+        } catch {
+          toast.error(friendlyError(err, "Could not upload slides"));
+        }
+      } else {
+        toast.error(friendlyError(err, "Could not upload slides"));
+      }
     } finally {
       if (uploaded) slideUpload.done();
       else slideUpload.fail();
@@ -283,6 +375,14 @@ function ClassPage() {
 
   async function handleSlideRemove() {
     if (!activeSlides) return;
+    // Not uploaded yet: just drop it from this device.
+    if (queuedSlideIds.has(activeSlides.id)) {
+      await removeQueued(slideKey(activeSlides.id));
+      await forgetFile(activeSlides.file_path);
+      setSelectedSlideId(null);
+      toast.success("Slides removed");
+      return;
+    }
     setRemovingSlideId(activeSlides.id);
     try {
       forgetDeck(activeSlides.file_path);
@@ -296,6 +396,7 @@ function ClassPage() {
         .delete()
         .eq("id", activeSlides.id);
       if (removeError) throw removeError;
+      void forgetFile(activeSlides.file_path);
       setSelectedSlideId(null);
       await queryClient.invalidateQueries({ queryKey: ["lecture-slides", classId] });
       toast.success("Slides removed");
@@ -308,32 +409,75 @@ function ClassPage() {
 
   const notebookRef = useRef<NotebookHandle>(null);
 
+  const toBlob = async (url: string) => (await fetch(url)).blob();
+  const toPngBlob = async (url: string): Promise<Blob> => {
+    const blob = await toBlob(url);
+    if (blob.type === "image/png") return blob;
+    const bmp = await createImageBitmap(blob);
+    const c = document.createElement("canvas");
+    c.width = bmp.width;
+    c.height = bmp.height;
+    c.getContext("2d")!.drawImage(bmp, 0, 0);
+    bmp.close();
+    return new Promise<Blob>((res, rej) =>
+      c.toBlob((b) => (b ? res(b) : rej(new Error("Could not prepare the slide."))), "image/png"),
+    );
+  };
+
+  /** Offline: keeps the page (image, slide background, ink) on this device and queues it. */
+  async function saveHandwritingOnDevice(
+    page: RenderedPage,
+    transcript?: string,
+  ): Promise<SavedPageResult> {
+    const userId = readLocalSession()?.userId;
+    if (!userId) throw new Error("You're signed out. Sign in again to save.");
+    const stamp = Date.now();
+    const pageId = page.savedId ?? crypto.randomUUID();
+    const imagePath = page.imagePath ?? `${userId}/${classId}/${stamp}.png`;
+    let backgroundPath = page.backgroundPath ?? null;
+    let backgroundBlob: Blob | null = null;
+    if (!backgroundPath && page.backgroundDataUrl) {
+      backgroundPath = `${userId}/${classId}/${stamp}-slide.png`;
+      backgroundBlob = await toPngBlob(page.backgroundDataUrl);
+    }
+    await queueHandwriting({
+      classId,
+      pageId,
+      imageBlob: await toBlob(page.imageDataUrl),
+      backgroundBlob,
+      fields: {
+        image_path: imagePath,
+        notebook_id: page.notebookId,
+        notebook_title: page.notebookTitle.slice(0, 200),
+        page_index: Math.min(page.pageIndex, 1000),
+        strokes: page.strokes,
+        paper: page.paper,
+        page_height: Math.round(page.height),
+        background_path: backgroundPath,
+        ...(transcript !== undefined ? { transcript } : {}),
+      },
+    });
+    return { id: pageId, imagePath, backgroundPath };
+  }
+
   /** Saves a notebook page (new or edited): PNG + slide background in storage, ink in the row. */
   async function saveHandwritingPage(
     page: RenderedPage,
     transcript?: string,
   ): Promise<SavedPageResult | null> {
+    // Offline, or this page has an offline version still waiting: keep the order on the device.
+    const waiting = page.savedId && offlineState.ops.some((o) => o.key === `hw:${page.savedId}`);
+    if (isOffline() || waiting) {
+      try {
+        return await saveHandwritingOnDevice(page, transcript);
+      } catch (err) {
+        toast.error(friendlyError(err, "Could not save the handwritten page on this device."));
+        return null;
+      }
+    }
     try {
-      const { data: userData } = await supabase.auth.getUser();
-      const userId = userData.user?.id;
+      const userId = readLocalSession()?.userId ?? (await supabase.auth.getUser()).data.user?.id;
       if (!userId) throw new Error("You're signed out. Sign in again to save.");
-      const toBlob = async (url: string) => (await fetch(url)).blob();
-      const toPngBlob = async (url: string): Promise<Blob> => {
-        const blob = await toBlob(url);
-        if (blob.type === "image/png") return blob;
-        const bmp = await createImageBitmap(blob);
-        const c = document.createElement("canvas");
-        c.width = bmp.width;
-        c.height = bmp.height;
-        c.getContext("2d")!.drawImage(bmp, 0, 0);
-        bmp.close();
-        return new Promise<Blob>((res, rej) =>
-          c.toBlob(
-            (b) => (b ? res(b) : rej(new Error("Could not prepare the slide."))),
-            "image/png",
-          ),
-        );
-      };
       const stamp = Date.now();
       const imagePath = page.imagePath ?? `${userId}/${classId}/${stamp}.png`;
       const { error: uploadError } = await supabase.storage
@@ -389,6 +533,14 @@ function ClassPage() {
       await queryClient.invalidateQueries({ queryKey: ["handwriting", classId] });
       return { id, imagePath, backgroundPath };
     } catch (err) {
+      // The connection dropped mid-save: keep it on the device instead.
+      if (isNetworkError(err)) {
+        try {
+          return await saveHandwritingOnDevice(page, transcript);
+        } catch {
+          /* report the original error below */
+        }
+      }
       toast.error(friendlyError(err, "Could not save the handwritten page."));
       return null;
     }
@@ -396,7 +548,10 @@ function ClassPage() {
 
   async function handleSavePage(page: RenderedPage, opts?: { quiet?: boolean }) {
     const res = await saveHandwritingPage(page);
-    if (res && !opts?.quiet) toast.success("Page saved to this class");
+    if (res && !opts?.quiet)
+      toast.success(
+        isOffline() ? "Page saved on this device · will sync" : "Page saved to this class",
+      );
     return res;
   }
 
@@ -566,6 +721,7 @@ function ClassPage() {
   async function openSavedNotebook(group: SavedNotebook, startIndex = 0) {
     if (!group.id) return;
     const loaded = await Promise.all(group.pages.map(toOpenPage));
+    setNotesTab("write");
     notebookRef.current?.openNotebook({
       id: group.id,
       title: group.title,
@@ -856,30 +1012,117 @@ function ClassPage() {
     }
   }
 
-  const { data: klass, isError: classMissing } = useQuery(classQueryOptions(classId));
+  const {
+    data: klass,
+    isError: classFailed,
+    error: classError,
+  } = useQuery(classQueryOptions(classId));
+  // "Removed" only when the server says so, not when the connection dropped (cached class kept).
+  const classMissing =
+    classFailed &&
+    ((classError as { code?: string } | null)?.code === "PGRST116" ||
+      (!klass && !isNetworkError(classError)));
 
   const { data: myNote } = useQuery(myNoteQueryOptions(classId));
 
+  // Notes typed on this device that haven't reached the server yet (newest copy).
+  const queuedNote = pendingNote(offlineState, classId);
+  const queuedNoteRef = useRef(queuedNote);
+  queuedNoteRef.current = queuedNote;
+
+  // Show the server copy, unless this device has a newer copy still waiting to sync.
   useEffect(() => {
-    if (myNote) {
-      setNoteId(myNote.id);
-      setContent(myNote.content);
+    if (myNote) setNoteId(myNote.id);
+    const local = queuedNoteRef.current;
+    if (local) setContent(local.content);
+    else if (myNote) setContent(myNote.content);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myNote, queuedNote !== null]);
+
+  /** Saves the notes on this device and queues them for the server. */
+  async function saveOnDevice(text: string) {
+    await queueNote({
+      classId,
+      noteId: noteId ?? myNote?.id ?? null,
+      content: text,
+      baseUpdatedAt: myNote?.updated_at ?? null,
+      baseContent: myNote?.content ?? null,
+    });
+  }
+
+  // Offline (or with an older copy still waiting): every edit is saved on the device right away
+  // and uploads by itself when the connection is back.
+  useEffect(() => {
+    if (!offline && !queuedNote) return;
+    const known = queuedNote?.content ?? myNote?.content ?? "";
+    if (content === known || !noteToPlainText(content)) return;
+    const t = setTimeout(() => {
+      saveOnDevice(content).catch((err) =>
+        toast.error(friendlyError(err, "Could not save notes on this device")),
+      );
+    }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [content, offline, queuedNote?.content]);
+
+  /** Saves the typed notes (queued on the device when offline). Resolves false on failure. */
+  async function saveTypedNotes(): Promise<boolean> {
+    if (!noteToPlainText(content)) {
+      toast.error(NOTHING_TO_SAVE);
+      return false;
     }
-  }, [myNote]);
+    const text = content;
+    try {
+      // Offline, or an older offline copy is still waiting: queue behind it (keeps the order).
+      if (isOffline() || queuedNoteRef.current) {
+        await saveOnDevice(text);
+        setLastSavedContent(text);
+        toast.success(isOffline() ? "Saved on this device · will sync" : "Notes saved");
+        return true;
+      }
+      const res = await save({ data: { classId, noteId, content: text } });
+      setNoteId(res.id);
+      setLastSavedContent(text);
+      toast.success("Notes saved");
+      queryClient.invalidateQueries({ queryKey: ["my-note", classId] });
+      return true;
+    } catch (err) {
+      if (isNetworkError(err)) {
+        try {
+          await saveOnDevice(text);
+          setLastSavedContent(text);
+          toast.success("Saved on this device · will sync");
+          return true;
+        } catch {
+          /* fall through to the error below */
+        }
+      }
+      toast.error(friendlyError(err, "Could not save notes"));
+      return false;
+    }
+  }
 
   async function handleSave() {
-    if (!noteToPlainText(content)) {
-      toast.error("Write something first.");
+    setSaving(true);
+    try {
+      await saveTypedNotes();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  /** The top Save button: saves what belongs to the open tab (see `planSave`). */
+  async function handleTopSave() {
+    if (saving) return;
+    const plan = currentSavePlan();
+    if (plan.disabled) {
+      if (plan.reason && plan.reason !== ALL_SAVED) toast.info(plan.reason);
       return;
     }
     setSaving(true);
     try {
-      const res = await save({ data: { classId, noteId, content } });
-      setNoteId(res.id);
-      toast.success("Notes saved");
-      queryClient.invalidateQueries({ queryKey: ["my-note", classId] });
-    } catch (err) {
-      toast.error(friendlyError(err, "Could not save notes"));
+      if (plan.ink) await notebookRef.current?.saveAll();
+      if (plan.typed) await saveTypedNotes();
     } finally {
       setSaving(false);
     }
@@ -915,6 +1158,11 @@ function ClassPage() {
       toast.error("Write some notes first.");
       return;
     }
+    // Offline: queue it; the summary is made once the notes have synced.
+    if (isOffline()) {
+      void queueSummaryOffline();
+      return;
+    }
     if (summariesLeft !== null) {
       setUpgradeOpen(true);
       return;
@@ -922,10 +1170,34 @@ function ClassPage() {
     void runSummarize();
   }
 
+  async function queueSummaryOffline() {
+    try {
+      await saveOnDevice(content);
+      await queueSummary(classId);
+      toast.success("Summary requested", {
+        description: "Needs internet — it will be made when you're back online.",
+      });
+    } catch (err) {
+      toast.error(friendlyError(err, "Could not queue the summary"));
+    }
+  }
+
   async function runSummarize() {
+    if (isOffline()) {
+      await queueSummaryOffline();
+      return;
+    }
     setSummarizing(true);
     try {
       await handleSave();
+      // Notes still waiting to sync: the summary runs after them, from the queue.
+      if (queuedNoteRef.current || isOffline()) {
+        await queueSummary(classId);
+        toast.success("Summary requested", {
+          description: "It will be ready once your notes sync.",
+        });
+        return;
+      }
       await summarize({ data: { classId } });
       toast.success("Your summary is ready");
       rightViewChosen.current = true;
@@ -937,6 +1209,8 @@ function ClassPage() {
       if (err instanceof Error && err.message.includes(PRO_REQUIRED)) {
         void refetchPlan();
         setUpgradeOpen(true);
+      } else if (isNetworkError(err)) {
+        await queueSummaryOffline();
       } else {
         toast.error(friendlyError(err, "Could not summarize your notes"));
       }
@@ -951,6 +1225,23 @@ function ClassPage() {
   /** The handwriting notebook has pages with ink (enables Export → Handwriting). */
   const [notebookHasInk, setNotebookHasInk] = useState(false);
   const canExportHandwriting = notebookHasInk || savedNotebooks.length > 0;
+
+  // What the top Save button would save right now on the open tab.
+  const typedHasText = Boolean(noteToPlainText(content));
+  const savedTypedContent = queuedNote?.content ?? myNote?.content ?? "";
+  const typedUnsaved =
+    typedHasText && content !== savedTypedContent && content !== lastSavedContent;
+  function currentSavePlan() {
+    return planSave({
+      tab: notesTab,
+      typedUnsaved,
+      typedHasText,
+      inkUnsaved: notebookUnsaved,
+      inkHasContent: notebookHasInk,
+    });
+  }
+  const savePlan = currentSavePlan();
+  const saveDisabled = saving || savePlan.disabled;
   // The summary is out of date when the notes were saved (or edited) after it was generated.
   const summaryStale = Boolean(
     mySummary &&
@@ -1079,14 +1370,25 @@ function ClassPage() {
               onClick={handleSummarize}
               disabled={summarizing}
               title={
-                summariesLeft === null
-                  ? undefined
-                  : `${summariesLeft} of ${myPlan?.freeSummariesPerWeek ?? 3} free AI summaries left this week`
+                offline
+                  ? "Needs internet — your request is queued and the summary is made when you're back online"
+                  : summariesLeft === null
+                    ? undefined
+                    : `${summariesLeft} of ${myPlan?.freeSummariesPerWeek ?? 3} free AI summaries left this week`
               }
+              data-testid="summarize-button"
             >
               <Sparkles className="mr-2 h-4 w-4" />
               {summarizing ? "Summarizing…" : "Summarize my notes"}
-              {summariesLeft !== null && !summarizing && (
+              {offline && !summarizing && (
+                <span
+                  className="ml-2 rounded-full bg-white/20 px-1.5 text-[0.7rem]"
+                  data-testid="needs-internet"
+                >
+                  Needs internet
+                </span>
+              )}
+              {!offline && summariesLeft !== null && !summarizing && (
                 <span
                   className="ml-2 rounded-full bg-white/20 px-1.5 text-[0.7rem] tabular-nums"
                   data-testid="summaries-left"
@@ -1118,7 +1420,12 @@ function ClassPage() {
                     <Lock className="h-4 w-4" />
                   </span>
                 </h2>
-                <div className="flex items-center gap-2">
+                {/* Sync state of these notes; its own line on phones. */}
+                <SyncStateLabel
+                  itemKey={noteKey(classId)}
+                  className="order-last w-full sm:order-none sm:ml-auto sm:w-auto"
+                />
+                <div className="flex flex-wrap items-center gap-2">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
@@ -1194,20 +1501,63 @@ function ClassPage() {
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                  <Button variant="outline" size="sm" onClick={handleSave} disabled={saving}>
-                    <Save className="mr-2 h-4 w-4" />
-                    {saving ? "Saving…" : "Save"}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setConfirmDelete(true)}
-                    disabled={deleting || (!noteId && !noteToPlainText(content))}
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    {deleting ? "Deleting…" : "Delete"}
-                  </Button>
+                  <TooltipProvider delayDuration={100}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        {/* Disabled buttons get no pointer events; the wrapper carries the tooltip. */}
+                        <span
+                          tabIndex={savePlan.disabled && !saving ? 0 : -1}
+                          title={!saving && savePlan.reason ? savePlan.reason : undefined}
+                          data-testid="top-save-wrapper"
+                          className={cn(
+                            "inline-flex",
+                            saveDisabled && "cursor-not-allowed [&>*]:pointer-events-none",
+                          )}
+                        >
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void handleTopSave()}
+                            disabled={saveDisabled}
+                            aria-busy={saving}
+                            aria-label={
+                              saving
+                                ? "Saving"
+                                : savePlan.reason
+                                  ? `Save — ${savePlan.reason}`
+                                  : "Save"
+                            }
+                            data-testid="top-save"
+                          >
+                            {saving ? (
+                              <Loader2
+                                className="mr-2 h-4 w-4 animate-spin"
+                                data-testid="top-save-spinner"
+                              />
+                            ) : (
+                              <Save className="mr-2 h-4 w-4" />
+                            )}
+                            {saving ? "Saving…" : "Save"}
+                          </Button>
+                        </span>
+                      </TooltipTrigger>
+                      {!saving && savePlan.reason && (
+                        <TooltipContent>{savePlan.reason}</TooltipContent>
+                      )}
+                    </Tooltip>
+                  </TooltipProvider>
+                  <NeedsInternet offline={offline}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => setConfirmDelete(true)}
+                      disabled={offline || deleting || (!noteId && !noteToPlainText(content))}
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      {deleting ? "Deleting…" : "Delete"}
+                    </Button>
+                  </NeedsInternet>
                 </div>
               </div>
 
@@ -1235,7 +1585,11 @@ function ClassPage() {
                 </AlertDialogContent>
               </AlertDialog>
 
-              <Tabs defaultValue="type" className="mt-4 flex min-h-0 flex-1 flex-col">
+              <Tabs
+                value={notesTab}
+                onValueChange={(v) => setNotesTab(v as NotesTab)}
+                className="mt-4 flex min-h-0 flex-1 flex-col"
+              >
                 <TabsList className="w-full shrink-0 justify-start">
                   <TabsTrigger value="type">Type</TabsTrigger>
                   <TabsTrigger value="write">Handwrite</TabsTrigger>
@@ -1267,8 +1621,10 @@ function ClassPage() {
                     <HandwritingNotebook
                       ref={notebookRef}
                       onHasContentChange={setNotebookHasInk}
+                      onUnsavedChange={setNotebookUnsaved}
                       classId={classId}
                       converting={converting}
+                      offline={offline}
                       onConvert={handleConvert}
                       onSave={handleSavePage}
                       onRenameNotebook={(id, t) => void renameNotebook(id, t)}
@@ -1492,6 +1848,7 @@ function ClassPage() {
                     audioAvailable={audioAvailable}
                     onRecordingChange={setIsRecording}
                     whisperAvailable={transcriptionSetup?.whisper ?? false}
+                    offline={offline}
                   />
                   <div className="mt-6">
                     <p className="text-xs uppercase tracking-widest text-muted-foreground">
@@ -1726,27 +2083,43 @@ function ClassPage() {
                     </div>
                     {activeSlides && (
                       <div className="flex shrink-0 items-center border-l border-border/70 pl-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7"
-                          aria-label="Rename slides"
-                          title="Rename slides"
-                          onClick={() => void handleSlideRename()}
+                        <SyncStateLabel
+                          itemKey={slideKey(activeSlides.id)}
+                          pendingLabel="Will upload"
+                          className="px-1.5"
+                        />
+                        <NeedsInternet
+                          offline={offline || queuedSlideIds.has(activeSlides.id)}
+                          label={offline ? "Needs internet" : "Rename after it uploads"}
                         >
-                          <Pencil />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label="Remove selected slides"
-                          title="Remove selected slides"
-                          disabled={removingSlideId === activeSlides.id}
-                          onClick={() => void handleSlideRemove()}
-                          className="h-7 w-7 text-destructive hover:text-destructive"
-                        >
-                          <Trash2 />
-                        </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            aria-label="Rename slides"
+                            title="Rename slides"
+                            disabled={offline || queuedSlideIds.has(activeSlides.id)}
+                            onClick={() => void handleSlideRename()}
+                          >
+                            <Pencil />
+                          </Button>
+                        </NeedsInternet>
+                        <NeedsInternet offline={offline && !queuedSlideIds.has(activeSlides.id)}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Remove selected slides"
+                            title="Remove selected slides"
+                            disabled={
+                              removingSlideId === activeSlides.id ||
+                              (offline && !queuedSlideIds.has(activeSlides.id))
+                            }
+                            onClick={() => void handleSlideRemove()}
+                            className="h-7 w-7 text-destructive hover:text-destructive"
+                          >
+                            <Trash2 />
+                          </Button>
+                        </NeedsInternet>
                       </div>
                     )}
                   </div>
