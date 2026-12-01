@@ -1,1 +1,261 @@
-[]
+[
+  {
+    "id": "TC-01",
+    "ac": ["AC-1"],
+    "title": "Profile link in desktop account menu opens /profile",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Signed in as a test student (email/password), desktop viewport 1280 px",
+    "steps": [
+      "Open the home page",
+      "Open the account menu in the header",
+      "Check the order of items",
+      "Click 'Profile'"
+    ],
+    "expected": "A 'Profile' item is shown above Reminders / Sign out; clicking it navigates to /profile showing the 'Your profile' heading"
+  },
+  {
+    "id": "TC-02",
+    "ac": ["AC-1", "AC-11"],
+    "title": "Profile link in mobile menu opens /profile at 390 px",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Signed in as a test student, viewport 390 x 844",
+    "steps": [
+      "Open the home page",
+      "Open the mobile menu",
+      "Check the order of items",
+      "Tap 'Profile'"
+    ],
+    "expected": "A 'Profile' item is shown above Reminders / Sign out; tapping it opens /profile and the menu closes"
+  },
+  {
+    "id": "TC-03",
+    "ac": ["AC-1", "AC-10"],
+    "title": "Signed-out visitor is redirected to sign in",
+    "type": "Security",
+    "priority": "High",
+    "preconditions": "Signed out (fresh browser context, no session)",
+    "steps": ["Navigate directly to /profile"],
+    "expected": "The visitor is sent to the sign-in page; no profile details are rendered or fetched"
+  },
+  {
+    "id": "TC-04",
+    "ac": ["AC-2"],
+    "title": "Details shown for an email/password account with name formatting",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Signed in as a test email/password student whose stored full name is 'jANE o'neil-smith', university New York University, account created in Nov 2026",
+    "steps": ["Open /profile", "Compare the name with the home page greeting"],
+    "expected": "Name shown with the same capitalisation as the home greeting (e.g. 'Jane O'Neil-Smith'); initials avatar (e.g. 'JO'); email address; sign-in method 'Email and password'; university 'New York University'; 'Member since Nov 2026'"
+  },
+  {
+    "id": "TC-05",
+    "ac": ["AC-2", "AC-9"],
+    "title": "Google sign-in account shows Google method and hides Change password",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Signed in as a test account that signs in with Google (or mocked Google identity)",
+    "steps": ["Open /profile", "Look at the sign-in method and the account actions"],
+    "expected": "Sign-in method reads 'Google'; no 'Change password' action is shown; 'Sign out' is shown"
+  },
+  {
+    "id": "TC-06",
+    "ac": ["AC-3"],
+    "title": "School and program not set shows 'Not set' with a way to set them",
+    "type": "Functional",
+    "priority": "Medium",
+    "preconditions": "Signed in as a test student with no nyu_school / nyu_program saved",
+    "steps": ["Open /profile", "Find the NYU school and program fields"],
+    "expected": "Both show 'Not set' and a control to set them (edit / select) is available"
+  },
+  {
+    "id": "TC-07",
+    "ac": ["AC-3"],
+    "title": "School and program saved in subjects dialog are shown on profile",
+    "type": "Functional",
+    "priority": "Medium",
+    "preconditions": "Signed in as a test student",
+    "steps": [
+      "Open the subjects dialog ('My subjects') and choose a school (e.g. Tandon School of Engineering) and a program, save",
+      "Open /profile"
+    ],
+    "expected": "Profile shows the same school and program chosen in the subjects dialog"
+  },
+  {
+    "id": "TC-08",
+    "ac": ["AC-4"],
+    "title": "Plan and weekly AI summary usage with link to Plans",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Signed in as a Free-plan test student who has generated a known number of AI summaries this week (e.g. 2)",
+    "steps": [
+      "Open /profile",
+      "Compare plan and usage with /plans",
+      "Click the Plans link"
+    ],
+    "expected": "Shows 'Free' and '2 of <Free limit>' summaries used this week matching /plans; the link opens /plans. (Repeat with a Pro test account: shows 'Pro' and the Pro limit)"
+  },
+  {
+    "id": "TC-09",
+    "ac": ["AC-5"],
+    "title": "Enrolled classes listed with count and links",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Signed in as a test student enrolled in 3 classes",
+    "steps": [
+      "Open /profile",
+      "Check the classes section",
+      "Click one class",
+      "Go back and click the dashboard link"
+    ],
+    "expected": "Count '3' shown; each class shows code + subject; clicking a class opens that class page; the dashboard link opens the dashboard"
+  },
+  {
+    "id": "TC-10",
+    "ac": ["AC-5"],
+    "title": "No classes shows empty state linking to My subjects",
+    "type": "Functional",
+    "priority": "Medium",
+    "preconditions": "Signed in as a test student with no enrollments",
+    "steps": ["Open /profile", "Click the 'My subjects' link in the classes section"],
+    "expected": "Empty state shown (0 classes) with a 'My subjects' link that opens the subjects dialog/page"
+  },
+  {
+    "id": "TC-11",
+    "ac": ["AC-6"],
+    "title": "Reminders status and theme are shown and accurate",
+    "type": "Functional",
+    "priority": "Medium",
+    "preconditions": "Signed in as a test student; reminders off on this device; theme Light",
+    "steps": [
+      "Open /profile and read reminders and theme status",
+      "Click the reminders link",
+      "Turn reminders on for this device (grant notification permission in the test browser), switch theme to Dark",
+      "Reopen /profile"
+    ],
+    "expected": "Initially shows reminders Off and theme Light; the link goes to the Reminders card; after changes shows reminders On and theme Dark"
+  },
+  {
+    "id": "TC-12",
+    "ac": ["AC-7"],
+    "title": "Edit full name happy path propagates to header, home and dashboard",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Signed in as a test student named 'Test Student'",
+    "steps": [
+      "Open /profile and edit the full name",
+      "Change it to '  alex rivera  ' and click Save",
+      "Check the header/account menu without reloading",
+      "Open home and the dashboard",
+      "Reload /profile"
+    ],
+    "expected": "Toast 'Profile saved'; name stored trimmed and shown formatted ('Alex Rivera') on profile, header, home greeting and dashboard; persists after reload"
+  },
+  {
+    "id": "TC-13",
+    "ac": ["AC-7"],
+    "title": "Name validation: Save disabled when unchanged, empty, whitespace-only or over 100 chars",
+    "type": "Edge case",
+    "priority": "High",
+    "preconditions": "Signed in as a test student on /profile",
+    "steps": [
+      "Open name edit without changing it",
+      "Clear the field",
+      "Enter only spaces",
+      "Enter 101 characters",
+      "Enter exactly 100 characters",
+      "Enter 1 character"
+    ],
+    "expected": "Save disabled for unchanged, empty, whitespace-only and 101 characters (with a clear hint where invalid); Save enabled for 100 and 1 characters"
+  },
+  {
+    "id": "TC-14",
+    "ac": ["AC-7"],
+    "title": "Name save error shows a clear message",
+    "type": "Error handling",
+    "priority": "Medium",
+    "preconditions": "Signed in as a test student; the profile update request is made to fail (offline mode or mocked Supabase error)",
+    "steps": ["Edit the name to a valid new value", "Click Save"],
+    "expected": "A clear error message/toast is shown; no 'Profile saved' toast; the previous name remains shown everywhere and the field keeps the typed value for retry"
+  },
+  {
+    "id": "TC-15",
+    "ac": ["AC-8"],
+    "title": "Edit school and program on profile is reflected in the subjects dialog",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Signed in as a test student with school A / program X saved",
+    "steps": [
+      "Open /profile and edit school and program",
+      "Check the lists offered match the subjects dialog lists",
+      "Choose school B and a program of school B, save",
+      "Open the subjects dialog"
+    ],
+    "expected": "Same school/program lists as the subjects dialog (program list depends on school); profile shows B and the new program after saving; the subjects dialog opens with B and the new program preselected"
+  },
+  {
+    "id": "TC-16",
+    "ac": ["AC-9"],
+    "title": "Change password for email account sends reset email and shows message",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Signed in as a test email/password student; password-reset call mocked or sent to a test mailbox",
+    "steps": ["Open /profile", "Click 'Change password'"],
+    "expected": "The existing password-reset email flow is triggered for the student's email; message 'We've emailed you a link to change your password' is shown"
+  },
+  {
+    "id": "TC-17",
+    "ac": ["AC-9"],
+    "title": "Sign out from profile page",
+    "type": "Functional",
+    "priority": "High",
+    "preconditions": "Signed in as a test student on /profile",
+    "steps": ["Click 'Sign out'", "Navigate to /profile again"],
+    "expected": "Session ends and the user lands where the menu's Sign out sends them; revisiting /profile redirects to sign in"
+  },
+  {
+    "id": "TC-18",
+    "ac": ["AC-10"],
+    "title": "Only own data is fetched and edited",
+    "type": "Security",
+    "priority": "High",
+    "preconditions": "Two test accounts A and B with different names, classes and school/program",
+    "steps": [
+      "Sign in as A, open /profile with the network panel recording",
+      "Inspect profile/enrollment/usage requests and responses",
+      "Attempt to update B's profiles row via the Supabase client using A's session (B's id)",
+      "Sign out, sign in as B, open /profile"
+    ],
+    "expected": "A's page and responses contain only A's data, requests are scoped to A's user id; the update of B's row is rejected/affects 0 rows (RLS); B sees only B's unchanged data"
+  },
+  {
+    "id": "TC-19",
+    "ac": ["AC-11"],
+    "title": "Light/dark, 390 px layout, keyboard and screen reader",
+    "type": "Accessibility",
+    "priority": "Medium",
+    "preconditions": "Signed in as a test student with classes and school/program set",
+    "steps": [
+      "Open /profile in Light and in Dark theme at 1280 px",
+      "Open at 390 px width and scroll the whole page",
+      "Tab through all controls; edit and save the name with keyboard only",
+      "Inspect headings and form labels (accessibility tree / screen reader)"
+    ],
+    "expected": "Readable contrast in both themes; no horizontal scroll at 390 px; all links/buttons reachable with visible focus and usable by keyboard; page has a heading hierarchy ('Your profile' h1) and every editable field has a label"
+  },
+  {
+    "id": "TC-20",
+    "ac": ["AC-11"],
+    "title": "Regression: header, home, dashboard, subjects dialog; typecheck, tests and build",
+    "type": "Regression",
+    "priority": "High",
+    "preconditions": "Built branch; signed in as a test student",
+    "steps": [
+      "Run bun run typecheck, unit tests and bun run build",
+      "Use the header account menu (Reminders, Sign out, theme toggle)",
+      "Open home (greeting), dashboard (classes), and the subjects dialog (enrol/unenrol, school/program save)"
+    ],
+    "expected": "Typecheck, unit tests and build pass; header, home, dashboard and subjects dialog behave as before with no console errors"
+  }
+]
