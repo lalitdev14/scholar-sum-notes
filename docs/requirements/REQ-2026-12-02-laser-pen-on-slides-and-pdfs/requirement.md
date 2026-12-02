@@ -136,3 +136,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-02T15:27:54Z | Requirement analyst | Requirement created | Laser pen on slides and PDFs |
 | 2026-12-02T15:27:54Z | Requirement analyst | Requirement ready for build | 8 ACs; temporary fading laser in notebook + slides viewer |
 | 2026-12-02T15:27:54Z | Product owner | Steps 3-5 waived | Develop and raise PR directly (standing instruction) |
+| 2026-12-02T15:35:05Z | Developer | Build complete | Laser tool in notebook + slides viewer (LaserOverlay, src/lib/laser.ts + 12 tests); typecheck, tests, build pass; Playwright evidence dev-laser.png |
