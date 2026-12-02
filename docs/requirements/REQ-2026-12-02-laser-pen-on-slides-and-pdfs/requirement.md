@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-02-laser-pen-on-slides-and-pdfs            |
-| Status       | Ready for build   |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-02          |
 | Branch       | `claude/laser-pen` |
@@ -74,6 +74,38 @@ anything while working on slides or PDFs**.
 ## 7. Build summary (developer)
 
 What was changed and how each acceptance criterion is met.
+
+**Files**: `src/lib/laser.ts` (+ `laser.test.ts`, 12 tests), new `src/components/LaserOverlay.tsx`,
+`src/components/HandwritingNotebook.tsx`, `src/components/LectureSlideViewer.tsx`. No new dependency.
+
+- **AC-1**: Handwriting toolbar gets a **Laser** tool (Crosshair icon) after Pen / Highlighter /
+  Eraser / Move; the Slides viewer gets a laser toggle in the zoom pill. Both: `aria-label="Laser
+  pointer"`, tooltip "Laser pointer (L)", `aria-pressed`. The viewer is the same component in the
+  full-screen notebook's slides panel, so the toggle is there too.
+- **AC-2**: `LaserOverlay` is a transparent `<canvas>` over the page/slide that draws a smooth
+  (quadratic-midpoint) glowing trail with timestamped points. A stroke stays fully visible while
+  held and for 0.2 s after the last movement, then fades over 1 s (gone ~1.2 s after it stops).
+  Each stroke has its own clock, so several strokes fade independently.
+- **AC-3**: The laser never creates a `Stroke`: in the notebook, laser pointers only feed the
+  overlay (no `drawingRef`, no `updatePage`, so no save, PDF export, conversion, offline draft or
+  undo entry). The overlay is unmounted when the tool is off. Verified: page strokes 1 → 1.
+- **AC-4**: Pressure ignored. Notebook: existing palm rejection, pen-wins and two-finger
+  pinch/pan untouched (a second finger cancels the trail); with the laser a single finger points
+  even after a pencil was used. Viewer: pointer events on the slide area forward to the overlay
+  (mouse button / pen / one finger); a second finger ends the trail and the existing pinch zoom
+  works (now also pans with two fingers); wheel and ⌘-scroll unchanged. Mouse/pen hover shows the dot.
+- **AC-5**: Red (default), green, violet, yellow radios (`aria-label="Laser colour …"`) appear when
+  the laser is on; stored in `localStorage["lectureloop:laser-color"]` and shared live between the
+  notebook and the viewer.
+- **AC-6**: `useLaserHotkey`: `L` toggles, `Esc` turns off (capture phase, so Esc doesn't also exit
+  full screen), ignored in inputs/textareas/contenteditable or with modifiers. Keys go to the laser
+  last used/focused (slides inside full screen win). Turning off restores the previous notebook tool.
+- **AC-7**: rAF loop only while something is visible; DPR-sized canvas. Reduced motion: no glow
+  pulse, trail removed 0.35 s after it stops with an 80 ms fade.
+- **AC-8**: Checked at 1280 light and 390 dark in Playwright against a production build with a
+  mocked backend (`evidence/dev-laser.png`, `evidence/dev-laser-slides.png`): trail visible, gone
+  after ~1.2 s, strokes unchanged, Esc restores Pen, L toggles viewer, colour stored, no page
+  errors. `bun run typecheck`, `bun test src` (265 pass), `bun run build` and prettier pass.
 
 ## 8. Test summary (tester)
 
