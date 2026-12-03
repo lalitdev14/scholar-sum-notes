@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Crosshair,
   ExternalLink,
   Loader2,
   Maximize2,
@@ -27,6 +28,14 @@ import { isOffline } from "@/lib/offline/session";
 import { NeedsInternet } from "@/components/OfflineStatus";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  LaserColorRadios,
+  LaserOverlay,
+  useLaserColor,
+  useLaserHotkey,
+  useLaserPointer,
+  type LaserOverlayHandle,
+} from "@/components/LaserOverlay";
 
 type LectureSlideViewerProps = {
   slideId: string;
@@ -57,6 +66,18 @@ export function LectureSlideViewer({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [scale, setScale] = useState(1);
+  /** Laser pointer over the slide (never saved; see LaserOverlay). */
+  const [laser, setLaser] = useState(false);
+  const [laserColor, setLaserColor] = useLaserColor();
+  const laserRef = useRef<LaserOverlayHandle>(null);
+  const slideAreaRef = useRef<HTMLDivElement>(null);
+  useLaserPointer(slideAreaRef, laserRef, laser);
+  useLaserHotkey(
+    topRef,
+    laser,
+    () => setLaser((on) => !on),
+    () => setLaser(false),
+  );
   /** Zoom on top of "fit to the box" (1 = whole slide visible). */
   const [zoom, setZoom] = useState(1);
   const pdfDocRef = useRef<{
@@ -293,21 +314,33 @@ export function LectureSlideViewer({
   // ⌘/Ctrl + scroll (and trackpad pinch) and two-finger pinch on a touch screen.
   useEffect(() => {
     const els = [pdfScrollRef.current, frameRef.current].filter(Boolean) as HTMLElement[];
-    let pinch: { d: number; z: number } | null = null;
+    let pinch: { d: number; z: number; x: number; y: number } | null = null;
     const dist = (t: TouchList) =>
       Math.hypot(t[0]!.clientX - t[1]!.clientX, t[0]!.clientY - t[1]!.clientY);
+    const mid = (t: TouchList) => ({
+      x: (t[0]!.clientX + t[1]!.clientX) / 2,
+      y: (t[0]!.clientY + t[1]!.clientY) / 2,
+    });
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       zoomToRef.current(zoomRef.current * Math.exp(-e.deltaY * 0.01));
     };
     const onStart = (e: TouchEvent) => {
-      if (e.touches.length === 2) pinch = { d: dist(e.touches), z: zoomRef.current };
+      if (e.touches.length === 2)
+        pinch = { d: dist(e.touches), z: zoomRef.current, ...mid(e.touches) };
     };
     const onMove = (e: TouchEvent) => {
       if (!pinch || e.touches.length !== 2) return;
       e.preventDefault();
       zoomToRef.current((pinch.z * dist(e.touches)) / pinch.d);
+      // Two fingers also pan (the page itself can't scroll natively, e.g. with the laser on).
+      const m = mid(e.touches);
+      const box = e.currentTarget as HTMLElement;
+      box.scrollLeft -= m.x - pinch.x;
+      box.scrollTop -= m.y - pinch.y;
+      pinch.x = m.x;
+      pinch.y = m.y;
     };
     const onEnd = (e: TouchEvent) => {
       if (e.touches.length < 2) pinch = null;
@@ -556,7 +589,16 @@ export function LectureSlideViewer({
   return (
     <div ref={topRef} className="flex min-h-0 min-w-0 flex-1 flex-col scroll-mt-24">
       {/* Slide area: fills the card on desktop, fixed height on small screens. */}
-      <div className="relative h-[60vh] min-h-[320px] overflow-hidden rounded-lg border border-border bg-muted lg:h-auto lg:min-h-[240px] lg:flex-1">
+      <div
+        ref={slideAreaRef}
+        className={cn(
+          "relative h-[60vh] min-h-[320px] overflow-hidden rounded-lg border border-border bg-muted lg:h-auto lg:min-h-[240px] lg:flex-1",
+          // Laser: one finger points instead of scrolling; no text selection while pointing.
+          laser &&
+            "cursor-none select-none [&_[data-no-laser]]:cursor-auto [&_[data-slide-scroll]]:touch-none",
+        )}
+        data-laser={laser || undefined}
+      >
         {loading && (
           <p className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">
             Opening slides…
@@ -574,6 +616,7 @@ export function LectureSlideViewer({
           <div
             aria-label={`Lecture slides: ${fileName}`}
             ref={pdfScrollRef}
+            data-slide-scroll
             className="h-full w-full overflow-auto overscroll-contain p-3"
           >
             {pdfReady > 0 &&
@@ -591,6 +634,7 @@ export function LectureSlideViewer({
         )}
         <div
           ref={frameRef}
+          data-slide-scroll
           className={cn(
             "absolute inset-0 overflow-auto p-3",
             zoom <= 1 && "grid place-items-center",
@@ -613,9 +657,11 @@ export function LectureSlideViewer({
             />
           </div>
         </div>
+        {ready && laser && <LaserOverlay ref={laserRef} color={laserColor} />}
         {ready && !isPdf && copyStatus !== "idle" && (
           <p
             role="status"
+            data-no-laser
             className="absolute left-2 top-2 z-10 flex items-center gap-1.5 rounded-full border border-border bg-background/90 px-2.5 py-1 text-xs text-muted-foreground shadow-sm backdrop-blur"
             title={
               copyStatus === "preparing"
@@ -638,6 +684,7 @@ export function LectureSlideViewer({
             className="absolute bottom-2 left-2 z-10 flex items-center gap-0.5 rounded-lg border border-border bg-background/90 p-0.5 shadow-sm backdrop-blur"
             role="group"
             aria-label="Slide zoom"
+            data-no-laser
           >
             <Button
               type="button"
@@ -685,12 +732,27 @@ export function LectureSlideViewer({
                 <Maximize2 className="h-4 w-4" />
               </Button>
             )}
+            <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
+            <Button
+              type="button"
+              size="icon"
+              variant={laser ? "default" : "ghost"}
+              className="h-7 w-7"
+              onClick={() => setLaser((on) => !on)}
+              aria-pressed={laser}
+              aria-label="Laser pointer"
+              title="Laser pointer (L)"
+            >
+              <Crosshair className="h-4 w-4" />
+            </Button>
+            {laser && <LaserColorRadios value={laserColor} onChange={setLaserColor} size="sm" />}
           </div>
         )}
         {ready && overviewOpen && (
           <div
             role="dialog"
             aria-label="AI slide overview"
+            data-no-laser
             className="absolute right-3 top-3 z-10 max-h-[calc(100%-1.5rem)] w-[min(20rem,calc(100%-1.5rem))] overflow-y-auto rounded-lg border border-border bg-background/95 p-3 pr-9 text-xs shadow-lg backdrop-blur-md"
           >
             <Button
@@ -733,6 +795,7 @@ export function LectureSlideViewer({
         {ready && bookmarksOpen && (
           <div
             id="slide-bookmarks"
+            data-no-laser
             className="absolute inset-x-3 bottom-3 z-20 max-h-[min(18rem,calc(100%-1.5rem))] overflow-y-auto rounded-lg border border-border bg-background/95 p-3 pt-2 shadow-lg backdrop-blur-md"
           >
             <div className="mb-2 flex items-center justify-between">

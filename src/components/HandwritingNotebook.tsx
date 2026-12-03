@@ -12,6 +12,7 @@ import {
   BookPlus,
   ChevronLeft,
   ChevronRight,
+  Crosshair,
   FileDown,
   Eraser,
   Expand,
@@ -49,6 +50,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  LaserColorRadios,
+  LaserOverlay,
+  useLaserColor,
+  useLaserHotkey,
+  type LaserOverlayHandle,
+} from "@/components/LaserOverlay";
 
 /* ------------------------------------------------------------------ model */
 
@@ -64,7 +72,8 @@ const GROW_MARGIN = 140;
 const GROW_STEP = 500;
 
 export type Paper = "blank" | "lined" | "grid" | "dotted";
-type Tool = "pen" | "highlighter" | "eraser" | "hand";
+/** `laser` is a pointer only: its trail is never a stroke (not saved, exported or undone). */
+type Tool = "pen" | "highlighter" | "eraser" | "hand" | "laser";
 
 /** One ink stroke. `pts` is a flat list of x, y, pressure (page units, pressure 0..1). */
 export type Stroke = { tool: "pen" | "highlighter"; color: string; size: number; pts: number[] };
@@ -361,6 +370,22 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
   const [pages, setPages] = useState<Page[]>(() => [blankPage()]);
   const [index, setIndex] = useState(0);
   const [tool, setTool] = useState<Tool>("pen");
+  /** The tool to go back to when the laser is turned off. */
+  const prevToolRef = useRef<Exclude<Tool, "laser">>("pen");
+  const laserRef = useRef<LaserOverlayHandle>(null);
+  const [laserColor, setLaserColor] = useLaserColor();
+  const notebookRef = useRef<HTMLDivElement>(null);
+  const chooseTool = (t: Tool) => {
+    if (t !== "laser") prevToolRef.current = t;
+    setTool(t);
+  };
+  const laserOff = () => setTool((t) => (t === "laser" ? prevToolRef.current : t));
+  useLaserHotkey(
+    notebookRef,
+    tool === "laser",
+    () => (tool === "laser" ? laserOff() : chooseTool("laser")),
+    laserOff,
+  );
   const [inkColor, setInkColor] = useState(INK[0]!);
   const [hlColor, setHlColor] = useState(HIGHLIGHT[0]!);
   const [sizeIdx, setSizeIdx] = useState(1);
@@ -704,6 +729,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
         drawingRef.current = null;
         drawPtrRef.current = null;
         erasingRef.current = false;
+        laserRef.current?.cancel();
       } else if (drawing) return;
       rejectTouches();
     } else if (e.pointerType === "touch") {
@@ -723,6 +749,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
           drawingRef.current = null;
           drawPtrRef.current = null;
           erasingRef.current = false;
+          laserRef.current?.cancel();
         }
         panRef.current = null;
         const [a, b] = [...touchesRef.current.values()] as [
@@ -754,11 +781,18 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
     } catch {
       /* pointer already gone */
     }
-    // Once a stylus is used, a finger pans instead of drawing. The hand tool always pans.
-    if ((e.pointerType === "touch" && penSeenRef.current) || tool === "hand") {
+    // Once a stylus is used, a finger pans instead of drawing (except with the laser, which
+    // leaves no ink). The hand tool always pans.
+    if ((e.pointerType === "touch" && penSeenRef.current && tool !== "laser") || tool === "hand") {
       panRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
       if (e.pointerType === "touch")
         swipeRef.current = { x: e.clientX, y: e.clientY, dist: 0, t: Date.now(), fingers: 1 };
+      return;
+    }
+    if (tool === "laser") {
+      // Laser: only the overlay draws; nothing touches the page, its strokes or undo.
+      drawPtrRef.current = { id: e.pointerId, type: e.pointerType };
+      laserRef.current?.down(e.pointerId, e);
       return;
     }
     const [x, y] = toPage(e);
@@ -804,6 +838,18 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
       panRef.current = { id: pan.id, x: e.clientX, y: e.clientY };
       return;
     }
+    if (tool === "laser") {
+      if (drawPtrRef.current?.id === e.pointerId) {
+        const evs =
+          typeof e.nativeEvent.getCoalescedEvents === "function"
+            ? e.nativeEvent.getCoalescedEvents()
+            : [];
+        laserRef.current?.move(e.pointerId, evs.length ? evs : [e]);
+      } else if (!drawPtrRef.current && e.pointerType !== "touch") {
+        laserRef.current?.hover(e); // mouse/pen hovering: show where the laser points
+      }
+      return;
+    }
     const d = drawingRef.current;
     // Only the pointer that started the stroke adds to it (a resting palm never does).
     if (!d || drawPtrRef.current?.id !== e.pointerId) return;
@@ -843,6 +889,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
     if (drawPtrRef.current?.id !== e.pointerId) return;
     if (drawPtrRef.current.type === "pen") penUpAtRef.current = Date.now();
     drawPtrRef.current = null;
+    laserRef.current?.up(e.pointerId);
     const d = drawingRef.current;
     drawingRef.current = null;
     erasingRef.current = false;
@@ -1360,6 +1407,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
         // No text selection / iOS callout around the page (it would grab the pen).
         "select-none [-webkit-touch-callout:none] [&_input]:select-text",
       )}
+      ref={notebookRef}
       data-testid="notebook"
       data-fullscreen={fullscreen || undefined}
       role={fullscreen ? "dialog" : undefined}
@@ -1406,6 +1454,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
               ["highlighter", Highlighter, "Highlighter"],
               ["eraser", Eraser, "Eraser"],
               ["hand", Hand, "Move"],
+              ["laser", Crosshair, "Laser"],
             ] as const
           ).map(([t, Icon, label]) => (
             <Button
@@ -1414,9 +1463,9 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
               size="sm"
               variant={tool === t ? "default" : "ghost"}
               aria-pressed={tool === t}
-              aria-label={label}
-              title={label}
-              onClick={() => setTool(t)}
+              aria-label={t === "laser" ? "Laser pointer" : label}
+              title={t === "laser" ? "Laser pointer (L)" : label}
+              onClick={() => (t === "laser" && tool === "laser" ? laserOff() : chooseTool(t))}
               className="h-8 gap-1.5 px-2"
             >
               <Icon className="h-4 w-4" />
@@ -1452,6 +1501,12 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
                 </PopoverContent>
               </Popover>
               <div className="hidden items-center gap-0.5 @min-[62rem]:flex">{sizeRadios()}</div>
+            </>
+          )}
+          {tool === "laser" && (
+            <>
+              <span className="mx-0.5 h-6 w-px bg-border" aria-hidden />
+              <LaserColorRadios value={laserColor} onChange={setLaserColor} size="sm" />
             </>
           )}
           <span className="mx-0.5 h-6 w-px bg-border" aria-hidden />
@@ -1682,6 +1737,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
               onPointerUp={onUp}
               onPointerCancel={onUp}
               onLostPointerCapture={onUp}
+              onPointerLeave={() => laserRef.current?.hideHover()}
               className={cn(
                 "block w-full touch-none select-none rounded-lg border border-border bg-white shadow-sm",
                 fullscreen && "h-full",
@@ -1689,11 +1745,14 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
                   ? "cursor-cell"
                   : tool === "hand"
                     ? "cursor-grab active:cursor-grabbing"
-                    : "cursor-crosshair",
+                    : tool === "laser"
+                      ? "cursor-none"
+                      : "cursor-crosshair",
               )}
               style={fullscreen ? undefined : { aspectRatio: `${PAGE_W} / ${PAGE_H}` }}
               aria-label={`Handwriting page ${index + 1} of ${pages.length}`}
             />
+            {tool === "laser" && <LaserOverlay ref={laserRef} color={laserColor} />}
             {scrollInfo && (
               // Where you are on a long page.
               <div
