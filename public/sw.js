@@ -228,15 +228,41 @@ self.addEventListener("push", (event) => {
     data = { title: event.data ? event.data.text() : "" };
   }
   const title = data.title || "LectureLoop reminder";
-  const options = {
-    body: data.body || "",
-    icon: "/icons/icon-192.png",
-    badge: "/icons/badge-96.png",
-    tag: data.tag || undefined,
-    renotify: !!data.tag,
-    data: { url: typeof data.url === "string" ? data.url : "/" },
-  };
-  event.waitUntil(self.registration.showNotification(title, options));
+  const tag = typeof data.tag === "string" && data.tag ? data.tag : undefined;
+  const meetingKey = typeof data.meetingKey === "string" && data.meetingKey ? data.meetingKey : "";
+  event.waitUntil(
+    (async () => {
+      // Tags are unique per reminder (REQ-2026-12-01-push-notifications-show-every-time), so a
+      // new one always shows a banner. If this exact tag is already on screen (the same reminder
+      // sent again), replace it and alert again with renotify.
+      let reused = false;
+      try {
+        const open = await self.registration.getNotifications();
+        for (const n of open) {
+          const sameTag = !!tag && n.tag === tag;
+          if (sameTag) reused = true;
+          // Only one notification per class meeting stays on screen: the 5-minute reminder
+          // closes the 15-minute one.
+          else if (meetingKey && n.data && n.data.meetingKey === meetingKey) n.close();
+        }
+      } catch {
+        /* getNotifications unsupported: just show it */
+      }
+      const options = {
+        body: data.body || "",
+        icon: "/icons/icon-192.png",
+        badge: "/icons/badge-96.png",
+        tag,
+        renotify: reused,
+        timestamp: Date.now(),
+        data: {
+          url: typeof data.url === "string" ? data.url : "/",
+          meetingKey: meetingKey || undefined,
+        },
+      };
+      await self.registration.showNotification(title, options);
+    })(),
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {

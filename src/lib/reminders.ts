@@ -53,9 +53,18 @@ export type PushPayload = {
   body: string;
   /** Path to open when the notification is clicked. */
   url: string;
-  /** Replaces an earlier notification for the same event (the 5-min one replaces the 15-min). */
+  /**
+   * Notification tag. Unique per reminder (class + start + offset) and per test press, so each
+   * one shows a new banner (macOS Chrome silently replaces a notification with the same tag).
+   * Repeated sends of the same reminder share it, so they never stack.
+   */
   tag: string;
   kind: ReminderKind | "test";
+  /**
+   * Groups the notifications of one class meeting (both offsets): the service worker closes
+   * an older one with the same key before showing the next (REQ-2026-12-01-push-notifications-show-every-time).
+   */
+  meetingKey?: string;
 };
 
 export type DueReminder = {
@@ -148,6 +157,16 @@ export function reminderKey(
   return `${r.userId}|${r.kind}|${r.refId}|${new Date(r.startsAt).toISOString()}|${r.offsetMin}`;
 }
 
+/** Groups both reminders of one class meeting (same class, same start). */
+export function classMeetingKey(classId: string, startsAt: string) {
+  return `class:${classId}:${new Date(startsAt).toISOString()}`;
+}
+
+/** Notification tag of one reminder: the meeting plus the offset (15 and 5 differ). */
+export function classReminderTag(classId: string, startsAt: string, offsetMin: number) {
+  return `${classMeetingKey(classId, startsAt)}:${offsetMin}`;
+}
+
 /**
  * All reminders due at `now`, for every student in the input whose classes toggle is on (no
  * settings = on). Each reminder appears once (deduplicated by key).
@@ -181,8 +200,9 @@ export function computeDueReminders(input: {
             title: classReminderText(cls.subject, cls.code, start, offsetMin),
             body: "Tap to open your notes for this class.",
             url: `/class/${cls.classId}`,
-            tag: `class:${cls.classId}:${startsAt}`,
+            tag: classReminderTag(cls.classId, startsAt, offsetMin),
             kind: "class",
+            meetingKey: classMeetingKey(cls.classId, startsAt),
           },
         });
       }
@@ -194,13 +214,13 @@ export function computeDueReminders(input: {
   );
 }
 
-/** The payload of "Send test notification". */
-export function testPayload(): PushPayload {
+/** The payload of "Send test notification"; a unique tag, so every press shows a banner. */
+export function testPayload(now: Date = new Date()): PushPayload {
   return {
     title: "LectureLoop reminders are on",
     body: "This is a test. You'll get a reminder 15 and 5 minutes before each class.",
     url: "/",
-    tag: "test",
+    tag: `test:${now.getTime()}:${Math.random().toString(36).slice(2, 8)}`,
     kind: "test",
   };
 }

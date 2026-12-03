@@ -6,6 +6,7 @@ import {
   formatClockTime,
   isReminderDue,
   reminderKey,
+  testPayload,
   type ReminderClass,
 } from "@/lib/reminders";
 
@@ -182,6 +183,40 @@ describe("dedupe keys", () => {
         offsetMin: 5,
       }),
     ).toBe("u|class|c|2026-11-30T21:00:00.000Z|5");
+  });
+});
+
+describe("notification tags (show every time)", () => {
+  test("15- and 5-minute reminders of one meeting have different tags but one meetingKey", () => {
+    const r15 = due([psych], "2026-11-30T14:15:00Z")[0]!;
+    const r5 = due([psych], "2026-11-30T14:25:00Z")[0]!;
+    expect(r15.payload.tag).toBe("class:c-psych:2026-11-30T14:30:00.000Z:15");
+    expect(r5.payload.tag).toBe("class:c-psych:2026-11-30T14:30:00.000Z:5");
+    expect(r15.payload.meetingKey).toBe("class:c-psych:2026-11-30T14:30:00.000Z");
+    expect(r5.payload.meetingKey).toBe(r15.payload.meetingKey);
+  });
+
+  test("repeated sends of the same reminder share a tag", () => {
+    const a = due([psych], "2026-11-30T14:15:00Z")[0]!;
+    const b = due([psych], "2026-11-30T14:16:00Z")[0]!;
+    expect(a.payload.tag).toBe(b.payload.tag);
+  });
+
+  test("other meetings and classes get other meeting keys", () => {
+    const mon = due([psych], "2026-11-30T14:15:00Z")[0]!;
+    const wed = due([psych], "2026-12-02T14:15:00Z")[0]!;
+    const other = due([{ ...psych, classId: "c-other" }], "2026-11-30T14:15:00Z")[0]!;
+    expect(wed.payload.meetingKey).not.toBe(mon.payload.meetingKey);
+    expect(other.payload.meetingKey).not.toBe(mon.payload.meetingKey);
+  });
+
+  test("every test notification has a unique tag", () => {
+    const t = at("2026-12-01T10:00:00Z");
+    const tags = new Set([testPayload(t).tag, testPayload(t).tag, testPayload().tag]);
+    expect(tags.size).toBe(3);
+    for (const tag of tags) expect(tag).toMatch(/^test:\d+:/);
+    expect(testPayload(t).tag.startsWith(`test:${t.getTime()}:`)).toBe(true);
+    expect(testPayload(t).meetingKey).toBeUndefined();
   });
 });
 
