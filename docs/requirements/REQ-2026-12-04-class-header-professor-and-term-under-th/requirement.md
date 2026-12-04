@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-04-class-header-professor-and-term-under-th            |
-| Status       | Ready for build   |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-04          |
 | Branch       | `claude/header-meta-below` |
@@ -41,6 +41,27 @@ wants the **faculty (professor) name and semester moved below the subject name**
 
 What was changed and how each acceptance criterion is met.
 
+Changed `src/routes/_authenticated/class.$classId.tsx` only (the `ClassTimer` component is unchanged;
+only the classes passed to it changed). The title block is now a column: the `<h1>` on its own line,
+then a wrapping row (`data-testid="class-header-meta"`) with professor · term, the class-times
+button and the class timer.
+
+- **AC-1:** `<h1>` holds only the subject (`text-xl sm:text-2xl`, `leading-tight`), beside the Dashboard button.
+- **AC-2:** line 2 is `👤 professor · term`, `🗓 Your times · …` (same small muted style), then the timer
+  inline (`flex-wrap`, so it wraps under on narrow widths). Row items are top-aligned with a 28 px
+  min height on `sm+` so the text, the times button and the timer's digits share a centre line.
+- **AC-3:** the header outer element is unchanged (Summarize right-aligned on desktop). Measured
+  with Playwright at 1280 px: header 64 px tall during class vs 66 px before; with no class times
+  60 px (before 32 px, since everything was on one line then, but still below the 66 px class-time
+  layout). At 390 px: 151 px vs 154 px before, no horizontal overflow, no page errors.
+- **AC-4:** the header element keeps `style={classTransitionStyle(classId)}` and
+  `data-class-morph="header"`, so the card → page morph still targets it.
+- **AC-5:** light/dark screenshots checked; `bun run typecheck`, `bun test src` (288 pass),
+  `bun run build`, prettier and eslint pass.
+
+Evidence: `evidence/dev-header-{desktop,mobile}-{light,dark}.png`,
+`evidence/dev-header-{desktop,mobile}-light-no-times.png`.
+
 ## 8. Test summary (tester)
 
 | Total | Pass | Fail | Blocked | Evidence             |
@@ -70,3 +91,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-04T20:26:33Z | Requirement analyst | Requirement created | Class header: professor and term under the title |
 | 2026-12-04T20:26:52Z | Requirement analyst | Requirement ready for build | 5 ACs; header layout |
 | 2026-12-04T20:26:52Z | Product owner | Steps 3-5 waived | Develop and raise PR directly (standing instruction) |
+| 2026-12-04T20:31:09Z | Developer | Build complete | Header: subject on line 1; professor, term, times and timer on line 2 (wraps). 1280px header 64px (was 66). typecheck/tests/build pass; 6 screenshots in evidence/ |
