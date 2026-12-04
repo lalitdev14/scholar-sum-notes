@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-04-class-timer-uses-flip-digits            |
-| Status       | Ready for build   |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-04          |
 | Branch       | `claude/timer-flip` |
@@ -46,7 +46,25 @@ default used on home; update `src/components/ClassTimer.tsx`. Reuse `countdownPa
 
 ## 7. Build summary (developer)
 
-What was changed and how each acceptance criterion is met.
+Commit `67f5b9c` on `claude/timer-flip`.
+
+- `src/components/SplitFlap.tsx`: new `size="sm"` variant (16×22 px flaps, 15 px digits, 2 px gap,
+  3 px radius) and `alert` prop (red digits), both as extra classes (`ll-sm`, `ll-alert`) on top of
+  the existing CSS. Default size/CSS unchanged, so the home Next lecture card looks identical.
+- `src/components/ClassTimer.tsx`: renders the countdown with `countdownParts` (same as the home card)
+  as compact flaps. `src/lib/class-timer.ts`: "before" state gains `when` ("Mon 4:55 pm"); unit test added.
+
+| AC | How it is met |
+| --- | --- |
+| AC-1 | During class: flaps MM:SS under an hour (HH:MM:SS otherwise) + small "left" label + existing progress bar; `FlapDigit` flips only changed digits. |
+| AC-2 | Before: days flaps + "day(s)" from 24 h on, then HH:MM:SS flaps, label "Next: Mon 4:55 pm". |
+| AC-3 | Current time stays as small plain text with the clock icon; no times → clock + "Set class times", no flaps (ended → "No more classes this term", no flaps). |
+| AC-4 | Compact flaps (22 px tall) fit the header row at 1280 px; at 390 px the timer is on its own line (clock, then flaps wrap below; no overflow). Last 5 min: red digits + red "left" + red bar. |
+| AC-5 | Reduced motion handled by `SplitFlap` (no flip); screen-reader live text unchanged (polite, ≤ once/min); flaps light/dark checked. |
+| AC-6 | Typecheck, `bun test src` (283 pass), build, prettier pass; Playwright check 63/63 (during/before/soon/final minute/ended/no times, 1280 + 390, light + dark) and home card `--dash` check pass. |
+
+Evidence: `evidence/dev-flip-*.png` (during desktop/mobile light/dark, before desktop-light/mobile-dark, soon,
+final minute, no times desktop/mobile, home card).
 
 ## 8. Test summary (tester)
 
@@ -77,3 +95,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-04T20:11:13Z | Requirement analyst | Requirement created | Class timer uses flip digits |
 | 2026-12-04T20:11:13Z | Requirement analyst | Requirement ready for build | 6 ACs; compact SplitFlap in class timer |
 | 2026-12-04T20:11:13Z | Product owner | Steps 3-5 waived | Develop and raise PR directly (standing instruction) |
+| 2026-12-04T20:15:52Z | Developer | Build complete | Compact SplitFlap (size sm, alert) in ClassTimer; typecheck/tests/build pass; Playwright 63/63 + home card check; evidence dev-flip-*.png |
