@@ -795,6 +795,8 @@ export function ClassSectionButton({
   termLabel,
   className,
   tone = "default",
+  open: openProp,
+  onOpenChange,
 }: {
   classId: string;
   code: string;
@@ -802,8 +804,16 @@ export function ClassSectionButton({
   termLabel?: string | null;
   className?: string;
   tone?: "default" | "quiet";
+  /** Controls the picker from outside (e.g. the class timer's "Set class times" link). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (v: boolean) => {
+    if (openProp === undefined) setOpenState(v);
+    onOpenChange?.(v);
+  };
   const offline = !useOnline();
   const { data: saved } = useMySections();
   const refresh = useRefreshSections();

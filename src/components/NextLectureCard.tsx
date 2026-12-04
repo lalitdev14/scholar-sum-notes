@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useNow } from "@/hooks/use-now";
 import { CalendarClock } from "lucide-react";
 import { SplitFlap } from "@/components/SplitFlap";
 import { useMySections } from "@/lib/class-sections";
@@ -14,22 +15,6 @@ import {
   timeLeft,
   type ScheduledClass,
 } from "@/lib/next-lecture";
-
-/** The current time, updated every second on the second (null until mounted, to keep SSR stable). */
-function useNow(): Date | null {
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const tick = () => {
-      const d = new Date();
-      setNow(d);
-      timer = setTimeout(tick, 1000 - (d.getTime() % 1000) + 5);
-    };
-    tick();
-    return () => clearTimeout(timer);
-  }, []);
-  return now;
-}
 
 type Status = "loading" | "invite" | "none" | "later" | "soon" | "now";
 

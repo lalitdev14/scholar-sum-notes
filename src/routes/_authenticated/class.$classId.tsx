@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ClassSectionButton } from "@/components/SectionPicker";
+import { ClassTimer } from "@/components/ClassTimer";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -1224,6 +1225,7 @@ function ClassPage() {
   const hasNotes = Boolean(noteToPlainText(content));
   /** The handwriting notebook has pages with ink (enables Export → Handwriting). */
   const [notebookHasInk, setNotebookHasInk] = useState(false);
+  const [sectionPickerOpen, setSectionPickerOpen] = useState(false);
   const canExportHandwriting = notebookHasInk || savedNotebooks.length > 0;
 
   // What the top Save button would save right now on the open tab.
@@ -1313,7 +1315,7 @@ function ClassPage() {
         {/* Compact one-line class header so the editor and slides get the height. It shares
             a View Transition name with the class card, so opening a class morphs the card. */}
         <div
-          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 lg:flex-nowrap"
           style={classTransitionStyle(classId)}
           data-class-morph="header"
           data-testid="class-header"
@@ -1360,11 +1362,21 @@ function ClassPage() {
                   termLabel={klass.term}
                   tone="quiet"
                   className="-ml-2 h-7 px-2 text-muted-foreground"
+                  open={sectionPickerOpen}
+                  onOpenChange={setSectionPickerOpen}
+                />
+              )}
+              {klass && (
+                <ClassTimer
+                  classId={klass.id}
+                  subject={klass.subject}
+                  onSetTimes={() => setSectionPickerOpen(true)}
+                  className="basis-full self-center sm:basis-auto"
                 />
               )}
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               size="sm"
               onClick={handleSummarize}
