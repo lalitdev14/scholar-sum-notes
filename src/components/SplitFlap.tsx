@@ -25,6 +25,14 @@ const FLAP_CSS = `
 @keyframes ll-fbot{to{transform:rotateX(0)}}
 .ll-flaps .ll-sep{color:#8a8a96;padding:0 2px}
 @media (max-width:359px){.ll-flaps{font-size:24px;gap:3px}.ll-flap{width:28px;height:40px}.ll-flap>span{line-height:40px}.ll-flap .ll-b>span,.ll-flap .ll-fb>span{transform:translateY(-20px)}}
+.ll-flaps.ll-sm{gap:2px;font-size:15px;font-weight:600}
+.ll-sm .ll-flap{width:16px;height:22px;perspective:120px}
+.ll-sm .ll-flap>span{line-height:22px}
+.ll-sm .ll-flap .ll-t,.ll-sm .ll-flap .ll-ft{border-radius:3px 3px 0 0}
+.ll-sm .ll-flap .ll-b,.ll-sm .ll-flap .ll-fb{border-radius:0 0 3px 3px}
+.ll-sm .ll-flap .ll-b>span,.ll-sm .ll-flap .ll-fb>span{transform:translateY(-11px)}
+.ll-flaps.ll-sm .ll-sep{padding:0}
+.ll-flaps.ll-alert .ll-flap>span{color:#ff7b7b}
 @media (prefers-reduced-motion:reduce){.ll-flap.ll-go .ll-ft,.ll-flap.ll-go .ll-fb{animation:none}.ll-flap .ll-ft{transform:none}.ll-flap .ll-fb{transform:rotateX(90deg)}}
 `;
 
@@ -83,8 +91,23 @@ function FlapDigit({ ch, animate }: { ch: string; animate: boolean }) {
   );
 }
 
-/** Split-flap display of a string such as "03:12:09". Decorative: give the time in words elsewhere. */
-export function SplitFlap({ value, className }: { value: string; className?: string }) {
+/**
+ * Split-flap display of a string such as "03:12:09". Decorative: give the time in words elsewhere.
+ * `size="sm"` is a compact variant for inline use (the class page header); the default is the
+ * home "Next lecture" card size.
+ */
+export function SplitFlap({
+  value,
+  size = "md",
+  alert = false,
+  className,
+}: {
+  value: string;
+  size?: "md" | "sm";
+  /** Red digits (e.g. the last minutes of a class). */
+  alert?: boolean;
+  className?: string;
+}) {
   const reduced = usePrefersReducedMotion();
   return (
     <>
@@ -92,9 +115,10 @@ export function SplitFlap({ value, className }: { value: string; className?: str
         {FLAP_CSS}
       </style>
       <span
-        className={`ll-flaps${className ? ` ${className}` : ""}`}
+        className={`ll-flaps${size === "sm" ? " ll-sm" : ""}${alert ? " ll-alert" : ""}${className ? ` ${className}` : ""}`}
         aria-hidden="true"
         data-testid="split-flap"
+        data-size={size}
         data-reduced-motion={reduced ? "true" : "false"}
       >
         {[...value].map((c, i) =>

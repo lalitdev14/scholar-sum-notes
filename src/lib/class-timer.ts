@@ -43,6 +43,8 @@ export type ClassTimerState =
       until: number;
       /** Starts within the hour. */
       soon: boolean;
+      /** "Mon 4:55 pm" / "Mon, Dec 7 · 4:55 pm" (New York time). */
+      when: string;
       /** "Starts in 23 min" / "Next: Mon 4:55 pm · in 2 d 1 h". */
       label: string;
       spoken: string;
@@ -102,6 +104,7 @@ export function classTimerState(
   }
   const until = Math.max(0, Math.ceil((start.getTime() - now.getTime()) / 1000));
   const soon = until < 3600;
+  const when = formatLectureTime(start, now, tz);
   if (soon) {
     const label = until < 60 ? `Starts in ${until} s` : `Starts in ${shortDuration(until)}`;
     return {
@@ -110,6 +113,7 @@ export function classTimerState(
       end,
       until,
       soon,
+      when,
       label,
       spoken:
         until < 60
@@ -117,13 +121,13 @@ export function classTimerState(
           : `Class starts in ${spokenDuration(until)}`,
     };
   }
-  const when = formatLectureTime(start, now, tz);
   return {
     kind: "before",
     start,
     end,
     until,
     soon,
+    when,
     label: `Next: ${when} · in ${shortDuration(until)}`,
     spoken: `Next class ${when}, in ${spokenDuration(until)}`,
   };

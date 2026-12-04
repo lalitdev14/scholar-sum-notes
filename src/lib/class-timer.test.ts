@@ -63,12 +63,15 @@ describe("classTimerState", () => {
     const s = classTimerState(algo(), ny(2026, 11, 28, 15, 55));
     expect(s.kind === "before" && s.label).toBe("Next: Mon 4:55 pm · in 2 d 1 h");
     expect(s.kind === "before" && s.soon).toBe(false);
+    expect(s.kind === "before" && s.when).toBe("Mon 4:55 pm");
+    expect(s.kind === "before" && s.until).toBe((2 * 24 + 1) * 3600);
   });
 
   test("before: within an hour reads 'Starts in'", () => {
     const s = classTimerState(algo(), ny(2026, 11, 30, 16, 32));
     expect(s.kind === "before" && s.label).toBe("Starts in 23 min");
     expect(s.kind === "before" && s.soon).toBe(true);
+    expect(s.kind === "before" && s.when).toBe("Mon 4:55 pm");
     const sec = classTimerState(algo(), ny(2026, 11, 30, 16, 54, 20));
     expect(sec.kind === "before" && sec.label).toBe("Starts in 40 s");
   });
