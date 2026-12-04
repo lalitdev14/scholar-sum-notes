@@ -1,8 +1,9 @@
 /**
- * Laser pointer: pure trail logic (no DOM). A laser stroke is a list of timestamped points;
- * it stays fully visible while it is being drawn, then fades out shortly after the last
- * movement and is dropped. Laser strokes are never part of a page (not saved, exported,
- * synced or undone); they only live in the overlay that draws them.
+ * Laser pointer: pure trail logic (no DOM). A laser stroke is a list of timestamped points.
+ * Every point lives for a fixed short time from when it was drawn, so the trail behaves like
+ * a "snake": only a short glowing piece follows the pen, its tail keeps retracting, and when
+ * the pen stops the rest slides into the tip and disappears. Laser strokes are never part of
+ * a page (not saved, exported, synced or undone); they only live in the overlay that draws them.
  */
 
 export type LaserPoint = { x: number; y: number; t: number };
@@ -11,33 +12,27 @@ export type LaserStroke = {
   id: number;
   color: string;
   points: LaserPoint[];
-  /** Time of the last movement (or of the press, for a single tap). */
+  /** Time of the last movement (or of the lift, for a single tap). */
   lastT: number;
   /** True while the pen/finger/button is still down. */
   active: boolean;
 };
 
-export type LaserTiming = {
-  /** How long a stroke stays fully visible after the last movement. */
-  hold: number;
-  /** How long it then takes to fade out. */
-  fade: number;
-};
-
-/** Normal motion: fully visible for 0.2 s after the pen stops, then a 1 s fade. */
-export const LASER_TIMING: LaserTiming = { hold: 200, fade: 1000 };
-/** Reduced motion: no long fade, the trail is simply removed shortly after the pen stops. */
-export const LASER_TIMING_REDUCED: LaserTiming = { hold: 350, fade: 80 };
-
-/** While a stroke is held down and keeps moving, its oldest points drop off after this. */
-export const LASER_TRAIL_MS = 2500;
+/** How long each trail point stays visible after it was drawn (normal motion). */
+export const LASER_LIFE_MS = 600;
+/** Reduced motion: a shorter trail. */
+export const LASER_LIFE_REDUCED_MS = 300;
 /** Hard cap on points per stroke (memory / frame time). */
-export const LASER_MAX_POINTS = 600;
+export const LASER_MAX_POINTS = 400;
 /** Movements shorter than this (CSS px) are ignored as jitter. */
 export const LASER_MIN_STEP = 1;
+/** Beam width (CSS px) at the head and at the very tip of the tail. */
+export const LASER_HEAD_WIDTH = 6;
+export const LASER_TAIL_WIDTH = 0.8;
 
-export function laserTiming(reducedMotion: boolean): LaserTiming {
-  return reducedMotion ? LASER_TIMING_REDUCED : LASER_TIMING;
+/** Point life for the current motion preference. */
+export function laserLife(reducedMotion: boolean): number {
+  return reducedMotion ? LASER_LIFE_REDUCED_MS : LASER_LIFE_MS;
 }
 
 export const LASER_COLORS = [
@@ -64,84 +59,133 @@ export function startStroke(id: number, color: string, x: number, y: number, t: 
 }
 
 /**
- * Adds a point to a stroke (in place). Jitter below `LASER_MIN_STEP` is skipped; the
- * oldest points drop off once the stroke is longer than the trail window or the point cap.
- * Returns whether the point was added.
+ * Adds a point to a stroke (in place). Jitter below `LASER_MIN_STEP` is skipped and the
+ * oldest points drop off over the point cap. Returns whether the point was added.
  */
 export function addPoint(stroke: LaserStroke, x: number, y: number, t: number): boolean {
   const last = stroke.points[stroke.points.length - 1];
   if (last && Math.abs(x - last.x) + Math.abs(y - last.y) < LASER_MIN_STEP) return false;
   stroke.points.push({ x, y, t });
   stroke.lastT = t;
-  trimTrail(stroke, t);
+  const over = stroke.points.length - LASER_MAX_POINTS;
+  if (over > 0) stroke.points.splice(0, over);
   return true;
 }
 
-/** Drops points older than the trail window (keeping at least the newest one) and over the cap. */
-export function trimTrail(stroke: LaserStroke, now: number) {
+/**
+ * Drops points that expired more than one point ago (in place). One expired point is kept
+ * before the first live one so the tail can retract smoothly between them.
+ */
+export function trimTrail(stroke: LaserStroke, now: number, life: number) {
   const pts = stroke.points;
-  let drop = 0;
-  while (drop < pts.length - 1 && now - pts[drop]!.t > LASER_TRAIL_MS) drop++;
-  drop = Math.max(drop, pts.length - LASER_MAX_POINTS);
+  let firstLive = 0;
+  while (firstLive < pts.length && now - pts[firstLive]!.t >= life) firstLive++;
+  const drop = Math.min(firstLive - 1, pts.length - 1);
   if (drop > 0) pts.splice(0, drop);
 }
 
 export function endStroke(stroke: LaserStroke, t: number) {
   stroke.active = false;
-  // A tap with no movement still shows its dot for the full hold + fade.
-  if (stroke.points.length <= 1) stroke.lastT = t;
+  // A tap with no movement still shows its dot for a full point life after the lift.
+  if (stroke.points.length <= 1) {
+    stroke.lastT = t;
+    const p = stroke.points[0];
+    if (p) p.t = t;
+  }
 }
 
-/** 0…1 opacity of a stroke at `now`: 1 while held / just after the last movement, then fading. */
-export function strokeOpacity(stroke: LaserStroke, now: number, timing: LaserTiming): number {
-  if (stroke.active) return 1;
-  const since = now - stroke.lastT - timing.hold;
-  if (since <= 0) return 1;
-  if (timing.fade <= 0) return 0;
-  return Math.max(0, 1 - since / timing.fade);
+/** True once a released stroke has retracted completely (it can be dropped). */
+export function isExpired(stroke: LaserStroke, now: number, life: number): boolean {
+  if (stroke.active) return false;
+  const head = stroke.points[stroke.points.length - 1];
+  return !head || now - head.t >= life;
 }
 
-/** True once a released stroke has fully faded (it can be dropped). */
-export function isExpired(stroke: LaserStroke, now: number, timing: LaserTiming): boolean {
-  return !stroke.active && now - stroke.lastT >= timing.hold + timing.fade;
+/** Trims every stroke and keeps the ones still visible (or held) at `now`. */
+export function pruneStrokes(strokes: LaserStroke[], now: number, life: number): LaserStroke[] {
+  const left = strokes.filter((s) => !isExpired(s, now, life));
+  for (const s of left) trimTrail(s, now, life);
+  return left;
 }
 
-/** The strokes still visible at `now` (each fades on its own clock). */
-export function pruneStrokes(
-  strokes: LaserStroke[],
+/** A trail point with its remaining life `k` (1 = just drawn, 0 = about to vanish). */
+export type TrailPoint = { x: number; y: number; k: number };
+
+/**
+ * The visible part of a trail at `now`: the live points (each with its remaining life), plus
+ * an interpolated tail tip where the trail has retracted to between the last expired point
+ * and the first live one. Empty when nothing is left.
+ */
+export function visibleTrail(
+  points: readonly LaserPoint[],
   now: number,
-  timing: LaserTiming,
-): LaserStroke[] {
-  return strokes.filter((s) => !isExpired(s, now, timing));
+  life: number,
+): TrailPoint[] {
+  const out: TrailPoint[] = [];
+  let first = 0;
+  while (first < points.length && now - points[first]!.t >= life) first++;
+  if (first === points.length) return out;
+  if (first > 0) {
+    const a = points[first - 1]!;
+    const b = points[first]!;
+    const span = b.t - a.t;
+    // Fraction of the a→b segment already eaten by the retracting tail.
+    const f = span > 0 ? Math.min(1, Math.max(0, (now - life - a.t) / span)) : 1;
+    if (f < 1) out.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, k: 0 });
+  }
+  for (let i = first; i < points.length; i++) {
+    const p = points[i]!;
+    out.push({ x: p.x, y: p.y, k: Math.max(0, Math.min(1, 1 - (now - p.t) / life)) });
+  }
+  return out;
+}
+
+/** One piece of the tapered trail: a quadratic curve with its own width and opacity. */
+export type TrailSegment = {
+  x0: number;
+  y0: number;
+  cx: number;
+  cy: number;
+  x1: number;
+  y1: number;
+  width: number;
+  alpha: number;
+};
+
+/** Width and opacity for a point with remaining life `k`, and how far along the trail it is. */
+export function taperAt(k: number, along: number): { width: number; alpha: number } {
+  // Thin and transparent at the tail, full width and opacity at the head. The position along
+  // the trail keeps a visible taper even when every point was drawn at the same moment.
+  const s = Math.max(0, Math.min(1, Math.min(k * 1.6, 0.35 + 0.65 * along)));
+  return {
+    width: LASER_TAIL_WIDTH + (LASER_HEAD_WIDTH - LASER_TAIL_WIDTH) * s,
+    alpha: Math.min(1, 0.08 + 0.92 * Math.sqrt(s)),
+  };
 }
 
 /**
- * A smooth path through the points: quadratic curves through the midpoints, each point a
- * control point (the usual "smooth freehand" construction). Returned as drawing commands so
- * the canvas code stays trivial.
+ * The trail as tapered segments from tail to head (the usual smooth-freehand construction:
+ * curves through the midpoints with the points as control points). Width and opacity grow
+ * segment by segment toward the head.
  */
-export type PathCmd =
-  | { op: "M"; x: number; y: number }
-  | { op: "L"; x: number; y: number }
-  | { op: "Q"; cx: number; cy: number; x: number; y: number };
-
-export function smoothPath(points: readonly { x: number; y: number }[]): PathCmd[] {
-  if (points.length === 0) return [];
-  const first = points[0]!;
-  const cmds: PathCmd[] = [{ op: "M", x: first.x, y: first.y }];
-  if (points.length === 1) return cmds;
-  if (points.length === 2) {
-    cmds.push({ op: "L", x: points[1]!.x, y: points[1]!.y });
-    return cmds;
+export function taperedSegments(trail: readonly TrailPoint[]): TrailSegment[] {
+  const n = trail.length;
+  if (n < 2) return [];
+  const segs: TrailSegment[] = [];
+  const mid = (a: TrailPoint, b: TrailPoint) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  for (let i = 0; i < n - 1; i++) {
+    const p = trail[i]!;
+    const q = trail[i + 1]!;
+    // Start: the tail tip for the first segment, otherwise the previous midpoint.
+    const start = i === 0 ? p : mid(trail[i - 1]!, p);
+    // End: the head for the last segment, otherwise the next midpoint.
+    const end = i === n - 2 ? q : mid(p, q);
+    const cx = i === 0 ? (start.x + end.x) / 2 : p.x;
+    const cy = i === 0 ? (start.y + end.y) / 2 : p.y;
+    const { width, alpha } = taperAt((p.k + q.k) / 2, (i + 1) / (n - 1));
+    segs.push({ x0: start.x, y0: start.y, cx, cy, x1: end.x, y1: end.y, width, alpha });
   }
-  for (let i = 1; i < points.length - 1; i++) {
-    const p = points[i]!;
-    const n = points[i + 1]!;
-    cmds.push({ op: "Q", cx: p.x, cy: p.y, x: (p.x + n.x) / 2, y: (p.y + n.y) / 2 });
-  }
-  const last = points[points.length - 1]!;
-  cmds.push({ op: "L", x: last.x, y: last.y });
-  return cmds;
+  return segs;
 }
 
 /** Gentle glow pulse (0…1) for the laser dot; constant with reduced motion. */
