@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Clock } from "lucide-react";
 import { useNow } from "@/hooks/use-now";
 import { useMySections } from "@/lib/class-sections";
+import { SplitFlap } from "@/components/SplitFlap";
 import { classTimerState, formatClock, type ClassTimerState } from "@/lib/class-timer";
-import type { ScheduledClass } from "@/lib/next-lecture";
+import { countdownParts, dayLabel, type ScheduledClass } from "@/lib/next-lecture";
 import { cn } from "@/lib/utils";
 
 /** Screen-reader wording of the timer, at most minute-level detail. */
@@ -19,8 +20,9 @@ function spokenText(state: ClassTimerState, clock: string): string {
 }
 
 /**
- * Class page header timer: the current time (New York, in the reader's locale format) and how
- * much of this class is left, or when it meets next. Ticks with the shared 1 s clock; screen
+ * Class page header timer: the current time (New York, in the reader's locale format) and, as
+ * compact split-flap digits like the home card, how much of this class is left or how long
+ * until it meets next. Ticks with the shared 1 s clock; screen
  * readers get a polite update at most once a minute.
  */
 export function ClassTimer({
@@ -72,39 +74,57 @@ export function ClassTimer({
   if (!now || !state || isPending) return null;
 
   const during = state.kind === "during" ? state : null;
+  const before = state.kind === "before" ? state : null;
   const urgent = !!during?.lastMinutes;
+  // Same digits as the home card: MM:SS under an hour during class, a days group from 24 h on.
+  const parts = during
+    ? countdownParts(during.remaining, true)
+    : before
+      ? countdownParts(before.until)
+      : null;
 
   return (
     <div
       className={cn(
-        "inline-flex min-w-0 max-w-full flex-col gap-1 text-sm text-muted-foreground",
+        "inline-flex min-w-0 max-w-full flex-col gap-1.5 text-sm text-muted-foreground",
         className,
       )}
       data-testid="class-timer"
       data-state={state.kind}
       data-urgent={urgent || undefined}
     >
-      <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
-        <span aria-hidden="true" className="flex min-w-0 flex-wrap items-center gap-x-1.5">
-          <Clock className="h-3.5 w-3.5 shrink-0" />
-          <span
-            className="font-medium tabular-nums text-foreground"
-            data-testid="class-timer-clock"
-          >
-            {clock}
-          </span>
-          <span className="opacity-60">·</span>
-          {state.kind === "ended" && <span>No more classes this term</span>}
-          {(state.kind === "during" || state.kind === "before") && (
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <span aria-hidden="true" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className={cn("inline-flex items-center gap-1.5", parts && "mr-1")}>
+            <Clock className="h-3.5 w-3.5 shrink-0" />
             <span
-              className={cn(
-                "tabular-nums",
-                urgent && "font-semibold text-destructive",
-                state.kind === "before" && state.soon && "text-foreground",
-              )}
-              data-testid="class-timer-label"
+              className="font-medium tabular-nums text-foreground"
+              data-testid="class-timer-clock"
             >
-              {state.label}
+              {clock}
+            </span>
+          </span>
+          {!parts && <span className="opacity-60">·</span>}
+          {state.kind === "ended" && <span>No more classes this term</span>}
+          {parts && (
+            <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              {parts.days > 0 && (
+                <span className="inline-flex items-center gap-1" data-testid="class-timer-days">
+                  <SplitFlap size="sm" value={String(parts.days)} />
+                  <span className="text-xs">{dayLabel(parts.days)}</span>
+                </span>
+              )}
+              <SplitFlap size="sm" alert={urgent} value={parts.clock} className="shrink-0" />
+              <span
+                className={cn(
+                  "text-xs",
+                  urgent && "font-semibold text-destructive",
+                  before?.soon && "text-foreground",
+                )}
+                data-testid="class-timer-label"
+              >
+                {during ? "left" : `Next: ${before?.when}`}
+              </span>
             </span>
           )}
         </span>
