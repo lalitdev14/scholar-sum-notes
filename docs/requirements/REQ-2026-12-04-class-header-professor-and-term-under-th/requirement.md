@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-04-class-header-professor-and-term-under-th            |
-| Status       | In test           |
+| Status       | PR raised |
 | Requested by | Product owner     |
 | Created      | 2026-12-04          |
 | Branch       | `claude/header-meta-below` |
