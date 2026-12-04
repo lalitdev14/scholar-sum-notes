@@ -1338,42 +1338,51 @@ function ClassPage() {
                 <span className="hidden sm:inline">Dashboard</span>
               </Link>
             </Button>
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <h1 className="truncate text-xl sm:text-2xl">{klass?.subject ?? "Class"}</h1>
-              <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-                {klass?.professor && (
-                  <span className="inline-flex items-center gap-1.5 truncate">
-                    <User className="h-3.5 w-3.5 shrink-0" />
-                    {klass.professor}
-                  </span>
+            <div className="flex min-w-0 flex-col gap-y-0.5">
+              {/* Line 1: subject only. Line 2: professor · term · class times, then the timer
+                  inline when it fits (wraps underneath otherwise). */}
+              <h1 className="truncate text-xl leading-tight sm:text-2xl">
+                {klass?.subject ?? "Class"}
+              </h1>
+              <div
+                className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-0.5"
+                data-testid="class-header-meta"
+              >
+                <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground sm:min-h-7">
+                  {klass?.professor && (
+                    <span className="inline-flex items-center gap-1.5 truncate">
+                      <User className="h-3.5 w-3.5 shrink-0" />
+                      {klass.professor}
+                    </span>
+                  )}
+                  {klass?.term ? (
+                    <span className="inline-flex items-center gap-2">
+                      <span className="opacity-60">·</span>
+                      {klass.term}
+                    </span>
+                  ) : null}
+                </p>
+                {klass && (
+                  <ClassSectionButton
+                    classId={klass.id}
+                    code={klass.code}
+                    subject={klass.subject}
+                    termLabel={klass.term}
+                    tone="quiet"
+                    className="-ml-2 h-7 px-2 text-muted-foreground"
+                    open={sectionPickerOpen}
+                    onOpenChange={setSectionPickerOpen}
+                  />
                 )}
-                {klass?.term ? (
-                  <span className="inline-flex items-center gap-2">
-                    <span className="opacity-60">·</span>
-                    {klass.term}
-                  </span>
-                ) : null}
-              </p>
-              {klass && (
-                <ClassSectionButton
-                  classId={klass.id}
-                  code={klass.code}
-                  subject={klass.subject}
-                  termLabel={klass.term}
-                  tone="quiet"
-                  className="-ml-2 h-7 px-2 text-muted-foreground"
-                  open={sectionPickerOpen}
-                  onOpenChange={setSectionPickerOpen}
-                />
-              )}
-              {klass && (
-                <ClassTimer
-                  classId={klass.id}
-                  subject={klass.subject}
-                  onSetTimes={() => setSectionPickerOpen(true)}
-                  className="basis-full self-center sm:basis-auto"
-                />
-              )}
+                {klass && (
+                  <ClassTimer
+                    classId={klass.id}
+                    subject={klass.subject}
+                    onSetTimes={() => setSectionPickerOpen(true)}
+                    className="basis-full sm:min-h-7 sm:basis-auto sm:justify-center"
+                  />
+                )}
+              </div>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
