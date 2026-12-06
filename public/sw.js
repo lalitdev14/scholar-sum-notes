@@ -6,8 +6,11 @@
  *    icons) and the page shells on the device, so the signed-in app opens without internet.
  *    - Pages: network first; offline, the saved copy of that page (or the app shell).
  *    - /assets/* (hashed, never change): cache first, all of them precached from
- *      /sw-manifest.json, which the build writes with a version; a new version replaces the
- *      old files, so a deploy is picked up as before.
+ *      /sw-manifest.json, which the build writes with a version. When a new version is
+ *      precached, the files of the current AND the previous version stay, so a tab opened
+ *      before a deploy can still load its lazy pages; older versions are deleted, and open tabs
+ *      are told a new version is ready (they reload at the next page change).
+ *      (REQ-2026-12-04-open-tabs-keep-working-after-a-deploy)
  *    - Google Fonts: stale-while-revalidate. Signed slide/handwriting images from Supabase
  *      Storage: network first with an offline copy (cleared when the student signs out).
  *    Data (notes, classes, slides) is kept by the app itself in IndexedDB, not here.
@@ -23,6 +26,10 @@ const META = PREFIX + "meta";
 const KNOWN = [ASSETS, PAGES, STATIC, FONTS, FILES, META];
 const MANIFEST_URL = "/sw-manifest.json";
 const VERSION_KEY = "/__lectureloop-version";
+/** Versions whose files are kept, newest first: [{ version, assets: [absolute URLs] }]. */
+const HISTORY_KEY = "/__lectureloop-versions";
+/** Tells open tabs a new version was precached; see src/lib/stale-deploy.ts. */
+const NEW_VERSION_MESSAGE = "lectureloop:new-version";
 /** Page shells opened offline when that exact page was never saved (in this order). */
 const SHELLS = ["/dashboard", "/"];
 const STATIC_FILES = [
@@ -65,6 +72,40 @@ self.addEventListener("message", (event) => {
 let lastCheck = 0;
 let running = null;
 
+/* Copy of planRetention in src/lib/sw-retention.ts (tested there; keep the two in sync):
+ * keeps the files of the incoming and the previous version, deletes the rest. */
+const KEEP_VERSIONS = 2;
+function planRetention(history, incoming, cached, keep = KEEP_VERSIONS, legacyVersion = null) {
+  const older = history
+    .filter((e) => e && e.version !== incoming.version && Array.isArray(e.assets))
+    .map((e) => ({ version: e.version, assets: [...e.assets] }));
+  const listed = new Set(incoming.assets);
+  for (const e of older) for (const a of e.assets) listed.add(a);
+  const orphans = cached.filter((url) => !listed.has(url));
+  if (orphans.length) {
+    if (older.length) older[0].assets = [...older[0].assets, ...orphans];
+    else older.push({ version: legacyVersion ?? "previous", assets: orphans });
+  }
+  const next = [{ version: incoming.version, assets: [...incoming.assets] }, ...older].slice(
+    0,
+    Math.max(1, keep),
+  );
+  const kept = new Set();
+  for (const e of next) for (const a of e.assets) kept.add(a);
+  return { history: next, remove: cached.filter((url) => !kept.has(url)) };
+}
+/* end planRetention */
+
+async function readHistory() {
+  try {
+    const res = await (await caches.open(META)).match(HISTORY_KEY);
+    const list = res ? await res.json() : [];
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
 async function currentVersion() {
   const meta = await caches.open(META);
   const res = await meta.match(VERSION_KEY);
@@ -83,7 +124,8 @@ async function doPrecache() {
   if (!res.ok) return;
   const manifest = await res.json();
   if (!manifest || !manifest.version || !Array.isArray(manifest.assets)) return;
-  if ((await currentVersion()) === manifest.version) return;
+  const previous = await currentVersion();
+  if (previous === manifest.version) return;
 
   const assets = await caches.open(ASSETS);
   const wanted = new Set(manifest.assets.map((p) => new URL(p, self.location.origin).href));
@@ -113,10 +155,32 @@ async function doPrecache() {
     }),
   );
 
-  // Files of older versions are no longer needed.
-  for (const req of await assets.keys()) if (!wanted.has(req.url)) await assets.delete(req);
+  // Keep this version's and the previous version's files (tabs opened before the deploy
+  // still load them); only older versions are deleted.
+  const cached = (await assets.keys()).map((req) => req.url);
+  const plan = planRetention(
+    await readHistory(),
+    { version: manifest.version, assets: [...wanted] },
+    cached,
+    KEEP_VERSIONS,
+    previous,
+  );
   const meta = await caches.open(META);
+  await meta.put(
+    HISTORY_KEY,
+    new Response(JSON.stringify(plan.history), {
+      headers: { "content-type": "application/json" },
+    }),
+  );
+  for (const url of plan.remove) await assets.delete(url);
   await meta.put(VERSION_KEY, new Response(manifest.version));
+
+  // A new deploy (not the first install): open tabs reload at their next page change.
+  if (previous) {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const tab of windows)
+      tab.postMessage({ type: NEW_VERSION_MESSAGE, version: manifest.version });
+  }
 }
 
 /* ------------------------------------------------------------------ fetch */
@@ -186,7 +250,9 @@ async function cacheFirst(name, req) {
   const hit = await cache.match(req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok) await cache.put(req, res.clone()).catch(() => {});
+  // Never keep an HTML page (a host's fallback for a missing file) under a code file's name.
+  const html = (res.headers.get("content-type") || "").includes("text/html");
+  if (res.ok && !html) await cache.put(req, res.clone()).catch(() => {});
   return res;
 }
 

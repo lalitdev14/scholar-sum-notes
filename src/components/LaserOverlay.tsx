@@ -17,12 +17,12 @@ import {
   glowPulse,
   laserColorValue,
   laserKeyAction,
-  laserTiming,
+  laserLife,
   parseLaserColor,
   pruneStrokes,
-  smoothPath,
   startStroke,
-  strokeOpacity,
+  taperedSegments,
+  visibleTrail,
   type LaserColorId,
   type LaserStroke,
 } from "@/lib/laser";
@@ -35,7 +35,7 @@ export type LaserOverlayHandle = {
   down: (pointerId: number, p: ClientPoint) => void;
   /** Extends this pointer's trail (pass coalesced events for smoothness). */
   move: (pointerId: number, pts: readonly ClientPoint[]) => void;
-  /** Ends this pointer's trail; it then fades out on its own. */
+  /** Ends this pointer's trail; it then retracts into the tip on its own. */
   up: (pointerId: number) => void;
   /** Ends every trail in progress (e.g. a second finger started a pinch). */
   cancel: () => void;
@@ -45,8 +45,8 @@ export type LaserOverlayHandle = {
 };
 
 /**
- * Laser pointer overlay: a transparent canvas over a slide or page that draws glowing,
- * fading trails. It never takes pointer events itself (the host forwards them), so the
+ * Laser pointer overlay: a transparent canvas over a slide or page that draws glowing
+ * trails that retract from the tail like a snake. It never takes pointer events itself (the host forwards them), so the
  * content underneath keeps its own scrolling, zoom and pinch handling. Nothing drawn here is
  * ever part of the page: it isn't saved, exported, synced or added to undo history.
  */
@@ -86,43 +86,37 @@ export const LaserOverlay = forwardRef<
     ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
     const now = performance.now();
     const reduced = reducedRef.current;
-    const timing = laserTiming(reduced);
-    strokesRef.current = pruneStrokes(strokesRef.current, now, timing);
+    const life = laserLife(reduced);
+    strokesRef.current = pruneStrokes(strokesRef.current, now, life);
     const pulse = glowPulse(now, reduced);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     for (const s of strokesRef.current) {
-      const a = strokeOpacity(s, now, timing);
-      if (a <= 0) continue;
-      const cmds = smoothPath(s.points);
-      const trace = () => {
-        ctx.beginPath();
-        for (const c of cmds) {
-          if (c.op === "M") ctx.moveTo(c.x, c.y);
-          else if (c.op === "L") ctx.lineTo(c.x, c.y);
-          else ctx.quadraticCurveTo(c.cx, c.cy, c.x, c.y);
+      const trail = visibleTrail(s.points, now, life);
+      const segs = taperedSegments(trail);
+      // Tapered "snake", segment by segment from tail to head: a soft glow, the coloured
+      // beam, then a bright core. Each layer is drawn whole before the next.
+      const layer = (style: string, widthMul: number, alphaMul: number) => {
+        ctx.strokeStyle = style;
+        for (const g of segs) {
+          ctx.globalAlpha = g.alpha * alphaMul;
+          ctx.lineWidth = g.width * widthMul;
+          ctx.beginPath();
+          ctx.moveTo(g.x0, g.y0);
+          ctx.quadraticCurveTo(g.cx, g.cy, g.x1, g.y1);
+          ctx.stroke();
         }
-        // A single point still shows as a dot.
-        if (s.points.length === 1) ctx.lineTo(s.points[0]!.x + 0.01, s.points[0]!.y);
       };
-      ctx.globalAlpha = a;
-      // Glow, then the coloured beam, then a bright core.
-      ctx.shadowColor = s.color;
-      ctx.shadowBlur = 14 + (reduced ? 0 : pulse * 6);
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = 6;
-      trace();
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-      ctx.globalAlpha = a * 0.9;
-      ctx.strokeStyle = "rgba(255,255,255,0.85)";
-      ctx.lineWidth = 2;
-      trace();
-      ctx.stroke();
-      if (s.active) {
-        const head = s.points[s.points.length - 1]!;
-        drawDot(ctx, head.x, head.y, s.color, a, pulse, reduced);
+      if (segs.length) {
+        layer(s.color, 2.6 + (reduced ? 0 : pulse * 0.6), 0.18);
+        layer(s.color, 1, 1);
+        layer("rgba(255,255,255,0.85)", 0.35, 0.9);
       }
+      // The head keeps its glowing dot: full while held, then fading with the last point.
+      const headK = trail.length ? trail[trail.length - 1]!.k : 0;
+      const headA = s.active ? 1 : headK;
+      const head = s.points[s.points.length - 1];
+      if (head && headA > 0) drawDot(ctx, head.x, head.y, s.color, headA, pulse, reduced);
     }
     const hov = hoverRef.current;
     if (hov && byPointer.current.size === 0) {
