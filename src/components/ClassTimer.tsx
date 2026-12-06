@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Clock } from "lucide-react";
 import { useNow } from "@/hooks/use-now";
 import { useMySections } from "@/lib/class-sections";
 import { SplitFlap } from "@/components/SplitFlap";
-import { classTimerState, formatClock, type ClassTimerState } from "@/lib/class-timer";
-import { countdownParts, dayLabel, type ScheduledClass } from "@/lib/next-lecture";
+import { classTimerState, clockParts, formatClock, type ClassTimerState } from "@/lib/class-timer";
+import { countdownParts, type ScheduledClass } from "@/lib/next-lecture";
 import { cn } from "@/lib/utils";
 
 /** Screen-reader wording of the timer, at most minute-level detail. */
 function spokenText(state: ClassTimerState, clock: string): string {
   switch (state.kind) {
+    case "before":
+      return `Time ${clock}.`;
     case "none":
       return `Time ${clock}. No class times saved.`;
     case "ended":
@@ -20,10 +21,10 @@ function spokenText(state: ClassTimerState, clock: string): string {
 }
 
 /**
- * Class page header timer: the current time (New York, in the reader's locale format) and, as
- * compact split-flap digits like the home card, how much of this class is left or how long
- * until it meets next. Ticks with the shared 1 s clock; screen
- * readers get a polite update at most once a minute.
+ * Class page header timer: the current time (New York, in the reader's 12/24-hour locale
+ * format) as a compact split-flap clock, plus, during class, the time left as flaps and a
+ * progress bar. Outside class only the clock (no countdown or next-class label). Ticks with the
+ * shared 1 s clock; screen readers get a polite update at most once a minute.
  */
 export function ClassTimer({
   classId,
@@ -74,14 +75,10 @@ export function ClassTimer({
   if (!now || !state || isPending) return null;
 
   const during = state.kind === "during" ? state : null;
-  const before = state.kind === "before" ? state : null;
   const urgent = !!during?.lastMinutes;
-  // Same digits as the home card: MM:SS under an hour during class, a days group from 24 h on.
-  const parts = during
-    ? countdownParts(during.remaining, true)
-    : before
-      ? countdownParts(before.until)
-      : null;
+  // Time left in class as MM:SS flaps (H:MM:SS for a class longer than an hour).
+  const left = during ? countdownParts(during.remaining, true) : null;
+  const flipClock = clockParts(now);
 
   return (
     <div
@@ -93,46 +90,48 @@ export function ClassTimer({
       data-state={state.kind}
       data-urgent={urgent || undefined}
     >
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span aria-hidden="true" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className={cn("inline-flex items-center gap-1.5", parts && "mr-1")}>
-            <Clock className="h-3.5 w-3.5 shrink-0" />
+      <span className="flex min-w-0 flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+        <span
+          aria-hidden="true"
+          className="inline-flex shrink-0 items-center gap-1"
+          data-testid="class-timer-clock"
+          data-time={clock}
+        >
+          <SplitFlap size="sm" value={flipClock.digits} />
+          {flipClock.period && (
             <span
-              className="font-medium tabular-nums text-foreground"
-              data-testid="class-timer-clock"
+              className="text-[11px] font-semibold tracking-wide text-foreground"
+              data-testid="class-timer-period"
             >
-              {clock}
-            </span>
-          </span>
-          {!parts && <span className="opacity-60">·</span>}
-          {state.kind === "ended" && <span>No more classes this term</span>}
-          {parts && (
-            <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
-              {parts.days > 0 && (
-                <span className="inline-flex items-center gap-1" data-testid="class-timer-days">
-                  <SplitFlap size="sm" value={String(parts.days)} />
-                  <span className="text-xs">{dayLabel(parts.days)}</span>
-                </span>
-              )}
-              <SplitFlap size="sm" alert={urgent} value={parts.clock} className="shrink-0" />
-              <span
-                className={cn(
-                  "text-xs",
-                  urgent && "font-semibold text-destructive",
-                  before?.soon && "text-foreground",
-                )}
-                data-testid="class-timer-label"
-              >
-                {during ? "left" : `Next: ${before?.when}`}
-              </span>
+              {flipClock.period}
             </span>
           )}
         </span>
+        {left && (
+          <span
+            aria-hidden="true"
+            className="inline-flex shrink-0 items-center gap-1.5 border-l border-border pl-2.5"
+            data-testid="class-timer-left"
+          >
+            <SplitFlap size="sm" alert={urgent} value={left.clock} />
+            <span
+              className={cn("text-xs", urgent && "font-semibold text-destructive")}
+              data-testid="class-timer-label"
+            >
+              left
+            </span>
+          </span>
+        )}
+        {state.kind === "ended" && (
+          <span aria-hidden="true" className="text-xs" data-testid="class-timer-label">
+            No more classes this term
+          </span>
+        )}
         {state.kind === "none" && (
           <button
             type="button"
             onClick={onSetTimes}
-            className="rounded-sm text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="rounded-sm text-xs text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             data-testid="class-timer-set-times"
           >
             Set class times
