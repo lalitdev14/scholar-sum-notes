@@ -27,3 +27,40 @@ export function reloadForNewVersion(): boolean {
   window.location.reload();
   return true;
 }
+
+/** Whether the stale-reload guard would block a reload right now (it just reloaded). */
+export function reloadRecentlyAttempted(now: number = Date.now()): boolean {
+  try {
+    return now - Number(sessionStorage.getItem(KEY) ?? 0) < GUARD_MS;
+  } catch {
+    return false;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------
+ * New version announced by the service worker (public/sw.js, NEW_VERSION_MESSAGE).
+ * REQ-2026-12-04-open-tabs-keep-working-after-a-deploy: when a deploy is precached, the
+ * service worker tells open tabs; the tab then loads the new version at its next page change
+ * (a full page load to the page the student was opening) instead of waiting for an error.
+ * ------------------------------------------------------------------------------------- */
+
+export const NEW_VERSION_MESSAGE = "lectureloop:new-version";
+/** Asks the service worker to look for a new version (handled in public/sw.js). */
+export const CHECK_VERSION_MESSAGE = "lectureloop:precache";
+/** Ask the service worker to look for a new version at most this often. */
+export const CHECK_EVERY_MS = 5 * 60 * 1000;
+
+export function isNewVersionMessage(data: unknown): boolean {
+  return (
+    !!data && typeof data === "object" && (data as { type?: unknown }).type === NEW_VERSION_MESSAGE
+  );
+}
+
+export function shouldCheckForUpdate(lastCheck: number, now: number): boolean {
+  return now - lastCheck >= CHECK_EVERY_MS;
+}
+
+/** Only same-site paths are opened with a full page load. */
+export function safeReloadTarget(href: string): string | null {
+  return href.startsWith("/") && !href.startsWith("//") ? href : null;
+}

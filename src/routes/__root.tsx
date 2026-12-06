@@ -8,11 +8,18 @@ import {
   Scripts,
   useRouter,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
-import { isStaleDeployError, reloadForNewVersion } from "@/lib/stale-deploy";
+import {
+  CHECK_VERSION_MESSAGE,
+  isNewVersionMessage,
+  isStaleDeployError,
+  reloadForNewVersion,
+  safeReloadTarget,
+  shouldCheckForUpdate,
+} from "@/lib/stale-deploy";
 import { installClassMorph, installPointerPolish } from "@/lib/motion";
 import { THEME_INIT_SCRIPT, useTheme, watchTheme } from "@/lib/theme";
 import { SW_NAVIGATE_MESSAGE, registerServiceWorker } from "@/lib/push-client";
@@ -39,6 +46,38 @@ function NotFoundComponent() {
   );
 }
 
+/**
+ * A new version went live while this tab was open and a code file of the old one could not be
+ * loaded. Shown while the tab reloads itself, and kept (with a Reload button) when it just
+ * reloaded and the guard stops another automatic reload. Never shows the raw error.
+ * (REQ-2026-12-04-open-tabs-keep-working-after-a-deploy)
+ */
+function UpdatedScreen() {
+  return (
+    <div
+      className="flex min-h-screen items-center justify-center bg-background px-4"
+      data-testid="app-updated"
+    >
+      <div className="max-w-md text-center">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">
+          LectureLoop was updated
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          A new version is available. Reload to keep going — your saved notes are safe.
+        </p>
+        <div className="mt-6 flex justify-center">
+          <button
+            onClick={() => window.location.reload()}
+            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Reload
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ErrorComponent({ error }: ErrorComponentProps) {
   console.error(error);
   const stale = isStaleDeployError(error);
@@ -49,6 +88,8 @@ function ErrorComponent({ error }: ErrorComponentProps) {
   useEffect(() => {
     if (stale) reloadForNewVersion();
   }, [stale]);
+
+  if (stale) return <UpdatedScreen />;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -179,6 +220,42 @@ function RootComponent() {
     };
     navigator.serviceWorker.addEventListener("message", onMessage);
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [router]);
+
+  // A new version was deployed (the service worker says so once it has saved it): load it at
+  // the next page change with a full page load, instead of failing on an old code file later.
+  // Also ask the service worker to look for a new version when the tab opens or comes back.
+  const newVersion = useRef(false);
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    let lastCheck = 0;
+    const check = () => {
+      const now = Date.now();
+      if (!shouldCheckForUpdate(lastCheck, now)) return;
+      lastCheck = now;
+      navigator.serviceWorker.controller?.postMessage({ type: CHECK_VERSION_MESSAGE });
+    };
+    const onMessage = (e: MessageEvent) => {
+      if (isNewVersionMessage(e.data)) newVersion.current = true;
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    const unsubscribe = router.subscribe("onBeforeNavigate", (e) => {
+      if (!newVersion.current || !e.pathChanged) return;
+      const target = safeReloadTarget(e.toLocation.href);
+      if (!target) return;
+      newVersion.current = false;
+      window.location.assign(target);
+    });
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    document.addEventListener("visibilitychange", onVisible);
+    void navigator.serviceWorker.ready.then(check).catch(() => {});
+    return () => {
+      unsubscribe();
+      navigator.serviceWorker.removeEventListener("message", onMessage);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [router]);
 
   // Follow the device setting until the student picks a theme; sync choices from other tabs.
