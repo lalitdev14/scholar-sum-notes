@@ -3,7 +3,7 @@
 | Field        | Value                                                 |
 | ------------ | ----------------------------------------------------- |
 | ID           | REQ-2026-12-06-retry-app-files-that-load-as-not-found |
-| Status       | In test                                               |
+| Status       | PR raised |
 | Requested by | Product owner                                         |
 | Created      | 2026-12-06                                            |
 | Branch       | `claude/asset-404-retry`                              |
