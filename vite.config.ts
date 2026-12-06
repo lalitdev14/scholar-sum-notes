@@ -1,10 +1,14 @@
 import { createHash } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 import viteReact from "@vitejs/plugin-react";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { nitro } from "nitro/vite";
+
+import { moveAssetCacheToHitPhase } from "./src/lib/vercel-asset-cache";
 
 // Plain Vite config for TanStack Start (no Lovable wrapper).
 //
@@ -72,6 +76,23 @@ function serviceWorkerManifest(): Plugin {
   };
 }
 
+/**
+ * Vercel: long-term caching only for /assets files that exist; a missing one gets the server's
+ * no-store 404 (src/lib/vercel-asset-cache.ts). Runs after nitro writes config.json (a module's
+ * hook is added after the preset's, and "compiled" hooks run in order).
+ */
+function vercelAssetCache(nitroApp: {
+  options: { preset: string; output: { dir: string } };
+  hooks: { hook(name: "compiled", fn: () => void): unknown };
+}) {
+  nitroApp.hooks.hook("compiled", () => {
+    const file = resolve(nitroApp.options.output.dir, "config.json");
+    if (!nitroApp.options.preset.startsWith("vercel") || !existsSync(file)) return;
+    const config = JSON.parse(readFileSync(file, "utf8"));
+    writeFileSync(file, JSON.stringify(moveAssetCacheToHitPhase(config), null, 2));
+  });
+}
+
 export default defineConfig(({ command, mode }) => {
   // Expose VITE_* vars to both the client and SSR bundles.
   const env = loadEnv(mode, process.cwd(), "VITE_");
@@ -116,7 +137,12 @@ export default defineConfig(({ command, mode }) => {
         server: { entry: "server" },
       }),
       ...(command === "build"
-        ? [nitro({ routeRules: { "/**": { headers: SECURITY_HEADERS } } })]
+        ? [
+            nitro({
+              routeRules: { "/**": { headers: SECURITY_HEADERS } },
+              modules: [vercelAssetCache],
+            }),
+          ]
         : []),
       viteReact(),
       serviceWorkerManifest(),

@@ -16,6 +16,7 @@ import {
   CHECK_VERSION_MESSAGE,
   isNewVersionMessage,
   isStaleDeployError,
+  reloadClearingMissingAssets,
   reloadForNewVersion,
   safeReloadTarget,
   shouldCheckForUpdate,
@@ -52,7 +53,7 @@ function NotFoundComponent() {
  * reloaded and the guard stops another automatic reload. Never shows the raw error.
  * (REQ-2026-12-04-open-tabs-keep-working-after-a-deploy)
  */
-function UpdatedScreen() {
+function UpdatedScreen({ error }: { error?: unknown }) {
   return (
     <div
       className="flex min-h-screen items-center justify-center bg-background px-4"
@@ -67,7 +68,9 @@ function UpdatedScreen() {
         </p>
         <div className="mt-6 flex justify-center">
           <button
-            onClick={() => window.location.reload()}
+            // Drops the files that failed from the offline cache first, so the reload asks the
+            // server for them again (REQ-2026-12-06-retry-app-files-that-load-as-not-found).
+            onClick={() => void reloadClearingMissingAssets(error)}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Reload
@@ -89,7 +92,7 @@ function ErrorComponent({ error }: ErrorComponentProps) {
     if (stale) reloadForNewVersion();
   }, [stale]);
 
-  if (stale) return <UpdatedScreen />;
+  if (stale) return <UpdatedScreen error={error} />;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
