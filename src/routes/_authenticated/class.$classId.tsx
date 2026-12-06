@@ -1314,8 +1314,12 @@ function ClassPage() {
       <main className="mx-auto max-w-[100rem] px-4 pt-4 pb-6 sm:px-6 lg:pb-4 lg:px-10 xl:px-16">
         {/* Compact one-line class header so the editor and slides get the height. It shares
             a View Transition name with the class card, so opening a class morphs the card. */}
+        {/* md+: a 3-column grid (title | timer | actions). The side columns share the free
+            space equally so the timer sits on the header's centre line; the actions column never
+            shrinks below its button and the title column keeps 15rem, so on tight widths the timer
+            shifts off-centre (and wraps) instead of overlapping, and the title truncates. Phones stack: title, timer (centred), actions. */}
         <div
-          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 lg:flex-nowrap"
+          className="flex flex-col gap-y-2 md:grid md:grid-cols-[minmax(15rem,1fr)_auto_minmax(max-content,1fr)] md:items-center md:gap-x-4"
           style={classTransitionStyle(classId)}
           data-class-morph="header"
           data-testid="class-header"
@@ -1335,12 +1339,12 @@ function ClassPage() {
                 aria-label="Back to dashboard"
               >
                 <ArrowLeft className="h-4 w-4" />
-                <span className="hidden sm:inline">Dashboard</span>
+                {/* Icon-only beside the centred timer until there is room for the label. */}
+                <span className="hidden sm:inline md:hidden min-[1400px]:inline">Dashboard</span>
               </Link>
             </Button>
             <div className="flex min-w-0 flex-col gap-y-0.5">
-              {/* Line 1: subject only. Line 2: professor · term · class times, then the timer
-                  inline when it fits (wraps underneath otherwise). */}
+              {/* Line 1: subject only. Line 2: professor · term · class times. */}
               <h1 className="truncate text-xl leading-tight sm:text-2xl">
                 {klass?.subject ?? "Class"}
               </h1>
@@ -1374,18 +1378,20 @@ function ClassPage() {
                     onOpenChange={setSectionPickerOpen}
                   />
                 )}
-                {klass && (
-                  <ClassTimer
-                    classId={klass.id}
-                    subject={klass.subject}
-                    onSetTimes={() => setSectionPickerOpen(true)}
-                    className="basis-full sm:min-h-7 sm:basis-auto sm:justify-center"
-                  />
-                )}
               </div>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          {klass && (
+            <div className="flex min-w-0 justify-center" data-testid="class-header-timer">
+              <ClassTimer
+                classId={klass.id}
+                subject={klass.subject}
+                onSetTimes={() => setSectionPickerOpen(true)}
+                className="items-center text-center [&>span]:justify-center [&>span>span]:justify-center"
+              />
+            </div>
+          )}
+          <div className="flex shrink-0 items-center gap-2 md:col-start-3 md:justify-end">
             <Button
               size="sm"
               onClick={handleSummarize}
