@@ -3,7 +3,7 @@
 | Field        | Value                                          |
 | ------------ | ---------------------------------------------- |
 | ID           | REQ-2026-12-06-class-header-shows-a-flip-clock |
-| Status       | In test                                        |
+| Status       | PR raised |
 | Requested by | Product owner                                  |
 | Created      | 2026-12-06                                     |
 | Branch       | `claude/flip-clock`                            |
