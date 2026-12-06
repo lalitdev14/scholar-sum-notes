@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { parseMeetingText } from "./meeting-times";
 import { zonedTimeToUtc, type ScheduledClass } from "./next-lecture";
-import { classTimerState, formatClock, shortDuration } from "./class-timer";
+import { classTimerState, clockParts, formatClock, shortDuration } from "./class-timer";
 
 // Fundamental algorithm: Mondays 4:55–6:55 pm, Fall 2026.
 const algo = (extra: Partial<ScheduledClass> = {}): ScheduledClass => ({
@@ -117,5 +117,26 @@ describe("helpers", () => {
     const t = ny(2026, 11, 30, 15, 12);
     expect(formatClock(t, "en-US")).toBe("3:12 PM");
     expect(formatClock(t, "en-GB")).toBe("15:12");
+  });
+
+  test("clockParts: HH:MM:SS flaps with AM/PM on a 12-hour clock", () => {
+    const t = new Date(ny(2026, 11, 30, 15, 12).getTime() + 9_000);
+    expect(clockParts(t, "en-US")).toEqual({ digits: "03:12:09", period: "PM" });
+    expect(clockParts(t, "en-GB")).toEqual({ digits: "15:12:09", period: null });
+  });
+
+  test("clockParts: midnight and noon", () => {
+    expect(clockParts(ny(2026, 11, 30, 0, 5), "en-US")).toEqual({
+      digits: "12:05:00",
+      period: "AM",
+    });
+    expect(clockParts(ny(2026, 11, 30, 12, 0), "en-US")).toEqual({
+      digits: "12:00:00",
+      period: "PM",
+    });
+    expect(clockParts(ny(2026, 11, 30, 0, 5), "en-GB")).toEqual({
+      digits: "00:05:00",
+      period: null,
+    });
   });
 });
