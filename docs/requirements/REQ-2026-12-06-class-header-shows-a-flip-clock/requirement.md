@@ -27,7 +27,7 @@ countdown removed** and the **current time shown as a flip clock** in the same s
 | ID   | Criterion |
 | ---- | --------- |
 | AC-1 | The current time is shown as compact split-flap digits (HH:MM:SS) with AM/PM in the student's 12/24-hour preference (AM/PM as a small flap or label), ticking every second; only changed digits flip. |
-| AC-2 | Outside class there is no countdown to the next class; only the flip clock is shown, with a small muted "Next: Tue 1:20 am" text label (no digits). After the term: "No more classes this term"; with no saved times: the flip clock plus "Set class times". |
+| AC-2 | Outside class there is no countdown to the next class and no "Next: …" label (label removed at product owner's request); only the flip clock is shown. After the term: the flip clock plus "No more classes this term"; with no saved times: the flip clock plus "Set class times". |
 | AC-3 | During class the flip clock stays, and the time remaining is shown as before (flip "MM:SS left" + progress bar, red in the last 5 minutes), so students still see time left in class. |
 | AC-4 | Stays centred in the header on md+ and centred on its own line on phones; fits without overflow at 390 px; light/dark; reduced motion (no flip animation); screen readers get the time at most once a minute. |
 | AC-5 | Home "Next lecture" card unchanged; typecheck, tests and build pass. |
@@ -65,3 +65,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-06T17:41:27Z | Requirement analyst | Requirement created | Class header shows a flip clock |
 | 2026-12-06T17:41:27Z | Requirement analyst | Requirement ready for build | 5 ACs; flip current time; no next-class countdown |
 | 2026-12-06T17:41:27Z | Product owner | Steps 3-5 waived | Develop and raise PR directly (standing instruction) |
+| 2026-12-06T17:42:50Z | Product owner | Scope change | Remove the 'Next: …' label too; outside class only the flip clock |
