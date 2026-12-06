@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-06-trending-news-banner-for-the-class-topic            |
-| Status       | Ready for build   |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-06          |
 | Branch       | `claude/topic-news` |
@@ -71,7 +71,51 @@ Foundations of Finance class page.
 
 ## 7. Build summary (developer)
 
-What was changed and how each acceptance criterion is met.
+Built on `claude/topic-news` (commit `01cebea`). No database change.
+
+**Files**
+
+- `src/lib/news-topics.ts` (pure): topic map from course-code department, then subject words
+  (FINC/ACCT/ECON/"finance"/"microeconomics" → Finance "stock market OR finance OR economy";
+  CSCI/CS/DS/"algorithm"/"machine learning" → Technology "technology OR artificial intelligence
+  OR software"; MATH → "mathematics research"; Psychology, Biology, Chemistry, Physics, Health,
+  Marketing, Business, Politics, Law, Environment, History; otherwise the subject name),
+  `topicFromText` for typed topics, `relativeAge` ("now", "15m", "2h", "3d"), storage keys.
+- `src/lib/news.server.ts`: Google News RSS search URL (`NEWS_RSS_BASE_URL` override, in
+  `.env.example`), fetch with 5 s `AbortController` timeout, swappable `setNewsHttpFetch` for
+  tests, small regex parser (CDATA, entities, `<source>`, " - Source" suffix cut, tags and
+  entity-encoded tags/scripts stripped, http(s) links only, ≤ 3 days, newest first, deduped,
+  max 10), in-memory cache 30 min per query (shared in-flight fetches, failures not cached).
+- `src/lib/news.schema.ts` + `src/lib/news.functions.ts`: `getTopicNews` server function,
+  `requireSupabaseAuth`, zod-validated `{ query }` (1–120 chars, no control chars / `<>`);
+  feed errors return `{ items: [] }` (logged), so the banner simply hides.
+- `src/components/NewsBanner.tsx`: banner + `NewsBannerShowButton`; `src/styles.css`: ticker
+  keyframes (paused on hover/focus-within, off under reduced motion).
+- `class.$classId.tsx`: +2 mounts only (banner under the header; "News" button in the header
+  actions while hidden). `ClassTimer.tsx` untouched.
+- Tests: `src/lib/news-topics.test.ts`, `src/lib/news.server.test.ts` with fixture
+  `src/lib/__fixtures__/google-news-finance.xml` (CDATA, entities, `<source>`, encoded
+  `<script>`, `javascript:` link, missing/bad dates, empty title, duplicate, unclosed item,
+  old and future items).
+
+**Acceptance criteria**
+
+| AC   | How it is met |
+| ---- | ------------- |
+| AC-1 | Banner under the header lists up to 10 items ≤ 3 days old, "Reuters · 2h" meta, anchors with `target="_blank" rel="noopener noreferrer"`. |
+| AC-2 | `topicForClass(subject, code)`; "Topic: Finance ▾" opens a popover (text field + topic chips + "Use the class's topic"); choice saved in `localStorage` `lectureloop:news-topic:<classId>`. |
+| AC-3 | CSS ticker (two copies, -50% loop, speed ~50 px/s) pauses on hover/focus; headlines are tabbable (duplicate copy `aria-hidden`, `tabIndex=-1`). Reduced motion → one headline with prev/next and n/N counter. |
+| AC-4 | Server-side fetch only, no key; text-only parser; 30-min cache; 5 s timeout; errors/timeouts/non-RSS → empty list → banner not rendered, no error UI. |
+| AC-5 | × hides (`lectureloop:news-hidden:<classId>`), "News" button in the class header brings it back; `useOnline()` false → banner not rendered. |
+| AC-6 | Fixed height (40 px desktop; 68 px two-row layout at < 640 px with one headline, prev/next and swipe); theme tokens for light/dark. Typecheck, `bun test src` (327 pass), build, prettier pass. |
+
+**Developer verification** (built app, Supabase and `getTopicNews` mocked, 53/53 checks):
+finance class → finance query, 6 headlines, ticker moving, paused on hover and focus, keyboard
+reachable; topic → Technology (tech query, persisted on reload, reset works); hide/show
+(persisted); offline hides / online restores; reduced motion single headline + prev/next wrap;
+390 px light/dark (single headline, swipe, no overflow); dark 1280; HTTP 500 and empty list hide
+the banner; no page errors. Google News itself was not reachable from the build container, so
+the live feed was covered by the fixture-based unit tests only. Evidence: `evidence/dev-news-*.png`.
 
 ## 8. Test summary (tester)
 
@@ -102,3 +146,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-06T17:44:30Z | Requirement analyst | Requirement created | Trending news banner for the class topic |
 | 2026-12-06T17:44:30Z | Requirement analyst | Requirement ready for build | 6 ACs; Google News RSS via server fn, topic map, ticker |
 | 2026-12-06T17:44:30Z | Product owner | Steps 3-5 waived | Develop and raise PR directly (standing instruction) |
+| 2026-12-06T17:54:20Z | Developer | Build complete | NewsBanner + getTopicNews (Google News RSS, 5s timeout, 30-min cache, safe parser); unit tests + 53/53 Playwright checks; Status In test |
