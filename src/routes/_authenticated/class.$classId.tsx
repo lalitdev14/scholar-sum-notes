@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ClassSectionButton } from "@/components/SectionPicker";
 import { ClassTimer } from "@/components/ClassTimer";
+import { NewsBanner, NewsBannerShowButton } from "@/components/NewsBanner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -1392,6 +1393,7 @@ function ClassPage() {
             </div>
           )}
           <div className="flex shrink-0 items-center gap-2 md:col-start-3 md:justify-end">
+            {klass && <NewsBannerShowButton classId={klass.id} />}
             <Button
               size="sm"
               onClick={handleSummarize}
@@ -1431,6 +1433,15 @@ function ClassPage() {
             />
           </div>
         </div>
+
+        {klass && (
+          <NewsBanner
+            classId={klass.id}
+            subject={klass.subject}
+            code={klass.code}
+            className="mt-3"
+          />
+        )}
 
         <div className="mt-3 grid gap-6 lg:grid-cols-2">
           <AdjustableClassWorkspace>
