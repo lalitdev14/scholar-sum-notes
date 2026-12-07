@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-07-beta-tag-on-the-lectureloop-logo            |
-| Status       | Ready for build   |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-07          |
 | Branch       | `claude/beta-tag` |
@@ -41,6 +41,24 @@ the landing overhaul branch.
 
 What was changed and how each acceptance criterion is met.
 
+- New `src/components/BetaTag.tsx`: a compact uppercase "Beta" pill (10 px, semibold, rounded-full)
+  with `title="LectureLoop is in beta — features may change"` as its tooltip. Two tones: `onDark`
+  (white text, translucent white fill/border) for the purple app bar, the mobile menu panel and the
+  dark sign-in header; `default` (theme `primary` text on a tinted fill) for the light/dark public
+  headers. Also exports `BETA_LOGO_LABEL = "LectureLoop beta, home"`.
+- Added after the wordmark in `AuthenticatedHeader.tsx` (desktop logo link + mobile sheet title),
+  `auth.tsx`, `LegalPage.tsx`, `about.tsx` (header), `contact.tsx`, `plans.tsx`, `confirm-email.tsx`
+  and `reset-password.tsx`. `LandingBold.tsx` left untouched (landing overhaul branch).
+- **AC-1:** pill sits inside each logo link right after the wordmark, verified inline and after the
+  wordmark on /auth, /about, /contact, /plans and /dashboard.
+- **AC-2:** link targets unchanged (`/` or `/dashboard`); each logo link has
+  `aria-label="LectureLoop beta, home"`; the pill carries the tooltip text.
+- **AC-3:** pill is `shrink-0`; in the app bar the wordmark still truncates first. Playwright check
+  at 1280 and 390 px, light and dark: no horizontal overflow, no wrap; mobile menu shows the tag.
+  Screenshots in `evidence/dev-beta-*.png`.
+- **AC-4:** `bun run typecheck` clean, `bun test src` 329 pass / 0 fail, `bun run build` OK,
+  prettier clean on changed files.
+
 ## 8. Test summary (tester)
 
 | Total | Pass | Fail | Blocked | Evidence             |
@@ -70,3 +88,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-07T23:00:27Z | Requirement analyst | Requirement created | Beta tag on the LectureLoop logo |
 | 2026-12-07T23:00:27Z | Requirement analyst | Requirement ready for build | 4 ACs; shared BetaTag in headers |
 | 2026-12-07T23:00:27Z | Product owner | Steps 3-5 waived | Develop and raise PR directly (standing instruction) |
+| 2026-12-07T23:05:16Z | Developer | Build complete | BetaTag in 8 headers + mobile menu; aria-label + title tooltip; typecheck/tests/build pass; 1280/390 light/dark checked |
