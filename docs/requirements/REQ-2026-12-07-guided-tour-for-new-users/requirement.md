@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-07-guided-tour-for-new-users            |
-| Status       | In test           |
+| Status       | PR raised         |
 | Requested by | Product owner     |
 | Created      | 2026-12-07          |
 | Branch       | `claude/guided-tour` |
@@ -142,3 +142,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-07T22:59:07Z | Requirement analyst | Requirement ready for build | 7 ACs; first-login coach-mark tour, replayable |
 | 2026-12-07T22:59:07Z | Product owner | Steps 3-5 waived | Develop and raise PR directly (standing instruction) |
 | 2026-12-07T23:13:59Z | Developer | Build complete | GuidedTour + tour-steps (24 unit tests); typecheck, 353 tests, build pass; Playwright 215/215; evidence dev-tour-*.png |
+| 2026-12-07T23:14:27Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
