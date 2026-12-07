@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-07-landing-page-overhaul            |
-| Status       | In test           |
+| Status       | PR raised         |
 | Requested by | Product owner     |
 | Created      | 2026-12-07          |
 | Branch       | `claude/landing-overhaul` |
@@ -141,3 +141,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-07T22:59:10Z | Requirement analyst | Requirement ready for build | 6 ACs; accurate hero, product preview, 7 features, FAQ |
 | 2026-12-07T22:59:10Z | Product owner | Steps 3-5 waived | Develop and raise PR directly (standing instruction) |
 | 2026-12-07T23:09:13Z | Developer | Build complete | Landing overhaul + Beta tag; tsc, 329 tests, build pass; 10 dev screenshots |
+| 2026-12-07T23:09:39Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
