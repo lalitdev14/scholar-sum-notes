@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { BetaTag, BETA_LOGO_LABEL } from "@/components/BetaTag";
 import { useEffect, useState, type ReactNode } from "react";
 import { GraduationCap } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,9 +33,10 @@ export function LegalPage({
         <AuthenticatedHeader />
       ) : (
         <header className="mx-auto flex w-full max-w-[100rem] items-center justify-between px-4 py-6 sm:px-6 lg:px-10 xl:px-16">
-          <Link to="/" className="flex items-center gap-2">
+          <Link to="/" className="flex items-center gap-2" aria-label={BETA_LOGO_LABEL}>
             <GraduationCap className="h-5 w-5" />
             <span className="font-display text-xl">LectureLoop</span>
+            <BetaTag />
           </Link>
           <div className="flex items-center gap-2">
             <ThemeToggle className="text-foreground hover:bg-muted focus-visible:outline-ring" />
