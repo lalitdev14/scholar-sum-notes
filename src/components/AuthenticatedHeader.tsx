@@ -7,6 +7,7 @@ import { useRoles } from "@/hooks/useRoles";
 import {
   Bell,
   ChevronDown,
+  Compass,
   GraduationCap,
   LogOut,
   Menu,
@@ -30,6 +31,7 @@ import { AvatarCircle } from "@/components/AvatarUploader";
 import { OfflineIndicator } from "@/components/OfflineStatus";
 import { prepareSignOut, startOffline, useOnline } from "@/lib/offline/engine";
 import { isOffline } from "@/lib/offline/session";
+import { startTour } from "@/components/GuidedTour";
 
 type AuthenticatedHeaderProps = {
   trailing?: ReactNode;
@@ -130,7 +132,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
           <nav className="hidden items-center gap-1 md:flex">{navLinks}</nav>
         </div>
 
-        <div className="flex items-center justify-end gap-1">
+        <div className="flex items-center justify-end gap-1" data-tour="account">
           <OfflineIndicator className="mr-1" />
           {/* Page-specific item (e.g. the class code) sits just before the university chip. */}
           {trailing && <span className="mr-1 flex shrink-0 items-center">{trailing}</span>}
@@ -192,6 +194,9 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                 <Link to="/" hash="reminders" data-testid="menu-reminders">
                   <Bell className="mr-2 h-4 w-4" /> Reminders
                 </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => startTour()} data-testid="menu-tour">
+                <Compass className="mr-2 h-4 w-4" /> Take the tour
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void signOut()}>
                 <LogOut className="mr-2 h-4 w-4" /> Sign out
@@ -278,6 +283,17 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                 >
                   <Bell className="mr-2 h-4 w-4" /> Reminders
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    startTour();
+                  }}
+                  className="inline-flex h-9 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  data-testid="mobile-menu-tour"
+                >
+                  <Compass className="mr-2 h-4 w-4" /> Take the tour
+                </button>
                 <Button
                   variant="ghost"
                   size="sm"

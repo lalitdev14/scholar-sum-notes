@@ -104,6 +104,7 @@ export function NextLectureCard({
       className="mt-10 rounded-2xl border border-home-line bg-home-block p-5 sm:p-6"
       aria-labelledby="next-lecture-title"
       data-testid="next-lecture-card"
+      data-tour="next-lecture"
       data-status={status}
     >
       <div className="flex items-center justify-between gap-3">

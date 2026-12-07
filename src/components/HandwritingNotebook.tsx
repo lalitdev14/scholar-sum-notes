@@ -1420,6 +1420,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
           className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-background p-1.5"
           role="toolbar"
           aria-label="Handwriting tools"
+          data-tour="handwriting-toolbar"
         >
           <Button
             type="button"

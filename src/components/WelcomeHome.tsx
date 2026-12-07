@@ -9,6 +9,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { pickGreeting, rememberGreeting } from "@/lib/greetings";
 import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
 import { formatFullName } from "@/lib/format-name";
+import { isTourDoneOnDevice, startTour } from "@/components/GuidedTour";
+import { shouldAutoStartTour } from "@/lib/tour-steps";
 
 type Activity = "typed" | "handwriting" | "opened";
 const ACTIVITY_LABEL: Record<Activity, string> = {
@@ -129,6 +131,27 @@ export function WelcomeHome() {
     timer = setTimeout(tryOpen, 600);
     return () => clearTimeout(timer);
   }, [userId, hasClasses]);
+  // The guided tour starts by itself for a new student, once the subjects form (if it
+  // opens) and any other pop-up are closed. (REQ-2026-12-07-guided-tour-for-new-users)
+  const tourTried = useRef(false);
+  const tourTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(tourTimer.current), []);
+  useEffect(() => {
+    if (!userId || subjectsOpen || tourTried.current) return;
+    // A student with no classes sees the subjects form first.
+    if (!hasClasses && !isSubjectsDone(userId)) return;
+    tourTried.current = true;
+    void supabase.auth.getSession().then(({ data: s }) => {
+      const user = s.session?.user;
+      if (!shouldAutoStartTour(user, Date.now(), isTourDoneOnDevice(userId))) return;
+      const tryStart = () => {
+        if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+          tourTimer.current = setTimeout(tryStart, 500);
+        } else startTour();
+      };
+      tourTimer.current = setTimeout(tryStart, 800);
+    });
+  }, [userId, subjectsOpen, hasClasses]);
   function closeSubjects() {
     setSubjectsOpen(false);
     if (userId) markSubjectsDone(userId);
@@ -181,6 +204,7 @@ export function WelcomeHome() {
                   aria-label="Update my subjects"
                   title="Update my subjects"
                   data-testid="update-subjects"
+                  data-tour="subjects"
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-home-chip-line bg-home-block px-2.5 py-1.5 text-xs font-medium text-home-text transition hover:border-home-chip-line-hover hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2"
                   style={{ outlineColor: accent }}
                 >

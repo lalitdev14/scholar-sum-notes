@@ -12,6 +12,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
+import { GuidedTour } from "@/components/GuidedTour";
 import {
   CHECK_VERSION_MESSAGE,
   isNewVersionMessage,
@@ -279,6 +280,8 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
       <Toaster theme={theme} />
+      {/* Guided tour for new students; started from the home page, account menu or profile. */}
+      <GuidedTour />
     </QueryClientProvider>
   );
 }

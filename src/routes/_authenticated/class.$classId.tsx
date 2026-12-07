@@ -1383,7 +1383,11 @@ function ClassPage() {
             </div>
           </div>
           {klass && (
-            <div className="flex min-w-0 justify-center" data-testid="class-header-timer">
+            <div
+              className="flex min-w-0 justify-center"
+              data-testid="class-header-timer"
+              data-tour="class-timer"
+            >
               <ClassTimer
                 classId={klass.id}
                 subject={klass.subject}
@@ -1406,6 +1410,7 @@ function ClassPage() {
                     : `${summariesLeft} of ${myPlan?.freeSummariesPerWeek ?? 3} free AI summaries left this week`
               }
               data-testid="summarize-button"
+              data-tour="summarize"
             >
               <Sparkles className="mr-2 h-4 w-4" />
               {summarizing ? "Summarizing…" : "Summarize my notes"}
@@ -1445,7 +1450,10 @@ function ClassPage() {
 
         <div className="mt-3 grid gap-6 lg:grid-cols-2">
           <AdjustableClassWorkspace>
-            <section className="surface-paper flex min-w-0 flex-col rounded-xl p-4 sm:p-5 lg:h-full">
+            <section
+              className="surface-paper flex min-w-0 flex-col rounded-xl p-4 sm:p-5 lg:h-full"
+              data-tour="notes"
+            >
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-2xl">
                   Your notes
@@ -1629,9 +1637,13 @@ function ClassPage() {
                 className="mt-4 flex min-h-0 flex-1 flex-col"
               >
                 <TabsList className="w-full shrink-0 justify-start">
-                  <TabsTrigger value="type">Type</TabsTrigger>
-                  <TabsTrigger value="write">Handwrite</TabsTrigger>
-                  <TabsTrigger value="record" className="gap-1.5">
+                  <TabsTrigger value="type" data-tour="tab-type">
+                    Type
+                  </TabsTrigger>
+                  <TabsTrigger value="write" data-tour="tab-write">
+                    Handwrite
+                  </TabsTrigger>
+                  <TabsTrigger value="record" className="gap-1.5" data-tour="tab-record">
                     {isRecording && (
                       <span
                         className="h-2 w-2 animate-pulse rounded-full bg-red-500"
@@ -1910,6 +1922,7 @@ function ClassPage() {
             <section
               className="surface-paper flex min-w-0 flex-col rounded-xl p-4 sm:p-5 lg:h-full"
               aria-label="Lecture slides and AI summary"
+              data-tour="slides"
             >
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
                 <h2

@@ -307,6 +307,7 @@ function Dashboard() {
                     variant="outline"
                     className={`h-11 px-5 ${boldOutline}`}
                     disabled={offline}
+                    data-tour="enroll"
                   >
                     <Search className="mr-2 h-4 w-4" /> Enroll in subject
                   </Button>
@@ -494,6 +495,7 @@ function Dashboard() {
                   style={classTransitionStyle(klass.id)}
                   data-class-morph="card"
                   data-testid="class-card"
+                  data-tour="class-card"
                   className={`${boldBlock} motion-tilt group flex min-w-0 flex-col p-6 outline-none transition-[transform,box-shadow] hover:-translate-y-1 hover:shadow-[0_24px_50px_-28px_rgba(13,13,18,0.45)] focus-visible:ring-2 focus-visible:ring-[#6d4aff]`}
                 >
                   <div className="flex items-start justify-between gap-4">
