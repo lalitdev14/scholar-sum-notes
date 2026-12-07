@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-07-guided-tour-for-new-users            |
-| Status       | Ready for build   |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-07          |
 | Branch       | `claude/guided-tour` |
@@ -74,7 +74,43 @@ relevant elements (no behaviour change). Theme tokens, motion tokens.
 
 ## 7. Build summary (developer)
 
-What was changed and how each acceptance criterion is met.
+**New files**
+
+- `src/lib/tour-steps.ts` — pure logic: the 12-step list (`TOUR_STEPS`), `buildTourSteps(hasClass)`
+  (without a class the class-page steps fold into one centred "Inside a class" card), counter,
+  next/back, page ↔ path, `shouldAutoStartTour` / `isTourDone` / `tourDoneMetadata`, and
+  `placeTooltip` / `visiblePart` (tooltip always inside the viewport). Tests in
+  `src/lib/tour-steps.test.ts` (24 tests: ordering, filtering, persistence, auto-start, placement
+  at 390 px incl. a sweep of target positions).
+- `src/components/GuidedTour.tsx` — small custom implementation (no new dependency): mounted once in
+  `__root.tsx`; `startTour()` starts it from anywhere. Dimmed backdrop + spotlight box (box-shadow
+  cut-out, follows scroll/resize via rAF) + tooltip `role="dialog"` with counter, title, body,
+  Skip tour / Back / Next (Finish).
+
+**Targets** — `data-tour` attributes only (no behaviour change): `subjects` (WelcomeHome),
+`next-lecture` (NextLectureCard), `reminders` (RemindersCard), `class-card` / `enroll`
+(dashboard), `class-timer`, `notes`, `tab-type|write|record`, `slides`, `summarize` (class page),
+`handwriting-toolbar` (HandwritingNotebook), `account` (header right-hand cluster).
+`LandingBold.tsx` and `AudioTranscriber.tsx` are untouched (transcribe step targets the
+Transcribe tab).
+
+| AC | How it is met |
+| --- | --- |
+| AC-1 | `WelcomeHome` starts the tour once data is loaded and the subjects form is closed (a student with no classes sees the form first), after any other pop-up is closed. Only for accounts created in the last 14 days without `tour_done_at` (or a device flag), so existing students don't get it unless they choose "Take the tour". |
+| AC-2 | 12 steps as listed, each spotlighting the real element with a short title + 1–2 sentences; a missing target falls back to the next listed target, then to a centred card (8 s wait); no class → one centred explanation. |
+| AC-3 | Each step has a page (home / dashboard / first class, from the enrollments query or cached home data); the tour navigates as needed and switches the notes tab (Handwrite, Transcribe). On finish/skip it returns to the page it started on (e.g. profile). |
+| AC-4 | Next/Back/Skip + close button, "3 of 12" counter, Esc = skip, ←/→ = back/next; focus moves to Next, Tab is trapped in the tooltip, focus returns to the control that started it (e.g. the account menu button); `aria-modal` dialog labelled by the title/body plus a polite live region "Tour step 3 of 12: …". |
+| AC-5 | Finish/skip calls `supabase.auth.updateUser({ data: { tour_done_at } })` (plus a per-device flag, used when offline). "Take the tour" in the desktop account menu, the mobile menu sheet and a "Guided tour" section on the profile page restart it. |
+| AC-6 | Theme tokens (`bg-popover`, `text-muted-foreground`…) for light/dark; tooltip placement clamps to the viewport (390 px verified on every step); with reduced motion the spotlight has no transition and the tooltip no rise animation. The tour pauses (hides) while any other dialog or menu is open, uses plain navigation (class card View Transitions untouched) and works from cached data offline. |
+| AC-7 | No new dependency. `bun run typecheck`, `bun test src` (353 pass) and `bun run build` pass; prettier clean. |
+
+**Developer verification** (Playwright against the production build, mocked Supabase):
+215/215 checks pass — new student auto-start and all 12 steps across home → dashboard → class
+page (1280 and 390 px), no-class student (subjects form first, then 7 steps), finish/skip/Esc
+save `tour_done_at`, no auto-start after reload or for an existing account, replay from desktop
+menu, mobile menu and profile (returns to profile), keyboard (arrows, Tab trap, focus return),
+live announcements, dark mode, reduced motion. Screenshots: `evidence/dev-tour-*.png`; log:
+`evidence/dev-tour-playwright.log`.
 
 ## 8. Test summary (tester)
 
@@ -105,3 +141,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-07T22:58:10Z | Requirement analyst | Requirement created | Guided tour for new users |
 | 2026-12-07T22:59:07Z | Requirement analyst | Requirement ready for build | 7 ACs; first-login coach-mark tour, replayable |
 | 2026-12-07T22:59:07Z | Product owner | Steps 3-5 waived | Develop and raise PR directly (standing instruction) |
+| 2026-12-07T23:13:59Z | Developer | Build complete | GuidedTour + tour-steps (24 unit tests); typecheck, 353 tests, build pass; Playwright 215/215; evidence dev-tour-*.png |
