@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-07-landing-page-overhaul            |
-| Status       | Ready for build   |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-07          |
 | Branch       | `claude/landing-overhaul` |
@@ -72,6 +72,45 @@ Rework `src/components/LandingBold.tsx` (+ small presentational components if us
 
 What was changed and how each acceptance criterion is met.
 
+Files: `src/components/LandingBold.tsx` (header + page), new `src/components/landing/LandingVisuals.tsx`
+(inline CSS/SVG pictures), `src/routes/index.tsx` (head meta only; signed-in switch unchanged).
+
+- **AC-1:** Hero h1 "Your own notes for every NYU class, next to the slides, summarized by AI." with
+  a supporting sentence; primary CTA "Get started free" (→ `/auth`), secondary "Take a look" (→ `#tour`);
+  note "Sign in with your NYU email · 3 free AI summaries a week · no card needed". Hero picture: the
+  home "Next lecture" card with `SplitFlap` digits (demo countdown, frozen with reduced motion) and a
+  "Class starts in 15 min" reminder. Signed-in logic in `index.tsx` untouched (still swaps to
+  `AuthenticatedHeader` + `WelcomeHome`).
+- **AC-2:** `#tour` "One page for each class": class page mock (PSYCH-UA 1 Introduction to Psychology)
+  with subject header and compact split-flap class timer + progress bar, slide toolbar (pen,
+  highlighter, laser, eraser, colours), a white lecture slide with pen ink, highlight and a laser trail
+  (animated comet; static with reduced motion), notes with Type/Handwrite/Transcribe tabs, and an
+  "AI summary of your notes" card with Word/PDF. Uses bold theme tokens; `role="img"` + descriptive
+  `aria-label`. No metrics, user counts or testimonials anywhere.
+- **AC-3:** `#features` bento grid of 7 cards (`landing-feature-*`): semester setup (NYU class search by
+  school/program, Albert .ics import), notes next to slides (PDF/PPTX, Apple Pencil, highlighter,
+  laser), AI summaries + Word/PDF export, record & transcribe (live level bars as sound check,
+  "Improve with audio" when audio is saved), never miss a class (countdown, flip class timer,
+  reminders 15 and 5 min), works offline (saved on device, syncs later), private by default. Free
+  limit comes from `FREE_SUMMARIES_PER_WEEK` (3); Pro $4.99/month, up to 20 a day, from `PLANS`.
+- **AC-4:** `#how` 4 steps (NYU email sign-up with @nyu.edu/@stern.nyu.edu → add classes → take notes
+  → summarize/review). `#faq` 6 `<details>` questions (free/plans, NYU only, iPad/Apple Pencil,
+  slide formats, offline, privacy) with links to /plans, /privacy, /contact; first one open.
+- **AC-5:** Playwright (signed-out) at 390/768/1280/1440 in light and dark plus reduced motion: no
+  horizontal scroll (scrollWidth = clientWidth), no console errors, heading order h1 → h2 → h3, no
+  `<img>` (mocks are inline SVG/CSS; meaningful ones have `aria-label`, decorative `aria-hidden`).
+  All colours via bold tokens, so the page follows the header theme toggle (verified: main bg
+  switches #f4f4f1 → #0f0f15). Reduced motion: laser/level-bar/ink animations computed `none`,
+  countdown frozen. Header at <640 px shows logo, Beta, theme toggle and Sign in ("Get started" from
+  sm up; hero CTA covers mobile). Evidence: `evidence/dev-landing-{390,768,1280,1440}-{light,dark}.png`,
+  `dev-landing-390-light-reduced.png`, `dev-landing-1440-dark-reduced.png`.
+- **AC-6:** Title "LectureLoop — Your NYU class notes, next to the slides, summarized by AI", new
+  description, og:title/description/site_name, twitter title/description. `tsc` passes, `bun test src`
+  329 pass, `vite build` OK, eslint + prettier clean on changed files; /about, /plans, /privacy return 200.
+- **Extra (product owner):** compact lime "Beta" pill next to the logo in the landing header, defined
+  inline in `LandingBold.tsx` (no `BetaTag.tsx`, to avoid conflicting with the separate branch); the
+  logo link's accessible name is "LectureLoop beta, home".
+
 ## 8. Test summary (tester)
 
 | Total | Pass | Fail | Blocked | Evidence             |
@@ -101,3 +140,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-07T22:58:10Z | Requirement analyst | Requirement created | Landing page overhaul |
 | 2026-12-07T22:59:10Z | Requirement analyst | Requirement ready for build | 6 ACs; accurate hero, product preview, 7 features, FAQ |
 | 2026-12-07T22:59:10Z | Product owner | Steps 3-5 waived | Develop and raise PR directly (standing instruction) |
+| 2026-12-07T23:09:13Z | Developer | Build complete | Landing overhaul + Beta tag; tsc, 329 tests, build pass; 10 dev screenshots |
