@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-07-mobile-view-polish            |
-| Status       | In test           |
+| Status       | PR raised         |
 | Requested by | Product owner     |
 | Created      | 2026-12-07          |
 | Branch       | `claude/mobile-polish` |
@@ -187,3 +187,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-07T23:18:15Z | Requirement analyst | Requirement written | 10 acceptance criteria |
 | 2026-12-07T23:18:15Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
 | 2026-12-08T00:04:54Z | Developer | Build complete | 34 files: phone-only (max-sm) tap targets/16px fields in ui primitives, dvh dialogs with sticky footers, safe-area insets + viewport-fit=cover, fixed home/notes overflow, class header/toolbars/switcher, dashboard cards; Playwright audit clean at 360/390/430 light+dark; desktop pixel-identical at 1024/1280; typecheck, 329 tests, build pass |
+| 2026-12-08T00:06:40Z | Developer | Merged open PR branches | Merged claude/beta-tag (#115) and claude/guided-tour (#117) to resolve conflicts; typecheck, 353 tests, build pass |
