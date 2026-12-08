@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-08-separate-admin-portal            |
-| Status       | In test           |
+| Status       | PR raised         |
 | Requested by | Product owner     |
 | Created      | 2026-12-08          |
 | Branch       | `claude/admin-portal` |
