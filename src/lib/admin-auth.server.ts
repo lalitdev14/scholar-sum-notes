@@ -49,8 +49,15 @@ export function requestFingerprint(): { ipHash: string | null; userAgent: string
   };
 }
 
-/** Throttle state for an email, from its recent attempts. */
-export async function checkThrottle(hash: string, now = Date.now()): Promise<ThrottleDecision> {
+/**
+ * Throttle state for an email, from its recent attempts. `requireMfa` is the two-factor switch:
+ * it decides which successful attempt counts as a completed sign-in (see throttleDecision).
+ */
+export async function checkThrottle(
+  hash: string,
+  options: { requireMfa: boolean },
+  now = Date.now(),
+): Promise<ThrottleDecision> {
   const since = new Date(now - THROTTLE_LOOKBACK_MS).toISOString();
   const { data, error } = await supabaseAdmin
     .from("admin_sign_in_attempts")
@@ -67,6 +74,7 @@ export async function checkThrottle(hash: string, now = Date.now()): Promise<Thr
       reason: a.reason,
     })),
     now,
+    { requireMfa: options.requireMfa },
   );
 }
 
@@ -153,4 +161,18 @@ export async function verifyTotp(token: string, factorId: string, code: string) 
     token,
     body: { challenge_id: challenge.data.id, code },
   });
+}
+
+/**
+ * Ends one session (the one this access token belongs to); used after a password step-up has
+ * replaced it with a fresh one. Best effort: a failure is logged, never thrown.
+ */
+export async function revokeSession(token: string) {
+  if (!token) return;
+  try {
+    const { error } = await supabaseAdmin.auth.admin.signOut(token, "local");
+    if (error) console.error("[admin-auth] could not end the previous session:", error.message);
+  } catch (e) {
+    console.error("[admin-auth] could not end the previous session:", e);
+  }
 }

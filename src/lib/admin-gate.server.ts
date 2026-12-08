@@ -3,14 +3,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { requestFingerprint } from "@/lib/admin-auth.server";
+import { getRequireMfa } from "@/lib/admin-settings.server";
 import {
   MFA_REQUIRED_MESSAGE,
   NOT_ADMIN_MESSAGE,
   SESSION_EXPIRED_MESSAGE,
-  STEP_UP_REQUIRED_MESSAGE,
+  isAalAccepted,
   isAbsoluteExpired,
-  isStepUpFresh,
+  isStepUpFreshFor,
   parseAal,
+  stepUpMethod,
+  stepUpRequiredMessage,
   type GateOptions,
   type TokenClaims,
 } from "@/lib/admin-security";
@@ -33,18 +36,23 @@ export async function rolesOf(userId: string): Promise<Set<string>> {
 }
 
 /**
- * The admin gate: an admin or super admin role, a session at aal2 (TOTP verified), within
- * 12 hours of the admin's sign-in, and for sensitive actions a code from the last 10 minutes.
- * Throws a clear message otherwise. Returns the caller's roles.
+ * The admin gate: an admin or super admin role, a session at the level the two-factor switch
+ * asks for (aal2 when admin_security_settings.require_mfa is on; aal1 or aal2 when off),
+ * within 12 hours of the admin's sign-in, and for sensitive actions a fresh confirmation from
+ * the last 10 minutes (a TOTP code when on; the password when off). Throws a clear message
+ * otherwise, also when the switch can't be read. Returns the caller's roles.
  */
 export async function assertAdmin(context: AuthContext, options: GateOptions = {}) {
   const claims = context.claims ?? {};
   const roles = await rolesOf(context.userId);
   if (!roles.has("admin") && !roles.has("super_admin")) throw new Error(NOT_ADMIN_MESSAGE);
-  if (parseAal(claims) !== "aal2") throw new Error(MFA_REQUIRED_MESSAGE);
+  const requireMfa = await getRequireMfa();
+  if (!isAalAccepted(parseAal(claims), requireMfa)) throw new Error(MFA_REQUIRED_MESSAGE);
   const now = Date.now();
   if (isAbsoluteExpired(claims, now)) throw new Error(SESSION_EXPIRED_MESSAGE);
-  if (options.stepUp && !isStepUpFresh(claims, now)) throw new Error(STEP_UP_REQUIRED_MESSAGE);
+  const method = stepUpMethod(requireMfa);
+  if (options.stepUp && !isStepUpFreshFor(claims, now, method))
+    throw new Error(stepUpRequiredMessage(method));
   return roles;
 }
 

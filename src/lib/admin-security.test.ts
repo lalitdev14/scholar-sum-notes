@@ -8,10 +8,18 @@ import {
   MFA_REQUIRED_MESSAGE,
   amrEntries,
   decodeJwtClaims,
+  PASSWORD_STEP_UP_REQUIRED_MESSAGE,
+  SETTINGS_UNAVAILABLE_MESSAGE,
+  isAalAccepted,
   isAbsoluteExpired,
   isAdminSessionError,
+  isPasswordStepUpFresh,
   isStepUpError,
   isStepUpFresh,
+  isStepUpFreshFor,
+  passwordVerifiedAt,
+  stepUpMethod,
+  stepUpRequiredMessage,
   msUntilIdleSignOut,
   normalizeTotpCode,
   parseAal,
@@ -157,6 +165,95 @@ describe("throttle decision", () => {
     expect(throttleDecision([...base, pwOk, fail(1, "bad_code")], NOW).locked).toBe(true);
     const done: SignInAttempt = { at: NOW - 5 * MIN, success: true, reason: "totp_ok" };
     expect(throttleDecision([...base, done, fail(1)], NOW).locked).toBe(false);
+  });
+  test("the default is the two-factor rule (requireMfa: true)", () => {
+    const base = [fail(9), fail(8), fail(7), fail(6)];
+    const pwOk: SignInAttempt = { at: NOW - 5 * MIN, success: true, reason: "password_ok" };
+    const attempts = [...base, pwOk, fail(1)];
+    expect(throttleDecision(attempts, NOW, { requireMfa: true }).locked).toBe(
+      throttleDecision(attempts, NOW).locked,
+    );
+  });
+  test("two-factor off: a correct password completes the sign-in and resets failures", () => {
+    const base = [fail(9), fail(8), fail(7), fail(6)];
+    const pwOk: SignInAttempt = { at: NOW - 5 * MIN, success: true, reason: "password_ok" };
+    expect(throttleDecision([...base, pwOk, fail(1)], NOW, { requireMfa: false }).locked).toBe(
+      false,
+    );
+    const stepUpOk: SignInAttempt = { at: NOW - 5 * MIN, success: true, reason: "step_up_ok" };
+    expect(throttleDecision([...base, stepUpOk, fail(1)], NOW, { requireMfa: false }).locked).toBe(
+      false,
+    );
+  });
+  test("two-factor off: 5 wrong passwords (sign-in or step-up) still lock for 15 minutes", () => {
+    const attempts = [fail(10), fail(8), fail(6), fail(4), fail(2)];
+    const d = throttleDecision(attempts, NOW, { requireMfa: false });
+    expect(d.locked).toBe(true);
+    expect(d.lockedUntil).toBe(NOW - 2 * MIN + 15 * MIN);
+  });
+});
+
+describe("two-factor switch (mode-dependent rules)", () => {
+  const claims = (pwAgoMin: number | null, totpAgoMin: number | null = null) => ({
+    amr: [
+      ...(pwAgoMin === null ? [] : [{ method: "password", timestamp: sec(NOW - pwAgoMin * MIN) }]),
+      ...(totpAgoMin === null ? [] : [{ method: "totp", timestamp: sec(NOW - totpAgoMin * MIN) }]),
+    ],
+  });
+
+  test("aal accepted: aal2 only when on; aal1 or aal2 when off", () => {
+    expect(isAalAccepted("aal2", true)).toBe(true);
+    expect(isAalAccepted("aal1", true)).toBe(false);
+    expect(isAalAccepted(null, true)).toBe(false);
+    expect(isAalAccepted("aal1", false)).toBe(true);
+    expect(isAalAccepted("aal2", false)).toBe(true);
+    expect(isAalAccepted(null, false)).toBe(false);
+  });
+
+  test("step-up method and refusal message follow the switch", () => {
+    expect(stepUpMethod(true)).toBe("totp");
+    expect(stepUpMethod(false)).toBe("password");
+    expect(stepUpRequiredMessage("totp")).toBe(STEP_UP_REQUIRED_MESSAGE);
+    expect(stepUpRequiredMessage("password")).toBe(PASSWORD_STEP_UP_REQUIRED_MESSAGE);
+    // admin_set_role raises the same text, so the UI's retry recognises both.
+    expect(PASSWORD_STEP_UP_REQUIRED_MESSAGE).toBe("Confirm your password to continue.");
+  });
+
+  test("password verified time is the latest password entry", () => {
+    expect(
+      passwordVerifiedAt({
+        amr: [
+          { method: "password", timestamp: sec(NOW - 30 * MIN) },
+          { method: "password", timestamp: sec(NOW - 2 * MIN) },
+        ],
+      }),
+    ).toBe(sec(NOW - 2 * MIN) * 1000);
+    expect(passwordVerifiedAt(claims(null, 1))).toBeNull();
+  });
+
+  test("password step-up: fresh within 10 minutes, stale after, future not trusted", () => {
+    expect(isPasswordStepUpFresh(claims(9), NOW)).toBe(true);
+    expect(isPasswordStepUpFresh(claims(10), NOW)).toBe(true);
+    expect(isPasswordStepUpFresh(claims(11), NOW)).toBe(false);
+    expect(isPasswordStepUpFresh(claims(null), NOW)).toBe(false);
+    expect(isPasswordStepUpFresh(claims(-5), NOW)).toBe(false);
+  });
+
+  test("isStepUpFreshFor uses the code when on and the password when off", () => {
+    // Fresh code, old password.
+    expect(isStepUpFreshFor(claims(60, 2), NOW, "totp")).toBe(true);
+    expect(isStepUpFreshFor(claims(60, 2), NOW, "password")).toBe(false);
+    // Fresh password, no code.
+    expect(isStepUpFreshFor(claims(2), NOW, "password")).toBe(true);
+    expect(isStepUpFreshFor(claims(2), NOW, "totp")).toBe(false);
+    expect(STEP_UP_MAX_AGE_MS).toBe(10 * MIN);
+  });
+
+  test("error classifiers know the password and settings refusals", () => {
+    expect(isStepUpError(new Error(PASSWORD_STEP_UP_REQUIRED_MESSAGE))).toBe(true);
+    expect(isStepUpError(new Error(STEP_UP_REQUIRED_MESSAGE))).toBe(true);
+    expect(isAdminSessionError(new Error(SETTINGS_UNAVAILABLE_MESSAGE))).toBe(true);
+    expect(isAdminSessionError(new Error(PASSWORD_STEP_UP_REQUIRED_MESSAGE))).toBe(false);
   });
 });
 

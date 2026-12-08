@@ -1,0 +1,21 @@
+Developer UI checks (Playwright, mocked Supabase at 127.0.0.1:54399; requests to *.supabase.co blocked). 2026-12-08T16:33:51Z
+PASS AC-1 off: super admin reaches the portal with password only
+PASS AC-1 off: admin with an enrolled factor gets no code step
+PASS AC-3 off: stale password opens 'Confirm your password'
+PASS AC-3 off: wrong password shows an error
+PASS AC-3 off: wrong password counted toward throttling
+PASS AC-3 off: action did not run after a wrong password
+PASS AC-3 off: correct password runs the action
+PASS AC-3 off: step-up recorded as step_up_ok
+PASS AC-3 off: previous session ended after step-up
+PASS AC-3 off: still in the portal after step-up
+PASS AC-3 off: fresh password -> no second prompt, action runs
+PASS AC-3 off: server refuses a stale password session (prompt reopens, action not run)
+PASS AC-5 on: admin without a factor sees the enrolment QR
+PASS AC-5 on: admin with a factor is asked for a code
+PASS AC-5 on: correct code reaches the portal
+PASS AC-5 on: fresh code from sign-in allows the action
+PASS fail closed: unreadable switch refuses sign-in with a clear message
+PASS missing settings row means two-factor off
+
+18 passed, 0 failed
