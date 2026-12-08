@@ -723,3 +723,22 @@
     animation: none !important;
   }
 }
+
+/* Class page news banner ticker: the track holds the headlines twice and slides left by one
+   copy, so it loops seamlessly. Pauses on hover and while a headline has focus. With
+   "reduce motion" the banner shows one headline at a time instead (see NewsBanner.tsx). */
+@keyframes news-ticker {
+  to { transform: translateX(-50%); }
+}
+.news-ticker-track {
+  animation: news-ticker var(--news-duration, 60s) linear infinite;
+}
+.news-ticker:hover .news-ticker-track,
+.news-ticker:focus-within .news-ticker-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .news-ticker-track {
+    animation: none;
+  }
+}

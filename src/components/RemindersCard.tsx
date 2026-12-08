@@ -196,6 +196,7 @@ export function RemindersCard() {
   return (
     <section
       id="reminders"
+      data-tour="reminders"
       className="mt-10 scroll-mt-6 rounded-2xl border border-home-line bg-home-block p-5 sm:p-6"
       aria-labelledby="reminders-title"
       data-testid="reminders-card"

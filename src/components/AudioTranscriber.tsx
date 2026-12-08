@@ -718,7 +718,7 @@ export function AudioTranscriber({
           onChange={(e) => setLanguage(e.target.value)}
           disabled={busy}
           aria-label="Lecture language"
-          className="h-9 min-w-0 rounded-md border border-input bg-background px-2"
+          className="h-9 min-w-0 rounded-md border border-input bg-background px-2 max-sm:h-11 max-sm:text-base"
         >
           {LANGUAGES.map(([code, label]) => (
             <option key={code} value={code}>
@@ -734,7 +734,7 @@ export function AudioTranscriber({
           }}
           disabled={busy || status === "paused"}
           aria-label="Transcription engine"
-          className="h-9 min-w-0 rounded-md border border-input bg-background px-2"
+          className="h-9 min-w-0 rounded-md border border-input bg-background px-2 max-sm:h-11 max-sm:text-base"
         >
           {browserSupported.current && <option value="browser">Live (instant)</option>}
           <option value="ai">
@@ -745,7 +745,7 @@ export function AudioTranscriber({
 
       {audioAvailable && (
         <div className="flex flex-wrap items-start gap-x-3 gap-y-1 text-sm">
-          <label className="flex items-center gap-2">
+          <label className="flex items-center gap-2 max-sm:min-h-10">
             <input
               type="checkbox"
               checked={saveAudio}

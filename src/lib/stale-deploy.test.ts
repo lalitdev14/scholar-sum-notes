@@ -4,6 +4,7 @@ import {
   CHECK_EVERY_MS,
   isNewVersionMessage,
   isStaleDeployError,
+  missingAssetUrls,
   safeReloadTarget,
   shouldCheckForUpdate,
 } from "./stale-deploy";
@@ -36,5 +37,27 @@ describe("stale-deploy", () => {
     expect(safeReloadTarget("/class/1?x=1")).toBe("/class/1?x=1");
     expect(safeReloadTarget("//evil.com")).toBeNull();
     expect(safeReloadTarget("https://evil.com")).toBeNull();
+  });
+
+  test("finds the app files that failed to load (REQ-2026-12-06-retry-app-files-that-load-as-not-found)", () => {
+    const origin = "https://x.app";
+    const error = new TypeError(
+      "Failed to fetch dynamically imported module: https://x.app/assets/route-NHSL20dx.js",
+    );
+    const entries = [
+      { name: "https://x.app/assets/dist-DrC4yola.js", responseStatus: 404 },
+      { name: "https://x.app/assets/ok-1.js", responseStatus: 200 },
+      { name: "https://x.app/assets/old-browser.js" },
+      { name: "https://other.app/assets/x.js", responseStatus: 404 },
+      { name: "https://x.app/api/thing", responseStatus: 500 },
+    ];
+    expect(missingAssetUrls(error, entries, origin).sort()).toEqual([
+      "https://x.app/assets/dist-DrC4yola.js",
+      "https://x.app/assets/route-NHSL20dx.js",
+    ]);
+    expect(
+      missingAssetUrls(new Error("Unable to preload CSS for /assets/a.css"), [], origin),
+    ).toEqual(["https://x.app/assets/a.css"]);
+    expect(missingAssetUrls(null, [], origin)).toEqual([]);
   });
 });

@@ -64,3 +64,73 @@ export function shouldCheckForUpdate(lastCheck: number, now: number): boolean {
 export function safeReloadTarget(href: string): string | null {
   return href.startsWith("/") && !href.startsWith("//") ? href : null;
 }
+
+/* ---------------------------------------------------------------------------------------
+ * Reload button of the "LectureLoop was updated" screen
+ * (REQ-2026-12-06-retry-app-files-that-load-as-not-found): first asks the service worker to
+ * drop the app files that failed to load from its cache, then reloads. The reloaded page asks
+ * the server for them again (the service worker retries a "not found" bypassing the HTTP cache).
+ * ------------------------------------------------------------------------------------- */
+
+/** Handled in public/sw.js (CLEAR_ASSETS_MESSAGE). */
+export const CLEAR_ASSETS_MESSAGE = "lectureloop:clear-missing-assets";
+/** Reload anyway if the service worker hasn't answered by then. */
+export const CLEAR_ASSETS_TIMEOUT_MS = 2000;
+
+type ResourceEntry = { name: string; responseStatus?: number };
+
+/**
+ * Same-site /assets/* URLs that failed: the one named in the error message, and any app file
+ * the browser reports as answered with an error status.
+ */
+export function missingAssetUrls(
+  error: unknown,
+  entries: readonly ResourceEntry[],
+  origin: string,
+): string[] {
+  const found = new Set<string>();
+  const add = (raw: string) => {
+    try {
+      const url = new URL(raw, origin);
+      if (url.origin === origin && url.pathname.startsWith("/assets/"))
+        found.add(url.origin + url.pathname);
+    } catch {
+      /* not a URL */
+    }
+  };
+  const text = error instanceof Error ? error.message : String(error ?? "");
+  for (const m of text.matchAll(/(?:https?:\/\/[^\s"'()]+)?\/assets\/[^\s"'()]+/g)) add(m[0]);
+  for (const e of entries) if ((e.responseStatus ?? 0) >= 400) add(e.name);
+  return [...found];
+}
+
+/** Clears the failed app files from the service worker's cache, then reloads the page. */
+export async function reloadClearingMissingAssets(error?: unknown): Promise<void> {
+  try {
+    const controller = navigator.serviceWorker?.controller;
+    if (controller) {
+      const entries =
+        typeof performance !== "undefined" && performance.getEntriesByType
+          ? (performance.getEntriesByType("resource") as unknown as ResourceEntry[])
+          : [];
+      const urls = missingAssetUrls(error, entries, window.location.origin);
+      await new Promise<void>((resolve) => {
+        const channel = new MessageChannel();
+        const timer = window.setTimeout(resolve, CLEAR_ASSETS_TIMEOUT_MS);
+        channel.port1.onmessage = () => {
+          window.clearTimeout(timer);
+          resolve();
+        };
+        controller.postMessage({ type: CLEAR_ASSETS_MESSAGE, urls }, [channel.port2]);
+      });
+    }
+  } catch {
+    /* no service worker: just reload */
+  }
+  try {
+    sessionStorage.removeItem(KEY);
+  } catch {
+    /* storage unavailable */
+  }
+  window.location.reload();
+}

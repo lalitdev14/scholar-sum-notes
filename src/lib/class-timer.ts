@@ -145,3 +145,43 @@ export function formatClock(now: Date, locale?: string, tz = NYU_TIME_ZONE): str
   }
   return f.format(now);
 }
+
+const partsFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * The current time in New York as flip-clock parts in the reader's 12/24-hour preference
+ * (from the locale): `digits` is always "HH:MM:SS" (two-digit hours so the flaps keep their
+ * width) and `period` is "AM"/"PM" on a 12-hour clock, or null on a 24-hour one.
+ */
+export function clockParts(
+  now: Date,
+  locale?: string,
+  tz = NYU_TIME_ZONE,
+): { digits: string; period: string | null } {
+  const key = `${locale ?? ""}|${tz}`;
+  let f = partsFormatters.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(locale, {
+      timeZone: tz,
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    partsFormatters.set(key, f);
+  }
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    f.formatToParts(now).find((p) => p.type === type)?.value ?? "";
+  const twelve = f.resolvedOptions().hour12 ?? false;
+  const pad = (s: string) => s.replace(/\D/g, "").padStart(2, "0").slice(-2);
+  let h = Number(pad(get("hour")));
+  if (!twelve && h === 24) h = 0; // some engines render midnight as 24 with h24
+  const digits = `${String(h).padStart(2, "0")}:${pad(get("minute"))}:${pad(get("second"))}`;
+  if (!twelve) return { digits, period: null };
+  // The locale's own AM/PM word can vary ("a.m.", "午後"); keep the flap short and latin.
+  const nyHour = Number(
+    new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hourCycle: "h23" })
+      .format(now)
+      .replace(/\D/g, ""),
+  );
+  return { digits, period: nyHour % 24 >= 12 ? "PM" : "AM" };
+}

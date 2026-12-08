@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { BetaTag, BETA_LOGO_LABEL } from "@/components/BetaTag";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { supabase } from "@/integrations/supabase/client";
@@ -169,10 +170,11 @@ function AboutPage() {
 
 function MinimalHeader() {
   return (
-    <header className="mx-auto w-full flex max-w-[100rem] items-center justify-between px-4 py-6 sm:px-6 lg:px-10 xl:px-16">
-      <Link to="/" className="flex items-center gap-2">
+    <header className="mx-auto w-full flex max-w-[100rem] items-center justify-between px-4 py-6 pt-[max(1.5rem,env(safe-area-inset-top))] sm:px-6 lg:px-10 xl:px-16">
+      <Link to="/" className="flex items-center gap-2 max-sm:min-h-10" aria-label={BETA_LOGO_LABEL}>
         <GraduationCap className="h-5 w-5" />
         <span className="font-display text-xl">LectureLoop</span>
+        <BetaTag />
       </Link>
       <div className="flex items-center gap-2">
         <ThemeToggle className="text-foreground hover:bg-muted focus-visible:outline-ring" />

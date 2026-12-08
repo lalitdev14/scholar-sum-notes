@@ -592,7 +592,7 @@ export function LectureSlideViewer({
       <div
         ref={slideAreaRef}
         className={cn(
-          "relative h-[60vh] min-h-[320px] overflow-hidden rounded-lg border border-border bg-muted lg:h-auto lg:min-h-[240px] lg:flex-1",
+          "relative h-[min(60dvh,calc(56vw+10rem))] min-h-[280px] overflow-hidden rounded-lg border border-border bg-muted lg:h-auto lg:min-h-[240px] lg:flex-1",
           // Laser: one finger points instead of scrolling; no text selection while pointing.
           laser &&
             "cursor-none select-none [&_[data-no-laser]]:cursor-auto [&_[data-slide-scroll]]:touch-none",
@@ -681,7 +681,7 @@ export function LectureSlideViewer({
         )}
         {ready && (
           <div
-            className="absolute bottom-2 left-2 z-10 flex items-center gap-0.5 rounded-lg border border-border bg-background/90 p-0.5 shadow-sm backdrop-blur"
+            className="absolute bottom-2 left-2 z-10 flex max-w-[calc(100%-1rem)] items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg border border-border bg-background/90 p-0.5 shadow-sm backdrop-blur [scrollbar-width:none] [&>*]:shrink-0"
             role="group"
             aria-label="Slide zoom"
             data-no-laser
@@ -701,7 +701,7 @@ export function LectureSlideViewer({
             <button
               type="button"
               onClick={() => zoomTo(1)}
-              className="min-w-[3.25rem] rounded px-1 text-xs font-medium tabular-nums hover:bg-muted"
+              className="min-w-[3.25rem] rounded px-1 text-xs font-medium tabular-nums hover:bg-muted max-sm:min-h-10"
               title="Fit slides"
               aria-label={`Slide zoom ${Math.round(zoom * 100)}%, fit`}
             >
@@ -936,7 +936,7 @@ export function LectureSlideViewer({
             <NeedsInternet offline={!online}>
               <Button
                 size="sm"
-                className="px-2 sm:px-3"
+                className="px-2 max-sm:min-w-10 sm:px-3"
                 variant={overviewOpen ? "secondary" : "outline"}
                 onClick={() => setOverviewOpen((o) => !o)}
                 aria-pressed={overviewOpen}
@@ -950,7 +950,7 @@ export function LectureSlideViewer({
             </NeedsInternet>
             <Button
               size="sm"
-              className="px-2 sm:px-3"
+              className="px-2 max-sm:min-w-10 sm:px-3"
               variant="outline"
               onClick={() => void addBookmark()}
               disabled={adding || !online}
@@ -962,7 +962,7 @@ export function LectureSlideViewer({
             </Button>
             <Button
               size="sm"
-              className="px-2 sm:px-3"
+              className="px-2 max-sm:min-w-10 sm:px-3"
               variant={bookmarksOpen ? "secondary" : "outline"}
               onClick={() => setBookmarksOpen((o) => !o)}
               aria-expanded={bookmarksOpen}

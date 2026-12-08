@@ -238,11 +238,11 @@ function MyNotesPage() {
           </div>
         </div>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[20rem_1fr]">
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[20rem_1fr]">
           {/* Folder tree */}
           <nav
             aria-label="Notes folders"
-            className="surface-paper h-fit rounded-xl p-2 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto"
+            className="surface-paper h-fit min-w-0 rounded-xl p-2 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto"
           >
             <ul role="tree" aria-label="Subjects" data-testid="notes-tree">
               <TreeRow
@@ -481,7 +481,7 @@ function TreeRow({
         <button
           type="button"
           onClick={onChevron}
-          className="grid h-7 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:text-foreground"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded text-muted-foreground hover:text-foreground sm:h-7 sm:w-6"
           aria-label={chevron === "open" ? `Collapse ${label}` : `Expand ${label}`}
         >
           {chevron === "open" ? (
@@ -491,12 +491,12 @@ function TreeRow({
           )}
         </button>
       ) : (
-        <span className="w-6 shrink-0" />
+        <span className="w-10 shrink-0 sm:w-6" />
       )}
       <button
         type="button"
         onClick={onClick}
-        className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left"
+        className="flex min-h-10 min-w-0 flex-1 items-center gap-2 py-1.5 text-left sm:min-h-0"
         aria-current={selected ? "true" : undefined}
       >
         {icon}
@@ -1043,7 +1043,11 @@ function PdfStudio({ onBack }: { onBack: () => void }) {
   }, [full]);
   return (
     <div
-      className={cn("flex flex-col", full && "fixed inset-0 z-50 bg-background p-3 sm:p-4")}
+      className={cn(
+        "flex flex-col",
+        full &&
+          "fixed inset-0 z-50 bg-background p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4",
+      )}
       data-testid="pdf-studio"
     >
       {!full && (

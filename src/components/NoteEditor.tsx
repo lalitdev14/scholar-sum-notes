@@ -200,7 +200,7 @@ function Toolbar({ editor }: { editor: Editor }) {
     <div
       role="toolbar"
       aria-label="Formatting"
-      className="flex flex-wrap items-center gap-0.5 border-b border-border bg-muted/40 px-2 py-1.5"
+      className="flex flex-wrap items-center gap-0.5 border-b border-border bg-muted/40 px-2 py-1.5 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:[scrollbar-width:thin] max-sm:[&>*]:shrink-0"
     >
       <Tool label="Undo (Ctrl+Z)" onClick={() => chain().undo().run()} disabled={!s.canUndo}>
         <Undo2 />
@@ -212,7 +212,7 @@ function Toolbar({ editor }: { editor: Editor }) {
 
       <select
         aria-label="Text style"
-        className="h-8 rounded-md border border-transparent bg-transparent px-2 text-sm hover:bg-accent focus:border-ring focus:outline-none"
+        className="h-8 rounded-md border border-transparent bg-transparent px-2 text-sm max-sm:h-10 max-sm:text-base hover:bg-accent focus:border-ring focus:outline-none"
         value={s.block}
         onChange={(e) => {
           const v = e.target.value;
@@ -231,7 +231,7 @@ function Toolbar({ editor }: { editor: Editor }) {
 
       <select
         aria-label="Font size"
-        className="h-8 w-[4.25rem] rounded-md border border-transparent bg-transparent px-1 text-sm hover:bg-accent focus:border-ring focus:outline-none"
+        className="h-8 w-[4.25rem] rounded-md border border-transparent bg-transparent px-1 text-sm max-sm:h-10 max-sm:w-[4.75rem] max-sm:text-base hover:bg-accent focus:border-ring focus:outline-none"
         value={s.fontSize}
         onChange={(e) => {
           const v = e.target.value;
@@ -386,7 +386,7 @@ function Tool({
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       className={cn(
-        "inline-flex h-8 w-8 items-center justify-center rounded-md text-foreground/80 transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-35 [&_svg]:size-4",
+        "inline-flex h-8 w-8 max-sm:h-10 max-sm:w-10 items-center justify-center rounded-md text-foreground/80 transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-35 [&_svg]:size-4",
         active && "bg-primary/10 text-primary",
       )}
     >
@@ -428,7 +428,7 @@ function Swatches({
           aria-label={label}
           onMouseDown={(e) => e.preventDefault()}
           className={cn(
-            "inline-flex h-8 w-8 items-center justify-center rounded-md text-foreground/80 hover:bg-accent [&_svg]:size-4",
+            "inline-flex h-8 w-8 max-sm:h-10 max-sm:w-10 items-center justify-center rounded-md text-foreground/80 hover:bg-accent [&_svg]:size-4",
             active && "bg-primary/10 text-primary",
           )}
         >
@@ -493,7 +493,7 @@ function LinkTool({ editor, active }: { editor: Editor; active: boolean }) {
           aria-label="Insert link"
           onMouseDown={(e) => e.preventDefault()}
           className={cn(
-            "inline-flex h-8 w-8 items-center justify-center rounded-md text-foreground/80 hover:bg-accent [&_svg]:size-4",
+            "inline-flex h-8 w-8 max-sm:h-10 max-sm:w-10 items-center justify-center rounded-md text-foreground/80 hover:bg-accent [&_svg]:size-4",
             active && "bg-primary/10 text-primary",
           )}
         >
