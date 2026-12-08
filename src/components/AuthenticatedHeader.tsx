@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { useRoles } from "@/hooks/useRoles";
 import {
   Bell,
   ChevronDown,
@@ -40,7 +39,6 @@ type AuthenticatedHeaderProps = {
 
 export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
   const navigate = useNavigate();
-  const { isAdmin } = useRoles();
   const uniTheme = useUniversityTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -88,7 +86,6 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
     { to: "/plans", label: "Plans" },
     { to: "/about", label: "About" },
     { to: "/feedback", label: "Feedback" },
-    ...(isAdmin ? [{ to: "/admin", label: "Admin" }] : []),
   ];
   const navLinks = (
     <>
