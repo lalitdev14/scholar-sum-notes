@@ -324,16 +324,72 @@ select cron.schedule(
 
 ## 3e. Admin portal security (two-factor, short sessions, throttling)
 
-The admin portal (`/admin`) requires an authenticator-app code (TOTP) for every admin and super
-admin, signs admins out after 30 minutes idle (warning at 25) and always after 12 hours, asks for
-a fresh code (last 10 minutes) before sensitive actions (role changes, setting a password,
-deleting a user, bulk-deleting classes, sign-up settings, Pro plans), and locks an email for 15
-minutes after 5 failed admin sign-ins in 15 minutes. Students and faculty are not affected.
+The admin portal (`/admin`) signs admins out after 30 minutes idle (warning at 25) and always
+after 12 hours, asks them to confirm sensitive actions (role changes, setting a password,
+deleting a user, bulk-deleting classes, sign-up settings, Pro plans) if their last confirmation
+is more than 10 minutes old, and locks an email for 15 minutes after 5 failed admin sign-ins (or
+confirmations) in 15 minutes. Every attempt is logged. Students and faculty are not affected.
 
-### Deploy order (do these in this order)
+**Two-factor is a switch, and it is currently OFF** (REQ-2026-12-08-admin-two-factor-off-switch):
+
+| `require_mfa` | Admin sign-in | Sensitive actions |
+| --- | --- | --- |
+| `false` (default, now) | email + password only; no QR code or code screen, also for admins who already set up an authenticator | "Confirm your password" (password re-entered within 10 minutes) |
+| `true` | email + password, then an authenticator-app code (TOTP); first sign-in shows the QR code | a fresh 6-digit code (within 10 minutes) |
+
+### Turning two-factor on or off
+
+One statement in the Supabase **SQL editor** (it works even if the settings row was deleted):
+
+```sql
+-- ON (authenticator code required for every admin):
+insert into public.admin_security_settings (id, require_mfa) values (true, true)
+  on conflict (id) do update set require_mfa = excluded.require_mfa;
+
+-- OFF (password only):
+insert into public.admin_security_settings (id, require_mfa) values (true, false)
+  on conflict (id) do update set require_mfa = excluded.require_mfa;
+
+-- Check:
+select require_mfa, updated_at from public.admin_security_settings;
+```
+
+- No code change or redeploy is needed. The server re-reads the setting at most every 60
+  seconds, so allow a minute. The database function `admin_set_role` reads it immediately.
+- Every change writes a `security.require_mfa` row to the admin audit log (who, old and new
+  value). Browsers can't read or change the setting; only the SQL editor and the service role can.
+- Supabase → Authentication → Multi-Factor (TOTP) **can stay enabled either way**. With the
+  switch off, enrolled factors are simply not asked for; they are kept, and work again as soon
+  as the switch is turned on (admins without a factor then see the QR code at their next sign-in).
+- Admins who are signed in when it is turned on are sent to the code (or QR) screen on their next
+  admin request.
+- A missing row means off. If the setting can't be read (database error), admin access is refused
+  with "Admin access is paused..." rather than relaxed.
+- With the switch off, a password confirmation signs the admin in again (a fresh session replaces
+  the old one, which is ended). The 12-hour limit therefore counts from the latest password entry,
+  and the portal page still signs out at 12 hours from the page's own sign-in.
+- With the switch off, an admin who is already signed in to the student app in the same browser
+  (with a password or Google) reaches the portal without the admin sign-in form, as with any aal1
+  session. Turn the switch on if admin access must always require a second factor.
+
+### Deploy order for the switch (REQ-2026-12-08-admin-two-factor-off-switch)
+
+Run after the steps below (part 1 must already be applied); works whether or not part 2 has run.
+
+1. **SQL editor:** run `supabase/migrations/20261208130000_admin_mfa_switch.sql` (safe to re-run).
+   It creates the setting (off) and updates `admin_set_role`. The code live on `main` doesn't use
+   either. Pre-prod (which shares the database) still runs the #122 code until step 2: there,
+   role changes need a sign-in within the last 10 minutes.
+2. Merge the PR into `preprod`, test the admin portal on pre-prod with a test admin.
+3. Merge the release PR `preprod` → `main`.
+
+Running the code before the migration is safe but closed: the portal shows "Admin access is
+paused" until the migration has run.
+
+### Deploy order for the admin security release (#122; do these in this order)
 
 1. **Supabase → Authentication → Multi-Factor (MFA):** enable **TOTP** (authenticator app).
-   Leave "enforce" off: the app enforces it for admins only.
+   Leave "enforce" off: the app enforces it for admins only (and only while `require_mfa` is on).
 2. **SQL editor:** run `supabase/migrations/20261208120000_admin_security.sql`. It is safe for
    the code that is live on `main` (it only adds columns, tables, triggers and the
    `admin_set_role` function, and removes write access the live code doesn't use). Safe to re-run.
@@ -349,13 +405,14 @@ minutes after 5 failed admin sign-ins in 15 minutes. Students and faculty are no
 
 ### First sign-in after deploy
 
-Each admin signs in at `/admin` with email and password, scans the QR code with an authenticator
-app (Google Authenticator, 1Password, Authy...) and enters the 6-digit code. From then on every
-admin sign-in needs a code.
+With the switch off (now), each admin signs in at `/admin` with email and password. After two-factor
+is turned on, each admin's next sign-in shows the QR code: they scan it with an authenticator app
+(Google Authenticator, 1Password, Authy...) and enter the 6-digit code. From then on every admin
+sign-in needs a code.
 
 ### Recovery (an admin is locked out)
 
-- **Lost phone / authenticator:** Supabase → Authentication → Users → the user → delete the MFA
+- **Lost phone / authenticator (switch on):** Supabase → Authentication → Users → the user → delete the MFA
   factor. Their next sign-in shows the QR code again. Do this only after confirming the request
   is genuine (for example in person).
 - **Too many failed sign-ins:** wait 15 minutes, or in the SQL editor:

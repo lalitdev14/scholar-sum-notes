@@ -28,9 +28,11 @@ import { decodeJwtClaims, isAdminSessionError, parseAal } from "@/lib/admin-secu
 
 /**
  * The admin portal (lectureloop.org/admin): its own sign-in, its own shell, outside the
- * student app. Admins are ordinary accounts with an admin / super_admin role plus a TOTP
- * factor. The server decides access (getAdminPortalAccess: role, 12-hour limit, aal2) before
- * any admin data is requested, and every admin server function checks the same gate.
+ * student app. Admins are ordinary accounts with an admin / super_admin role. With two-factor
+ * on (admin_security_settings.require_mfa) they also need a TOTP factor; with it off the
+ * password is enough. The server decides access (getAdminPortalAccess: role, the switch,
+ * 12-hour limit, assurance level) before any admin data is requested, and every admin server
+ * function checks the same gate.
  */
 export const Route = createFileRoute("/admin")({
   staticData: { sitemap: false },
@@ -187,6 +189,14 @@ function SignedInPortal({
     return <AccessError onRetry={() => void access.refetch()} onSignOut={() => onSignOut()} />;
   if (access.data.state === "not_admin")
     return <NoAdminAccess email={email} onSignOut={() => onSignOut()} />;
+  if (access.data.state === "unavailable")
+    return (
+      <AccessError
+        message={access.data.message}
+        onRetry={() => void access.refetch()}
+        onSignOut={() => onSignOut()}
+      />
+    );
   if (access.data.state === "mfa_required") {
     if (factors.isPending) return <Checking />;
     return factors.data ? (
@@ -198,7 +208,7 @@ function SignedInPortal({
   if (access.data.state !== "ok") return <Checking />;
 
   return (
-    <AdminStepUpProvider>
+    <AdminStepUpProvider method={access.data.stepUp}>
       <AdminShell
         section={section}
         name={access.data.name}
@@ -212,12 +222,22 @@ function SignedInPortal({
   );
 }
 
-function AccessError({ onRetry, onSignOut }: { onRetry: () => void; onSignOut: () => void }) {
+function AccessError({
+  message,
+  onRetry,
+  onSignOut,
+}: {
+  message?: string;
+  onRetry: () => void;
+  onSignOut: () => void;
+}) {
   return (
     <AdminBareFrame>
       <AdminCard className="text-center" data-testid="admin-access-error">
         <h1 className="text-2xl">Couldn't check your access</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Check your connection and try again.</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {message ?? "Check your connection and try again."}
+        </p>
         <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
           <Button className="rounded-full font-semibold" onClick={onRetry}>
             Try again
