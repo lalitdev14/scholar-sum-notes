@@ -9,6 +9,7 @@ import {
   Bell,
   BookOpen,
   ChevronRight,
+  Compass,
   GraduationCap,
   KeyRound,
   Loader2,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
+import { startTour } from "@/components/GuidedTour";
 import { AvatarUploader } from "@/components/AvatarUploader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -231,9 +233,32 @@ function ProfileContent({ profile }: { profile: ProfileData }) {
         <PlanSection />
         <ClassesSection />
         <DeviceSection />
+        <TourSection />
         <ActionsSection email={user.email ?? ""} canChangePassword={hasPassword(method)} />
       </div>
     </>
+  );
+}
+
+/** Replay the guided tour any time. (REQ-2026-12-07-guided-tour-for-new-users) */
+function TourSection() {
+  return (
+    <Section title="Guided tour" icon={<Compass />} testId="profile-tour">
+      <p className="text-sm text-home-text">
+        A quick walk through LectureLoop's main features: subjects, notes, handwriting, slides, AI
+        summaries, transcription and more.
+      </p>
+      <button
+        type="button"
+        onClick={() => startTour()}
+        className={cn(quietBtn, "mt-4")}
+        style={{ outlineColor: accent }}
+        data-testid="profile-take-tour"
+      >
+        <Compass className="h-4 w-4" style={{ color: accent }} aria-hidden="true" />
+        Take the tour
+      </button>
+    </Section>
   );
 }
 
