@@ -24,14 +24,20 @@ export function AdminWordmark({ className }: { className?: string }) {
       to="/admin"
       search={{}}
       aria-label={`Admin, ${BETA_LOGO_LABEL}`}
-      className={cn("flex min-w-0 items-center gap-2.5 text-white max-sm:min-h-10", className)}
+      className={cn(
+        "flex min-w-0 items-center gap-2 text-white max-sm:min-h-10 sm:gap-2.5",
+        className,
+      )}
       data-testid="admin-wordmark"
     >
-      <GraduationCap className="h-5 w-5 shrink-0 text-white" aria-hidden="true" />
-      <span className="truncate font-display text-xl font-bold tracking-tight text-white">
+      <GraduationCap
+        className="h-5 w-5 shrink-0 text-white max-[380px]:hidden"
+        aria-hidden="true"
+      />
+      <span className="shrink-0 font-display text-lg font-bold tracking-tight text-white sm:text-xl">
         LectureLoop
       </span>
-      <BetaTag tone="onDark" />
+      <BetaTag tone="onDark" className="max-[420px]:hidden" />
       <span
         className="inline-flex shrink-0 items-center rounded-full bg-bold-violet px-2 py-0.5 font-sans text-[10px] font-semibold uppercase leading-none tracking-wider text-white"
         data-testid="admin-pill"
