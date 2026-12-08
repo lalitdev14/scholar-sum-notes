@@ -12,6 +12,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
+import { GuidedTour } from "@/components/GuidedTour";
 import {
   CHECK_VERSION_MESSAGE,
   isNewVersionMessage,
@@ -138,7 +139,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "LectureLoop — Your class notes, summarized by AI" },
       {
         name: "description",
@@ -279,6 +280,8 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
       <Toaster theme={theme} />
+      {/* Guided tour for new students; started from the home page, account menu or profile. */}
+      <GuidedTour />
     </QueryClientProvider>
   );
 }

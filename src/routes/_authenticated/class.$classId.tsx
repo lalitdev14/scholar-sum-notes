@@ -1330,7 +1330,7 @@ function ClassPage() {
               asChild
               variant="outline"
               size="sm"
-              className="h-8 shrink-0 gap-1.5 px-2.5"
+              className="h-8 shrink-0 gap-1.5 px-2.5 max-sm:min-w-10"
               title="Back to dashboard"
             >
               <Link
@@ -1346,22 +1346,28 @@ function ClassPage() {
             </Button>
             <div className="flex min-w-0 flex-col gap-y-0.5">
               {/* Line 1: subject only. Line 2: professor · term · class times. */}
-              <h1 className="truncate text-xl leading-tight sm:text-2xl">
+              <h1 className="line-clamp-2 break-words text-xl leading-tight sm:line-clamp-none sm:truncate sm:text-2xl">
                 {klass?.subject ?? "Class"}
               </h1>
               <div
                 className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-0.5"
                 data-testid="class-header-meta"
               >
+                {/* The header hides the class code on phones; it shows here instead. */}
+                {klass?.code && (
+                  <Badge variant="secondary" className="shrink-0 self-center sm:hidden">
+                    {klass.code}
+                  </Badge>
+                )}
                 <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground sm:min-h-7">
                   {klass?.professor && (
-                    <span className="inline-flex items-center gap-1.5 truncate">
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
                       <User className="h-3.5 w-3.5 shrink-0" />
-                      {klass.professor}
+                      <span className="truncate">{klass.professor}</span>
                     </span>
                   )}
                   {klass?.term ? (
-                    <span className="inline-flex items-center gap-2">
+                    <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
                       <span className="opacity-60">·</span>
                       {klass.term}
                     </span>
@@ -1383,7 +1389,11 @@ function ClassPage() {
             </div>
           </div>
           {klass && (
-            <div className="flex min-w-0 justify-center" data-testid="class-header-timer">
+            <div
+              className="flex min-w-0 justify-center"
+              data-testid="class-header-timer"
+              data-tour="class-timer"
+            >
               <ClassTimer
                 classId={klass.id}
                 subject={klass.subject}
@@ -1396,6 +1406,7 @@ function ClassPage() {
             {klass && <NewsBannerShowButton classId={klass.id} />}
             <Button
               size="sm"
+              className="max-sm:h-11 max-sm:flex-1"
               onClick={handleSummarize}
               disabled={summarizing}
               title={
@@ -1406,6 +1417,7 @@ function ClassPage() {
                     : `${summariesLeft} of ${myPlan?.freeSummariesPerWeek ?? 3} free AI summaries left this week`
               }
               data-testid="summarize-button"
+              data-tour="summarize"
             >
               <Sparkles className="mr-2 h-4 w-4" />
               {summarizing ? "Summarizing…" : "Summarize my notes"}
@@ -1445,7 +1457,10 @@ function ClassPage() {
 
         <div className="mt-3 grid gap-6 lg:grid-cols-2">
           <AdjustableClassWorkspace>
-            <section className="surface-paper flex min-w-0 flex-col rounded-xl p-4 sm:p-5 lg:h-full">
+            <section
+              className="surface-paper flex min-w-0 flex-col rounded-xl p-4 sm:p-5 lg:h-full"
+              data-tour="notes"
+            >
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-2xl">
                   Your notes
@@ -1629,9 +1644,13 @@ function ClassPage() {
                 className="mt-4 flex min-h-0 flex-1 flex-col"
               >
                 <TabsList className="w-full shrink-0 justify-start">
-                  <TabsTrigger value="type">Type</TabsTrigger>
-                  <TabsTrigger value="write">Handwrite</TabsTrigger>
-                  <TabsTrigger value="record" className="gap-1.5">
+                  <TabsTrigger value="type" data-tour="tab-type">
+                    Type
+                  </TabsTrigger>
+                  <TabsTrigger value="write" data-tour="tab-write">
+                    Handwrite
+                  </TabsTrigger>
+                  <TabsTrigger value="record" className="gap-1.5" data-tour="tab-record">
                     {isRecording && (
                       <span
                         className="h-2 w-2 animate-pulse rounded-full bg-red-500"
@@ -1690,7 +1709,7 @@ function ClassPage() {
                                     aria-selected={item.id === activeSlides.id}
                                     onClick={() => setSelectedSlideId(item.id)}
                                     className={cn(
-                                      "max-w-[12rem] shrink-0 truncate rounded-md px-2.5 py-1 text-xs font-medium",
+                                      "max-w-[12rem] shrink-0 truncate rounded-md px-2.5 py-1 text-xs font-medium max-sm:min-h-10 max-sm:text-sm",
                                       item.id === activeSlides.id
                                         ? "bg-background text-foreground shadow-sm"
                                         : "text-muted-foreground hover:text-foreground",
@@ -1910,6 +1929,7 @@ function ClassPage() {
             <section
               className="surface-paper flex min-w-0 flex-col rounded-xl p-4 sm:p-5 lg:h-full"
               aria-label="Lecture slides and AI summary"
+              data-tour="slides"
             >
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
                 <h2
@@ -1942,7 +1962,7 @@ function ClassPage() {
                           setRightView(view);
                         }}
                         className={cn(
-                          "relative inline-flex items-center gap-1.5 pb-1 transition-colors after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:rounded-full after:transition-colors",
+                          "relative inline-flex items-center gap-1.5 pb-1 transition-colors max-sm:min-h-10 after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:rounded-full after:transition-colors",
                           active
                             ? "text-foreground after:bg-primary"
                             : "text-muted-foreground/70 after:bg-transparent hover:text-foreground",
@@ -2085,7 +2105,7 @@ function ClassPage() {
                 data-state={rightView === "slides" ? "active" : "inactive"}
               >
                 {lectureSlides && lectureSlides.length > 0 && (
-                  <div className="mt-4 flex h-9 shrink-0 items-center gap-1 rounded-lg bg-muted p-1">
+                  <div className="mt-4 flex h-9 shrink-0 items-center gap-1 rounded-lg bg-muted p-1 max-sm:h-12">
                     <div
                       ref={deckTabs.listRef}
                       className="relative flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]"
@@ -2108,7 +2128,7 @@ function ClassPage() {
                             title={item.file_name}
                             onClick={() => setSelectedSlideId(item.id)}
                             className={cn(
-                              "max-w-[14rem] shrink-0 truncate rounded-md px-3 py-1 text-sm font-medium transition-colors",
+                              "max-w-[14rem] shrink-0 truncate rounded-md px-3 py-1 text-sm font-medium transition-colors max-sm:min-h-10",
                               active
                                 ? "bg-background text-foreground shadow-sm"
                                 : "text-muted-foreground hover:text-foreground",

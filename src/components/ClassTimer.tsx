@@ -131,7 +131,7 @@ export function ClassTimer({
           <button
             type="button"
             onClick={onSetTimes}
-            className="rounded-sm text-xs text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="rounded-sm text-xs text-primary underline-offset-4 max-sm:-my-2.5 max-sm:inline-flex max-sm:min-h-10 max-sm:items-center max-sm:px-1 max-sm:text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             data-testid="class-timer-set-times"
           >
             Set class times

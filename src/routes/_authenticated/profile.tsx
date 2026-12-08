@@ -9,6 +9,7 @@ import {
   Bell,
   BookOpen,
   ChevronRight,
+  Compass,
   GraduationCap,
   KeyRound,
   Loader2,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
+import { startTour } from "@/components/GuidedTour";
 import { AvatarUploader } from "@/components/AvatarUploader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -119,7 +121,7 @@ const primaryBtn =
 const quietBtn =
   "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-home-chip-line bg-transparent px-4 text-sm font-medium text-home-ink transition hover:border-home-chip-line-hover focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:text-home-muted";
 const textLink =
-  "inline-flex items-center gap-1.5 rounded text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
+  "inline-flex items-center gap-1.5 rounded text-sm font-medium max-sm:min-h-10 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
 
 function ProfilePage() {
   const { data, isPending, error } = useQuery({ queryKey: PROFILE_KEY, queryFn: loadProfile });
@@ -231,9 +233,32 @@ function ProfileContent({ profile }: { profile: ProfileData }) {
         <PlanSection />
         <ClassesSection />
         <DeviceSection />
+        <TourSection />
         <ActionsSection email={user.email ?? ""} canChangePassword={hasPassword(method)} />
       </div>
     </>
+  );
+}
+
+/** Replay the guided tour any time. (REQ-2026-12-07-guided-tour-for-new-users) */
+function TourSection() {
+  return (
+    <Section title="Guided tour" icon={<Compass />} testId="profile-tour">
+      <p className="text-sm text-home-text">
+        A quick walk through LectureLoop's main features: subjects, notes, handwriting, slides, AI
+        summaries, transcription and more.
+      </p>
+      <button
+        type="button"
+        onClick={() => startTour()}
+        className={cn(quietBtn, "mt-4")}
+        style={{ outlineColor: accent }}
+        data-testid="profile-take-tour"
+      >
+        <Compass className="h-4 w-4" style={{ color: accent }} aria-hidden="true" />
+        Take the tour
+      </button>
+    </Section>
   );
 }
 

@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { BetaTag, BETA_LOGO_LABEL } from "@/components/BetaTag";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -7,6 +8,7 @@ import { useRoles } from "@/hooks/useRoles";
 import {
   Bell,
   ChevronDown,
+  Compass,
   GraduationCap,
   LogOut,
   Menu,
@@ -30,6 +32,7 @@ import { AvatarCircle } from "@/components/AvatarUploader";
 import { OfflineIndicator } from "@/components/OfflineStatus";
 import { prepareSignOut, startOffline, useOnline } from "@/lib/offline/engine";
 import { isOffline } from "@/lib/offline/session";
+import { startTour } from "@/components/GuidedTour";
 
 type AuthenticatedHeaderProps = {
   trailing?: ReactNode;
@@ -95,7 +98,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
           to={item.to}
           onClick={() => setMenuOpen(false)}
           activeOptions={{ exact: !!item.exact }}
-          className="inline-flex h-9 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="inline-flex h-9 max-md:h-11 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           activeProps={{ className: "bg-white/15 font-semibold text-white" }}
         >
           {item.label}
@@ -107,7 +110,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
 
   return (
     <header
-      className="border-b border-black/10"
+      className="border-b border-black/10 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       // Its own View Transition layer: the bar stays put while the page under it changes.
       style={{
         backgroundColor: uniTheme.primary,
@@ -116,24 +119,29 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
       }}
     >
       {/* Same container as every page (max-w-[100rem] px-4 sm:px-6) so the logo lines up with page content. */}
-      <div className="mx-auto grid max-w-[100rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 sm:px-6 sm:py-5 md:flex md:justify-between lg:px-10 xl:px-16">
+      <div className="mx-auto grid max-w-[100rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:px-6 sm:py-5 md:flex md:justify-between lg:px-10 xl:px-16">
         <div className="flex min-w-0 items-center gap-4 md:gap-6">
           <Link
             to="/dashboard"
-            className="flex min-w-0 items-center gap-2"
+            className="flex min-w-0 items-center gap-2 max-sm:min-h-10"
             style={{ color: "#fff" }}
+            aria-label={BETA_LOGO_LABEL}
           >
             <GraduationCap className="h-5 w-5 shrink-0" style={{ color: "#fff" }} />
             <span className="truncate font-display text-lg font-bold sm:text-xl">LectureLoop</span>
+            <BetaTag tone="onDark" />
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex">{navLinks}</nav>
         </div>
 
-        <div className="flex items-center justify-end gap-1">
+        <div className="flex items-center justify-end gap-1" data-tour="account">
           <OfflineIndicator className="mr-1" />
-          {/* Page-specific item (e.g. the class code) sits just before the university chip. */}
-          {trailing && <span className="mr-1 flex shrink-0 items-center">{trailing}</span>}
+          {/* Page-specific item (e.g. the class code) sits just before the university chip. Phones
+              leave it out so the logo keeps its room; the page shows it itself there. */}
+          {trailing && (
+            <span className="mr-1 hidden shrink-0 items-center sm:flex">{trailing}</span>
+          )}
           {/* Offline, the "Offline" pill takes the university chip's place. */}
           {universityName && online && (
             <span className="hidden items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-sm font-semibold text-white lg:inline-flex">
@@ -193,6 +201,9 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                   <Bell className="mr-2 h-4 w-4" /> Reminders
                 </Link>
               </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => startTour()} data-testid="menu-tour">
+                <Compass className="mr-2 h-4 w-4" /> Take the tour
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void signOut()}>
                 <LogOut className="mr-2 h-4 w-4" /> Sign out
               </DropdownMenuItem>
@@ -226,8 +237,14 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
               side="right"
               className="w-[85vw] max-w-xs p-0 [&>button]:text-white [&>button]:opacity-80 [&>button]:hover:opacity-100"
             >
-              <div className="px-5 py-5 text-white" style={{ backgroundColor: uniTheme.primary }}>
-                <p className="font-display text-lg font-bold">LectureLoop</p>
+              <div
+                className="px-5 py-5 pt-[max(1.25rem,env(safe-area-inset-top))] text-white"
+                style={{ backgroundColor: uniTheme.primary }}
+              >
+                <p className="flex items-center gap-2 font-display text-lg font-bold">
+                  LectureLoop
+                  <BetaTag tone="onDark" />
+                </p>
                 {me?.full_name && (
                   <p className="mt-2 flex min-w-0 items-center gap-2 text-sm text-white/90">
                     <AvatarCircle
@@ -263,7 +280,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                 <Link
                   to="/profile"
                   onClick={() => setMenuOpen(false)}
-                  className="inline-flex h-9 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex h-9 max-md:h-11 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   activeProps={{ className: "bg-white/15 font-semibold text-white" }}
                   data-testid="mobile-menu-profile"
                 >
@@ -273,11 +290,22 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                   to="/"
                   hash="reminders"
                   onClick={() => setMenuOpen(false)}
-                  className="inline-flex h-9 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex h-9 max-md:h-11 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   data-testid="mobile-menu-reminders"
                 >
                   <Bell className="mr-2 h-4 w-4" /> Reminders
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    startTour();
+                  }}
+                  className="inline-flex h-9 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  data-testid="mobile-menu-tour"
+                >
+                  <Compass className="mr-2 h-4 w-4" /> Take the tour
+                </button>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -285,12 +313,15 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                     setMenuOpen(false);
                     signOut();
                   }}
-                  className="justify-start text-white hover:bg-white/10"
+                  className="justify-start px-3.5 text-[0.9rem] text-white hover:bg-white/10 max-md:h-11"
                 >
                   <LogOut className="mr-2 h-4 w-4" /> Sign out
                 </Button>
               </div>
-              <div className="h-full" style={{ backgroundColor: uniTheme.primary }} />
+              <div
+                className="h-full pb-[env(safe-area-inset-bottom)]"
+                style={{ backgroundColor: uniTheme.primary }}
+              />
             </SheetContent>
           </Sheet>
         </div>

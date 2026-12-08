@@ -307,6 +307,7 @@ function Dashboard() {
                     variant="outline"
                     className={`h-11 px-5 ${boldOutline}`}
                     disabled={offline}
+                    data-tour="enroll"
                   >
                     <Search className="mr-2 h-4 w-4" /> Enroll in subject
                   </Button>
@@ -494,22 +495,25 @@ function Dashboard() {
                   style={classTransitionStyle(klass.id)}
                   data-class-morph="card"
                   data-testid="class-card"
-                  className={`${boldBlock} motion-tilt group flex min-w-0 flex-col p-6 outline-none transition-[transform,box-shadow] hover:-translate-y-1 hover:shadow-[0_24px_50px_-28px_rgba(13,13,18,0.45)] focus-visible:ring-2 focus-visible:ring-[#6d4aff]`}
+                  data-tour="class-card"
+                  className={`${boldBlock} motion-tilt group flex min-w-0 flex-col p-5 outline-none sm:p-6 transition-[transform,box-shadow] hover:-translate-y-1 hover:shadow-[0_24px_50px_-28px_rgba(13,13,18,0.45)] focus-visible:ring-2 focus-visible:ring-[#6d4aff]`}
                 >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
+                  {/* Phones: code and remove button on their own row above the title, so the
+                      title gets the full card width. */}
+                  <div className="flex items-start justify-between gap-4 max-sm:flex-col-reverse max-sm:gap-2">
+                    <div className="min-w-0 max-sm:w-full">
                       <h2
-                        className="truncate text-xl font-bold tracking-tight text-bold-ink"
+                        className="line-clamp-2 break-words text-xl font-bold tracking-tight text-bold-ink sm:line-clamp-none sm:truncate"
                         style={grotesk}
                       >
                         {klass.subject}
                       </h2>
-                      <p className="mt-1 flex items-center gap-2 text-sm text-bold-subtle">
-                        <User className="h-3.5 w-3.5" />
-                        {klass.professor}
+                      <p className="mt-1 flex items-center gap-2 text-sm text-bold-subtle max-sm:min-w-0">
+                        <User className="h-3.5 w-3.5 max-sm:shrink-0" />
+                        <span className="max-sm:truncate">{klass.professor}</span>
                       </p>
                     </div>
-                    <div className="flex items-start gap-1">
+                    <div className="flex items-start gap-1 max-sm:w-full max-sm:items-center max-sm:justify-between">
                       <Badge
                         variant="secondary"
                         className="max-w-[9rem] truncate rounded-full bg-bold-ink px-2.5 font-semibold text-bold-on-ink hover:bg-bold-ink"

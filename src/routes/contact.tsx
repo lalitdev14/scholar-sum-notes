@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { BetaTag, BETA_LOGO_LABEL } from "@/components/BetaTag";
 import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, GraduationCap, Mail, MessageSquare, Send, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -110,10 +111,15 @@ function ContactPage() {
       {signedIn ? (
         <AuthenticatedHeader />
       ) : (
-        <header className="mx-auto flex w-full max-w-[100rem] items-center justify-between px-4 py-6 sm:px-6 lg:px-10 xl:px-16">
-          <Link to="/" className="flex items-center gap-2">
+        <header className="mx-auto flex w-full max-w-[100rem] items-center justify-between px-4 py-6 pt-[max(1.5rem,env(safe-area-inset-top))] sm:px-6 lg:px-10 xl:px-16">
+          <Link
+            to="/"
+            className="flex items-center gap-2 max-sm:min-h-10"
+            aria-label={BETA_LOGO_LABEL}
+          >
             <GraduationCap className="h-5 w-5" />
             <span className="font-display text-xl">LectureLoop</span>
+            <BetaTag />
           </Link>
           <div className="flex items-center gap-2">
             <ThemeToggle className="text-foreground hover:bg-muted focus-visible:outline-ring" />
@@ -218,7 +224,7 @@ function ContactPage() {
                     id="contact-topic"
                     value={topic}
                     onChange={(e) => setTopic(e.target.value)}
-                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm max-sm:h-11 max-sm:text-base focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
                     {TOPICS.map(([value, label]) => (
                       <option key={value} value={value}>

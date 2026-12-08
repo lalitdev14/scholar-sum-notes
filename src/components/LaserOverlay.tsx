@@ -278,7 +278,7 @@ export function LaserColorRadios({
           onClick={() => onChange(c.id)}
           className={cn(
             "grid place-items-center rounded-full",
-            size === "sm" ? "h-7 w-7" : "h-8 w-8",
+            size === "sm" ? "h-7 w-7 max-sm:h-10 max-sm:w-10" : "h-8 w-8 max-sm:h-10 max-sm:w-10",
           )}
         >
           <span

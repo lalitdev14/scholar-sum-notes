@@ -14,7 +14,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       onClick={toggleTheme}
       data-testid="theme-toggle"
       className={cn(
-        "inline-grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+        "inline-grid h-9 w-9 max-sm:h-10 max-sm:w-10 shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
         className,
       )}
     >

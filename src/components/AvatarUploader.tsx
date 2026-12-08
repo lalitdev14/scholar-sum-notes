@@ -52,7 +52,7 @@ const primaryBtn =
 const quietBtn =
   "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-home-chip-line bg-transparent px-4 text-sm font-medium text-home-ink transition hover:border-home-chip-line-hover focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:text-home-muted motion-reduce:transition-none";
 const textLink =
-  "inline-flex items-center gap-1.5 rounded text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded text-sm font-medium max-sm:min-h-10 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Like `friendlyError`, but server status texts ("Internal Server Error") read as a plain retry. */
 function photoError(err: unknown, fallback: string): string {
@@ -459,7 +459,7 @@ function CropDialog({
             type="button"
             onClick={() => zoomTo(crop.zoom - 0.25)}
             disabled={crop.zoom <= AVATAR_MIN_ZOOM}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-home-muted hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-home-muted max-sm:h-10 max-sm:w-10 hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40"
             style={{ outlineColor: accent }}
             aria-label="Zoom out"
           >
@@ -480,7 +480,7 @@ function CropDialog({
             type="button"
             onClick={() => zoomTo(crop.zoom + 0.25)}
             disabled={crop.zoom >= AVATAR_MAX_ZOOM}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-home-muted hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-home-muted max-sm:h-10 max-sm:w-10 hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40"
             style={{ outlineColor: accent }}
             aria-label="Zoom in"
           >
