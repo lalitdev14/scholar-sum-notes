@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { CheckCircle2, Inbox, Mail, RotateCcw, Trash2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { getContactMessages, updateContactMessage } from "@/lib/admin.functions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -19,26 +20,20 @@ const TOPIC_LABELS: Record<string, string> = {
 type Filter = "new" | "resolved" | "all";
 
 /**
- * Admin-only inbox for the public contact form. Uses the signed-in admin's session;
- * database policies allow reading and updating messages for admins only.
+ * Admin-only inbox for the public contact form. Reads and changes go through admin server
+ * functions (role + two-factor checked, audited); browsers can only send messages.
  */
 export function ContactMessagesAdmin() {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<Filter>("new");
   const [openId, setOpenId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const fetchMessages = useServerFn(getContactMessages);
+  const change = useServerFn(updateContactMessage);
 
   const { data: messages, isPending } = useQuery({
     queryKey: ["admin-contact-messages"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("contact_messages")
-        .select("id, created_at, name, email, topic, message, status, user_id")
-        .order("created_at", { ascending: false })
-        .limit(200);
-      if (error) throw error;
-      return data ?? [];
-    },
+    queryFn: () => fetchMessages(),
   });
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["admin-contact-messages"] });
@@ -51,10 +46,12 @@ export function ContactMessagesAdmin() {
 
   async function setStatus(id: string, status: "new" | "resolved") {
     setBusyId(id);
-    const { error } = await supabase
-      .from("contact_messages")
-      .update({ status, resolved_at: status === "resolved" ? new Date().toISOString() : null })
-      .eq("id", id);
+    const error = await change({
+      data: { id, action: status === "resolved" ? "resolve" : "reopen" },
+    }).then(
+      () => null,
+      (e: Error) => e,
+    );
     setBusyId(null);
     if (error) {
       toast.error("Could not update the message.");
@@ -67,7 +64,10 @@ export function ContactMessagesAdmin() {
   async function remove(id: string) {
     if (!window.confirm("Delete this message permanently?")) return;
     setBusyId(id);
-    const { error } = await supabase.from("contact_messages").delete().eq("id", id);
+    const error = await change({ data: { id, action: "delete" } }).then(
+      () => null,
+      (e: Error) => e,
+    );
     setBusyId(null);
     if (error) {
       toast.error("Could not delete the message.");

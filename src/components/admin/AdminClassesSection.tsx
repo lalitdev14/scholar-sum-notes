@@ -32,6 +32,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Pencil, Trash2 } from "lucide-react";
 import { friendlyError } from "@/lib/utils";
+import { adminErrorToast, useStepUp } from "@/components/admin/AdminStepUp";
 
 type ClassForm = {
   classId: string;
@@ -55,6 +56,7 @@ export function AdminClassesSection() {
   const removeClasses = useServerFn(deleteClasses);
   const bringBackClasses = useServerFn(restoreClasses);
   const saveClass = useServerFn(updateClass);
+  const stepUp = useStepUp();
 
   const { data, isPending } = useQuery({
     queryKey: ["admin-overview"],
@@ -69,12 +71,12 @@ export function AdminClassesSection() {
       queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
       queryClient.invalidateQueries({ queryKey: ["classes"] });
     },
-    onError: (e: Error) => toast.error(friendlyError(e, "That didn't work. Please try again.")),
+    onError: (e: Error) => adminErrorToast(e, "That didn't work. Please try again."),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (classIds: string[]) =>
-      removeClasses({ data: { classIds } }).then((res) => ({ ...res, classIds })),
+      stepUp(() => removeClasses({ data: { classIds } })).then((res) => ({ ...res, classIds })),
     onSuccess: (res) => {
       setClassesToDelete(null);
       setSelectedClasses(new Set());
@@ -105,7 +107,7 @@ export function AdminClassesSection() {
       );
       refresh();
     },
-    onError: (e: Error) => toast.error(friendlyError(e, "That didn't work. Please try again.")),
+    onError: (e: Error) => adminErrorToast(e, "That didn't work. Please try again."),
   });
 
   const visibleClasses = (data?.classes ?? []).filter((c) => {

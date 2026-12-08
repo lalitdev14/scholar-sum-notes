@@ -33,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { KeyRound, UserX } from "lucide-react";
 import { friendlyError } from "@/lib/utils";
+import { adminErrorToast, useStepUp } from "@/components/admin/AdminStepUp";
 
 /** Admin portal: the account directory (roles, password resets, account deletion). */
 export function AdminUsersSection() {
@@ -51,6 +52,7 @@ export function AdminUsersSection() {
   const changeRole = useServerFn(setUserRole);
   const changePassword = useServerFn(setUserPassword);
   const removeUser = useServerFn(deleteUserAccount);
+  const stepUp = useStepUp();
 
   const { data: myUserId } = useQuery({
     queryKey: ["my-user-id"],
@@ -64,34 +66,35 @@ export function AdminUsersSection() {
 
   const roleMutation = useMutation({
     mutationFn: (vars: { userId: string; role: "admin" | "student"; grant: boolean }) =>
-      changeRole({ data: vars }),
+      stepUp(() => changeRole({ data: vars })),
     onSuccess: () => {
       toast.success("Roles updated");
       queryClient.invalidateQueries({ queryKey: ["admin-directory"] });
       queryClient.invalidateQueries({ queryKey: ["my-roles"] });
     },
-    onError: (e: Error) => toast.error(friendlyError(e, "That didn't work. Please try again.")),
+    onError: (e: Error) => adminErrorToast(e, "That didn't work. Please try again."),
   });
 
   const passwordMutation = useMutation({
-    mutationFn: (vars: { userId: string; password: string }) => changePassword({ data: vars }),
+    mutationFn: (vars: { userId: string; password: string }) =>
+      stepUp(() => changePassword({ data: vars })),
     onSuccess: () => {
       toast.success("Password updated");
       setPasswordTarget(null);
       setNewPassword("");
     },
-    onError: (e: Error) => toast.error(friendlyError(e, "That didn't work. Please try again.")),
+    onError: (e: Error) => adminErrorToast(e, "That didn't work. Please try again."),
   });
 
   const deleteUserMutation = useMutation({
-    mutationFn: (userId: string) => removeUser({ data: { userId } }),
+    mutationFn: (userId: string) => stepUp(() => removeUser({ data: { userId } })),
     onSuccess: () => {
       toast.success("Account and all of its data deleted");
       setUserToDelete(null);
       queryClient.invalidateQueries({ queryKey: ["admin-directory"] });
       queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
     },
-    onError: (e: Error) => toast.error(friendlyError(e, "That didn't work. Please try again.")),
+    onError: (e: Error) => adminErrorToast(e, "That didn't work. Please try again."),
   });
 
   return (

@@ -6,6 +6,7 @@ import { getProPlans, handleProRequest, setUserPlan } from "@/lib/admin.function
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { friendlyError } from "@/lib/utils";
+import { adminErrorToast, useStepUp } from "@/components/admin/AdminStepUp";
 
 /** Admin: students asking for Pro (approve / decline) and current Pro members (remove). */
 export function ProPlansAdmin() {
@@ -13,6 +14,7 @@ export function ProPlansAdmin() {
   const fetchPlans = useServerFn(getProPlans);
   const handle = useServerFn(handleProRequest);
   const setPlan = useServerFn(setUserPlan);
+  const stepUp = useStepUp();
 
   const { data, isPending, error } = useQuery({
     queryKey: ["admin-pro-plans"],
@@ -26,20 +28,20 @@ export function ProPlansAdmin() {
   };
 
   const decide = useMutation({
-    mutationFn: (v: { id: string; approve: boolean }) => handle({ data: v }),
+    mutationFn: (v: { id: string; approve: boolean }) => stepUp(() => handle({ data: v })),
     onSuccess: (_r, v) => {
       toast.success(v.approve ? "Pro turned on" : "Request declined");
       refresh();
     },
-    onError: (e: Error) => toast.error(friendlyError(e, "Could not update the request.")),
+    onError: (e: Error) => adminErrorToast(e, "Could not update the request."),
   });
   const remove = useMutation({
-    mutationFn: (userId: string) => setPlan({ data: { userId, plan: "free" } }),
+    mutationFn: (userId: string) => stepUp(() => setPlan({ data: { userId, plan: "free" } })),
     onSuccess: () => {
       toast.success("Moved back to Free");
       refresh();
     },
-    onError: (e: Error) => toast.error(friendlyError(e, "Could not change the plan.")),
+    onError: (e: Error) => adminErrorToast(e, "Could not change the plan."),
   });
 
   const who = (p: { name: string; email: string }) => (

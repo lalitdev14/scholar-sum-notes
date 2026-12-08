@@ -90,6 +90,7 @@ Copy them from `.env.example`. Set each one for **Production, Preview and Develo
 | `SUPABASE_URL` | server functions |
 | `SUPABASE_PUBLISHABLE_KEY` | server functions (auth middleware) |
 | `SUPABASE_SERVICE_ROLE_KEY` | admin panel (user directory, roles, class management) |
+| `ADMIN_AUDIT_PEPPER` | admin portal: secret mixed into the IP and email hashes in the audit log and sign-in throttle (server-only, see 3e) |
 | one AI key (see below) | AI note summaries, handwriting transcription, slide overviews |
 | `VITE_VAPID_PUBLIC_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `REMINDERS_CRON_SECRET` | class push reminders (optional, see 3d) |
 
@@ -321,6 +322,65 @@ select cron.schedule(
   `{"now":"2026-11-30T14:15:00Z"}`, and devices with `http://localhost`
   endpoints (a mock push service).
 
+## 3e. Admin portal security (two-factor, short sessions, throttling)
+
+The admin portal (`/admin`) requires an authenticator-app code (TOTP) for every admin and super
+admin, signs admins out after 30 minutes idle (warning at 25) and always after 12 hours, asks for
+a fresh code (last 10 minutes) before sensitive actions (role changes, setting a password,
+deleting a user, bulk-deleting classes, sign-up settings, Pro plans), and locks an email for 15
+minutes after 5 failed admin sign-ins in 15 minutes. Students and faculty are not affected.
+
+### Deploy order (do these in this order)
+
+1. **Supabase → Authentication → Multi-Factor (MFA):** enable **TOTP** (authenticator app).
+   Leave "enforce" off: the app enforces it for admins only.
+2. **SQL editor:** run `supabase/migrations/20261208120000_admin_security.sql`. It is safe for
+   the code that is live on `main` (it only adds columns, tables, triggers and the
+   `admin_set_role` function, and removes write access the live code doesn't use). Safe to re-run.
+3. **Vercel → Settings → Environment Variables:** add `ADMIN_AUDIT_PEPPER` (generate with
+   `openssl rand -hex 32`) for **Production and Preview**. Never commit the value.
+4. Merge the PR into `preprod`, test the admin portal on pre-prod with a test admin.
+5. Merge the release PR `preprod` → `main`.
+6. **Only after step 5 is live:** run `supabase/migrations/20261208120100_admin_client_policies.sql`.
+   This is the one exception to "run the migration before the merge": it removes the browser's
+   direct read/write access to the audit log, announcements admin, contact messages and other
+   admins' role rows, which the _old_ admin panel still uses. Run it earlier and the old live
+   admin panel loses those pages. Safe to re-run.
+
+### First sign-in after deploy
+
+Each admin signs in at `/admin` with email and password, scans the QR code with an authenticator
+app (Google Authenticator, 1Password, Authy...) and enters the 6-digit code. From then on every
+admin sign-in needs a code.
+
+### Recovery (an admin is locked out)
+
+- **Lost phone / authenticator:** Supabase → Authentication → Users → the user → delete the MFA
+  factor. Their next sign-in shows the QR code again. Do this only after confirming the request
+  is genuine (for example in person).
+- **Too many failed sign-ins:** wait 15 minutes, or in the SQL editor:
+  `delete from public.admin_sign_in_attempts where created_at > now() - interval '30 minutes';`
+- **The super admin:** the database refuses to remove or downgrade the _last_ super admin (even
+  from the SQL editor). To hand over, first add another super admin
+  (`insert into public.user_roles (user_id, role) values ('<user id>', 'super_admin');`), then
+  change the old one. Keep at least two people able to reach the Supabase dashboard.
+
+### Checking who has two-factor set up
+
+```sql
+select u.email, r.role, count(f.id) filter (where f.status = 'verified') as verified_factors
+from public.user_roles r
+join auth.users u on u.id = r.user_id
+left join auth.mfa_factors f on f.user_id = r.user_id
+where r.role in ('admin', 'super_admin')
+group by u.email, r.role order by r.role, u.email;
+```
+
+### Audit log retention
+
+Audit rows can't be edited or deleted (not even by the service role). Rows older than 2 years can
+be removed with `select public.purge_admin_audit_log();` (SQL editor or service role only).
+
 ## 4. Post-deploy checklist
 
 - Supabase Auth → URL configuration: add your Vercel domain to **Site URL** and
@@ -343,10 +403,13 @@ bun run dev            # http://localhost:8080
 - **Browser security headers** (CSP, no framing, nosniff, referrer and permissions policies) are
   set in `vite.config.ts` and emitted into the Vercel routing config at build time. If you add
   a new third-party script, font, image or API host, add it to `CONTENT_SECURITY_POLICY`.
-- **Admin activity log:** password resets, role changes, deletions, class edits, sign-up
-  settings, updates and contact-inbox changes are recorded in `admin_audit_log` and shown in
-  the admin panel.
-- **Sessions:** the app signs a device out after 30 days without use.
+- **Admin activity log:** password resets, role changes (including ones made directly in the
+  database), deletions, class edits, sign-up settings, updates and contact-inbox changes are
+  recorded in `admin_audit_log` with a peppered IP hash, the browser and the assurance level, and
+  shown in the admin panel (filters by actor, action and date). The log is append-only. Admin
+  sign-in attempts are in `admin_sign_in_attempts` (super admins see them in the audit log page).
+- **Sessions:** the app signs a device out after 30 days without use. The admin portal is
+  stricter: two-factor code required, sign-out after 30 minutes idle and after 12 hours (see 3e).
 - **Supabase Auth:** minimum password length 8 and re-authentication for password changes are
   on. Leaked-password protection and server-side session timeouts need the Supabase Pro plan.
 
