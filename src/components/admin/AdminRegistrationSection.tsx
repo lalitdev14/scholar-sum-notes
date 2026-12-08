@@ -7,7 +7,7 @@ import { useRoles } from "@/hooks/useRoles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Trash2 } from "lucide-react";
-import { friendlyError } from "@/lib/utils";
+import { adminErrorToast, useStepUp } from "@/components/admin/AdminStepUp";
 
 /** Admin portal: allowed email domains and individual emails for sign-up. */
 export function AdminRegistrationSection() {
@@ -17,6 +17,7 @@ export function AdminRegistrationSection() {
   const queryClient = useQueryClient();
   const fetchRegistration = useServerFn(getRegistrationSettings);
   const changeRegistration = useServerFn(updateRegistrationSettings);
+  const stepUp = useStepUp();
 
   const { data: registration } = useQuery({
     queryKey: ["admin-registration"],
@@ -28,14 +29,14 @@ export function AdminRegistrationSection() {
       vars:
         | { kind: "domain"; action: "add" | "remove"; value: string }
         | { kind: "email"; action: "add" | "remove"; value: string; note?: string },
-    ) => changeRegistration({ data: vars }),
+    ) => stepUp(() => changeRegistration({ data: vars })),
     onSuccess: (_r, vars) => {
       toast.success(vars.action === "add" ? "Added" : "Removed");
       if (vars.kind === "email") setNewAllowedEmail("");
       else setNewDomain("");
       queryClient.invalidateQueries({ queryKey: ["admin-registration"] });
     },
-    onError: (e: Error) => toast.error(friendlyError(e, "That didn't work. Please try again.")),
+    onError: (e: Error) => adminErrorToast(e, "That didn't work. Please try again."),
   });
 
   return (

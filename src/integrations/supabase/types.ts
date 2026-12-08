@@ -71,6 +71,9 @@ export type Database = {
           details: Json
           id: string
           target: string | null
+          ip_hash: string | null
+          user_agent: string | null
+          aal: string | null
         }
         Insert: {
           action: string
@@ -80,6 +83,9 @@ export type Database = {
           details?: Json
           id?: string
           target?: string | null
+          ip_hash?: string | null
+          user_agent?: string | null
+          aal?: string | null
         }
         Update: {
           action?: string
@@ -89,6 +95,39 @@ export type Database = {
           details?: Json
           id?: string
           target?: string | null
+          ip_hash?: string | null
+          user_agent?: string | null
+          aal?: string | null
+        }
+        Relationships: []
+      }
+      admin_sign_in_attempts: {
+        Row: {
+          id: number
+          created_at: string
+          email_hash: string
+          success: boolean
+          reason: string
+          ip_hash: string | null
+          user_agent: string | null
+        }
+        Insert: {
+          id?: never
+          created_at?: string
+          email_hash: string
+          success: boolean
+          reason: string
+          ip_hash?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          id?: never
+          created_at?: string
+          email_hash?: string
+          success?: boolean
+          reason?: string
+          ip_hash?: string | null
+          user_agent?: string | null
         }
         Relationships: []
       }
@@ -865,6 +904,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_set_role: {
+        Args: {
+          _target: string
+          _role: Database["public"]["Enums"]["app_role"]
+          _grant: boolean
+          _ip_hash?: string | null
+          _user_agent?: string | null
+        }
+        Returns: boolean
+      }
+      purge_admin_audit_log: { Args: never; Returns: number }
       can_register: { Args: { _email: string }; Returns: boolean }
       consume_ai_quota: { Args: { _feature: string }; Returns: boolean }
       consume_summary_quota: { Args: never; Returns: string }

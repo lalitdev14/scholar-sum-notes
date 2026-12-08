@@ -1,51 +1,23 @@
 import { useState } from "react";
-import { Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { Eye, EyeOff, Info } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EmailSentNotice } from "@/components/EmailSentNotice";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { AdminBareFrame, AdminCard } from "@/components/admin/AdminBrand";
+import { adminPasswordSignIn } from "@/lib/admin-auth.functions";
 import { friendlyAuthError, isWrongCredentials } from "@/lib/auth-errors";
-
-/** Admin portal frame for screens without the admin shell (sign-in, no access). */
-export function AdminBareFrame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-screen flex-col bg-muted/40 text-foreground">
-      <header className="border-b border-border bg-background pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex w-full max-w-[100rem] items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-10 xl:px-16">
-          <AdminWordmark />
-          <ThemeToggle className="text-muted-foreground hover:bg-muted hover:text-foreground" />
-        </div>
-      </header>
-      <main className="flex flex-1 items-center justify-center px-4 py-12 sm:px-6">
-        <div className="w-full max-w-md">{children}</div>
-      </main>
-    </div>
-  );
-}
-
-/** "LectureLoop Admin" mark used in every admin header. */
-export function AdminWordmark() {
-  return (
-    <span className="flex min-w-0 items-center gap-2" data-testid="admin-wordmark">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
-        <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-      </span>
-      <span className="truncate font-display text-lg font-bold tracking-tight">
-        LectureLoop <span className="text-primary">Admin</span>
-      </span>
-    </span>
-  );
-}
 
 /**
  * Sign-in for the admin portal: email + password and "Forgot password?" only (no sign-up,
- * no Google). Uses the same Supabase sign-in and error messages as the student /auth page;
- * the portal checks the role once the session exists.
+ * no Google). The password is checked on the server (adminPasswordSignIn), which counts and
+ * records attempts and refuses a locked-out email; the two-factor step follows.
  */
-export function AdminSignIn() {
+export function AdminSignIn({ notice }: { notice?: string | null }) {
+  const signIn = useServerFn(adminPasswordSignIn);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -59,7 +31,9 @@ export function AdminSignIn() {
     setLoading(true);
     setError(null);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      const res = await signIn({ data: { email: email.trim(), password } });
+      if (!res.ok) throw new Error(res.message);
+      const { error } = await supabase.auth.setSession(res.session);
       if (error) throw error;
     } catch (err) {
       const message = friendlyAuthError(
@@ -95,13 +69,18 @@ export function AdminSignIn() {
 
   return (
     <AdminBareFrame>
-      <div
-        className="rounded-2xl border border-border bg-card p-7 text-card-foreground shadow-sm sm:p-9"
-        data-testid="admin-signin"
-      >
-        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-          LectureLoop Admin
-        </h1>
+      <AdminCard data-testid="admin-signin">
+        <h1 className="text-3xl">Admin sign in</h1>
+        {notice && (
+          <p
+            role="status"
+            className="mt-4 flex items-start gap-2 rounded-xl bg-bold-hover px-3 py-2.5 text-sm text-bold-body"
+            data-testid="admin-signin-notice"
+          >
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-bold-violet-text" aria-hidden="true" />
+            {notice}
+          </p>
+        )}
         {resetting ? (
           resetSent ? (
             <div className="mt-4">
@@ -135,11 +114,15 @@ export function AdminSignIn() {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="h-11"
+                  className="h-11 rounded-xl bg-bold-input"
                   required
                 />
               </div>
-              <Button type="submit" className="h-11 w-full" disabled={loading}>
+              <Button
+                type="submit"
+                className="h-11 w-full rounded-full font-semibold"
+                disabled={loading}
+              >
                 {loading ? "Sending…" : "Send reset link"}
               </Button>
               <Button
@@ -155,7 +138,8 @@ export function AdminSignIn() {
         ) : (
           <>
             <p className="mt-1 text-sm text-muted-foreground">
-              Sign in with your administrator account.
+              Sign in with your administrator account. You'll confirm with a code from your
+              authenticator app next.
             </p>
             <form
               onSubmit={handleSubmit}
@@ -173,7 +157,7 @@ export function AdminSignIn() {
                     setEmail(e.target.value);
                     setError(null);
                   }}
-                  className="h-11"
+                  className="h-11 rounded-xl bg-bold-input"
                   required
                 />
               </div>
@@ -200,7 +184,7 @@ export function AdminSignIn() {
                     }}
                     aria-invalid={error && isWrongCredentials(error) ? true : undefined}
                     aria-describedby={error ? "admin-signin-error" : undefined}
-                    className="h-11 pr-12"
+                    className="h-11 rounded-xl bg-bold-input pr-12"
                     required
                   />
                   <Button
@@ -219,19 +203,23 @@ export function AdminSignIn() {
                 <p
                   id="admin-signin-error"
                   role="alert"
-                  className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                  className="rounded-xl border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
                   data-testid="admin-signin-error"
                 >
                   {error}
                 </p>
               )}
-              <Button type="submit" className="h-11 w-full" disabled={loading}>
+              <Button
+                type="submit"
+                className="h-11 w-full rounded-full font-semibold"
+                disabled={loading}
+              >
                 {loading ? "Signing in…" : "Sign in"}
               </Button>
             </form>
           </>
         )}
-      </div>
+      </AdminCard>
     </AdminBareFrame>
   );
 }

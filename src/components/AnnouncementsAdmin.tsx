@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Megaphone, Trash2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { createAnnouncement, getAnnouncements, updateAnnouncement } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,25 +14,21 @@ import { friendlyError } from "@/lib/utils";
 
 /**
  * Admin-only: publish updates that every user sees once as a popup after signing in.
- * Uses the signed-in admin's session; database policies allow writes for admins only.
+ * Reads and writes go through admin server functions (role + two-factor checked, audited);
+ * the browser itself can only read active updates.
  */
 export function AnnouncementsAdmin() {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
+  const fetchAll = useServerFn(getAnnouncements);
+  const create = useServerFn(createAnnouncement);
+  const change = useServerFn(updateAnnouncement);
 
   const { data: items, isPending } = useQuery({
     queryKey: ["admin-announcements"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("announcements")
-        .select("id, title, body, active, created_at")
-        .order("created_at", { ascending: false })
-        .limit(50);
-      if (error) throw error;
-      return data ?? [];
-    },
+    queryFn: () => fetchAll(),
   });
 
   const refresh = () => {
@@ -47,13 +44,7 @@ export function AnnouncementsAdmin() {
     }
     setSending(true);
     try {
-      const { data: userData } = await supabase.auth.getUser();
-      const { error } = await supabase.from("announcements").insert({
-        title: title.trim(),
-        body: body.trim(),
-        created_by: userData.user!.id,
-      });
-      if (error) throw error;
+      await create({ data: { title: title.trim(), body: body.trim() } });
       toast.success("Update published — users will see it the next time they open LectureLoop.");
       setTitle("");
       setBody("");
@@ -66,21 +57,23 @@ export function AnnouncementsAdmin() {
   }
 
   async function setActive(id: string, active: boolean) {
-    const { error } = await supabase.from("announcements").update({ active }).eq("id", id);
-    if (error) toast.error(friendlyError(error, "Something went wrong. Please try again."));
-    else {
+    try {
+      await change({ data: { id, action: active ? "show" : "hide" } });
       toast.success(active ? "Update is live again" : "Update hidden from users");
       refresh();
+    } catch (error) {
+      toast.error(friendlyError(error, "Something went wrong. Please try again."));
     }
   }
 
   async function remove(id: string) {
     if (!window.confirm("Delete this update permanently?")) return;
-    const { error } = await supabase.from("announcements").delete().eq("id", id);
-    if (error) toast.error(friendlyError(error, "Something went wrong. Please try again."));
-    else {
+    try {
+      await change({ data: { id, action: "delete" } });
       toast.success("Update deleted");
       refresh();
+    } catch (error) {
+      toast.error(friendlyError(error, "Something went wrong. Please try again."));
     }
   }
 
