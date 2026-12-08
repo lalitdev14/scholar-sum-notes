@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-08-sound-check-with-fixed-optimal-level            |
-| Status       | PR raised         |
+| Status       | In build          |
 | Requested by | Product owner     |
 | Created      | 2026-12-08          |
 | Branch       | `claude/sound-check-fixed` |
@@ -69,6 +69,7 @@ The sound check from #114 is opt-in: a "Check room sound before recording" check
 | AC-6 | Recording starts automatically after the level stays green for the hold time, or immediately with "Start anyway". "Cancel" closes without recording. |
 | AC-7 | Mic permission denied or no microphone shows the existing helpful error. No recording starts. |
 | AC-8 | Works at 390 px and 1280 px, light and dark, with reduced motion respected. |
+| AC-10 | (Change request, 2026-12-08) The sound check opens as a pop-up dialog (modal) over the page, not inline in the transcribe panel. It is centred on desktop and a bottom sheet or full-width dialog on phones, with the page dimmed behind. It has a title ("Sound check"), the red/green bar and status, and Start anyway / Cancel. Esc and the close button act as Cancel. Focus is trapped inside and returns to the record button afterwards. The dialog closes by itself when recording auto-starts. |
 | AC-9 | Unit tests cover the colour/state decision at, below and above the threshold. Typecheck, tests and build pass. |
 
 ## 6. Design / technical notes
@@ -195,3 +196,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-08T16:16:39Z | Requirement analyst | Requirement written | 9 acceptance criteria |
 | 2026-12-08T16:16:39Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
 | 2026-12-08T16:26:21Z | Developer | Build complete | Fixed OPTIMAL_SPEECH_DBFS=-35 (ITU-T P.56, Google audio guidance); checkbox+slider removed; check always opens; red/green bar with marker; 35/35 Playwright checks, 429 unit tests, typecheck/build pass |
+| 2026-12-08T19:29:40Z | Requirement analyst | Change request | AC-10: sound check as a pop-up dialog |
