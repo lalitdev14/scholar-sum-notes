@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { BetaTag, BETA_LOGO_LABEL } from "@/components/BetaTag";
 import { useEffect, useState } from "react";
 import { GraduationCap } from "lucide-react";
 import { toast } from "sonner";
@@ -58,9 +59,11 @@ function ConfirmEmailPage() {
           <Link
             to="/"
             className="mb-8 flex items-center justify-center gap-2 text-muted-foreground max-sm:min-h-10"
+            aria-label={BETA_LOGO_LABEL}
           >
             <GraduationCap className="h-5 w-5" />
             <span className="font-display text-xl text-foreground">LectureLoop</span>
+            <BetaTag />
           </Link>
           <div className="surface-paper rounded-xl p-8">
             <h1 className="text-3xl">Confirm your email</h1>

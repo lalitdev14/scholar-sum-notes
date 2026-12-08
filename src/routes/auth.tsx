@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { BetaTag, BETA_LOGO_LABEL } from "@/components/BetaTag";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -215,7 +216,7 @@ function AuthPage() {
           <Link
             to="/"
             className="flex items-center gap-2.5 max-sm:min-h-10"
-            aria-label="LectureLoop home"
+            aria-label={BETA_LOGO_LABEL}
           >
             <GraduationCap
               className="h-5 w-5 shrink-0"
@@ -225,6 +226,7 @@ function AuthPage() {
             <span className="text-xl font-bold tracking-tight" style={grotesk}>
               LectureLoop
             </span>
+            <BetaTag tone="onDark" />
           </Link>
           <div className="flex items-center gap-2">
             <ThemeToggle className="text-white/85 hover:bg-white/10 hover:text-white focus-visible:outline-white" />

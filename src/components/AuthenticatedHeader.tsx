@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { BetaTag, BETA_LOGO_LABEL } from "@/components/BetaTag";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -122,9 +123,11 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
             to="/dashboard"
             className="flex min-w-0 items-center gap-2 max-sm:min-h-10"
             style={{ color: "#fff" }}
+            aria-label={BETA_LOGO_LABEL}
           >
             <GraduationCap className="h-5 w-5 shrink-0" style={{ color: "#fff" }} />
             <span className="truncate font-display text-lg font-bold sm:text-xl">LectureLoop</span>
+            <BetaTag tone="onDark" />
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex">{navLinks}</nav>
@@ -233,7 +236,10 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                 className="px-5 py-5 pt-[max(1.25rem,env(safe-area-inset-top))] text-white"
                 style={{ backgroundColor: uniTheme.primary }}
               >
-                <p className="font-display text-lg font-bold">LectureLoop</p>
+                <p className="flex items-center gap-2 font-display text-lg font-bold">
+                  LectureLoop
+                  <BetaTag tone="onDark" />
+                </p>
                 {me?.full_name && (
                   <p className="mt-2 flex min-w-0 items-center gap-2 text-sm text-white/90">
                     <AvatarCircle
