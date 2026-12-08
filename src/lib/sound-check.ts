@@ -1,5 +1,6 @@
 /**
- * Pure helpers for the "Check room sound before recording" option in the Transcribe tab.
+ * Pure helpers for the room sound check that opens every time the student presses
+ * "Start transcribing", and for the quiet warning while recording.
  *
  * Levels are dBFS (decibels relative to digital full scale, from the RMS of the microphone
  * samples): 0 dBFS is the loudest the input can go, silence approaches the floor. This is a
@@ -8,10 +9,36 @@
 
 /** Lowest level reported; digital silence would otherwise be -Infinity. */
 export const DB_FLOOR = -100;
-/** Sensitivity slider range and default ("optimal level" threshold). */
-export const THRESHOLD_MIN = -60;
-export const THRESHOLD_MAX = -25;
-export const DEFAULT_THRESHOLD = -45;
+
+/**
+ * The fixed "optimal speech level": the smoothed RMS input level (dBFS) at or above which speech
+ * is loud enough to be recognised and transcribed reliably. Below it the meter is red ("Too
+ * quiet"), at or above it green ("Good"). The student cannot change it.
+ *
+ * Why −35 dBFS:
+ *  - The nominal level for active speech in digital audio is −26 dBov (≈ dBFS) RMS, from
+ *    ITU-T P.56 (objective measurement of active speech level) and the telephony / VoIP level
+ *    plans built on it (ITU-T G.711 / P.800 test material is normalised to −26 dBov).
+ *  - Google's speech guidance (Assistant SDK "Best Practices for Audio") asks for speech peaks of
+ *    about −20 to −10 dBFS without clipping. Speech has a crest factor (peak − RMS) of roughly
+ *    12–15 dB, so those peaks correspond to an RMS of about −35 to −22 dBFS.
+ *  - Speech-to-text accuracy falls off quickly once input drops towards −40 dBFS RMS and below,
+ *    where the signal approaches the noise floor of typical laptop / phone microphones.
+ *  - Our meter's smoothed RMS also averages in the short pauses between words, which reads a few
+ *    dB below the active-speech level. −35 dBFS therefore sits at the bottom of the "clear speech"
+ *    band (≈ 9 dB under the −26 dBov nominal level), so ordinary speech near the microphone passes
+ *    while a distant or very quiet lecturer is flagged.
+ *
+ * Sources:
+ *  - ITU-T Recommendation P.56, "Objective measurement of active speech level".
+ *  - Google Assistant SDK, "Best Practices for Audio":
+ *    https://developers.google.com/assistant/sdk/guides/library/python/best-practices/audio
+ *  - Google Cloud Speech-to-Text On-Device, "Microphone placement":
+ *    https://cloud.google.com/speech-to-text/ondevice/docs/microphone
+ *  - Microsoft, "Best Practices for Enabling Voice Recognition" (gain too low or too high hurts
+ *    accuracy): https://learn.microsoft.com/en-us/previous-versions/bb415624(v=msdn.10)
+ */
+export const OPTIMAL_SPEECH_DBFS = -35;
 /** The level must stay at or above the threshold this long before recording starts. */
 export const HOLD_MS = 1000;
 /** While recording, this long continuously below the threshold shows the quiet warning. */
@@ -22,8 +49,22 @@ export const METER_INTERVAL_MS = 100;
 export const METER_MIN_DB = -80;
 export const METER_MAX_DB = 0;
 
-export const SOUND_CHECK_KEY = "lectureloop:sound-check";
-export const SOUND_THRESHOLD_KEY = "lectureloop:sound-check-threshold";
+/** Preferences saved by the earlier opt-in sound check; no longer read, removed on load. */
+export const LEGACY_SOUND_CHECK_KEYS = [
+  "lectureloop:sound-check",
+  "lectureloop:sound-check-threshold",
+] as const;
+
+export type LevelState = "listening" | "quiet" | "good";
+
+/**
+ * The meter's colour/state: "listening" before the first reading, "quiet" (red) below the
+ * threshold, "good" (green) at or above it.
+ */
+export function levelState(db: number | null, threshold = OPTIMAL_SPEECH_DBFS): LevelState {
+  if (db === null || Number.isNaN(db)) return "listening";
+  return db >= threshold ? "good" : "quiet";
+}
 
 /** Root mean square of a block of samples (-1…1). */
 export function rms(samples: ArrayLike<number>): number {
@@ -51,13 +92,6 @@ export function smoothDb(prev: number | null, next: number, alpha = 0.3): number
   if (prev === null || !Number.isFinite(prev)) return next;
   const a = Math.min(1, Math.max(0, alpha));
   return prev + a * (next - prev);
-}
-
-/** Keeps a sensitivity value inside the slider range (falls back to the default). */
-export function clampThreshold(value: unknown): number {
-  const n = typeof value === "string" ? Number(value) : value;
-  if (typeof n !== "number" || !Number.isFinite(n)) return DEFAULT_THRESHOLD;
-  return Math.round(Math.min(THRESHOLD_MAX, Math.max(THRESHOLD_MIN, n)));
 }
 
 /** Position of a dB level on the meter bar, 0…1. */

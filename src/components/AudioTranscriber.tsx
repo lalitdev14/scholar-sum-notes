@@ -8,14 +8,9 @@ import { encodeWav, isSilent } from "@/lib/wav";
 import { cn, formatDuration } from "@/lib/utils";
 import { levelBands } from "@/lib/motion";
 import {
-  DEFAULT_THRESHOLD,
+  LEGACY_SOUND_CHECK_KEYS,
   METER_INTERVAL_MS,
-  SOUND_CHECK_KEY,
-  SOUND_THRESHOLD_KEY,
-  THRESHOLD_MAX,
-  THRESHOLD_MIN,
-  clampThreshold,
-  formatDb,
+  OPTIMAL_SPEECH_DBFS,
   initialHold,
   initialQuiet,
   rms,
@@ -24,7 +19,7 @@ import {
   stepHold,
   stepQuiet,
 } from "@/lib/sound-check";
-import { DBFS_HELP, SoundCheckPanel } from "@/components/SoundCheck";
+import { SoundCheckPanel } from "@/components/SoundCheck";
 
 /**
  * Live lecture transcription with start / pause / resume / finish.
@@ -42,9 +37,11 @@ import { DBFS_HELP, SoundCheckPanel } from "@/components/SoundCheck";
  * MediaRecorder into one compact file (Opus/AAC, ~32 kbps ≈ 15 MB an hour) that is handed to
  * `onSave` with the transcript. Pausing pauses the file; audio can't survive a page reload.
  *
- * Optionally ("Check room sound before recording") pressing Record first opens a sound check:
- * a live dBFS meter that starts recording once the room is loud enough for ~1 s. The microphone
- * stream opened for the check is handed on to the recording, so there is only one prompt.
+ * Pressing Record always opens a sound check first: a live level bar, red below and green at or
+ * above the fixed optimal speech level (`OPTIMAL_SPEECH_DBFS`), that starts recording once it has
+ * stayed green for ~1 s (or on "Start anyway"). The microphone stream opened for the check is
+ * handed on to the recording, so there is only one prompt. While recording, 15 s continuously
+ * below the same level shows a quiet warning.
  */
 
 type Engine = "browser" | "ai";
@@ -198,18 +195,10 @@ export function AudioTranscriber({
     own: MediaStream | null;
   } | null>(null);
 
-  // "Check room sound before recording" (remembered on this device; off by default).
-  const [soundCheck, setSoundCheck] = useState(false);
-  const soundCheckRef = useRef(false);
-  soundCheckRef.current = soundCheck;
-  const [threshold, setThreshold] = useState(DEFAULT_THRESHOLD);
-  const thresholdRef = useRef(DEFAULT_THRESHOLD);
-  thresholdRef.current = threshold;
   /** The sound check panel is open (before recording starts). */
   const [checking, setChecking] = useState(false);
   const checkingRef = useRef(false);
   const [checkDb, setCheckDb] = useState<number | null>(null);
-  const [checkOk, setCheckOk] = useState(false);
   const checkRef = useRef<{
     stream: MediaStream;
     ctx: AudioContext;
@@ -260,9 +249,8 @@ export function AudioTranscriber({
   useEffect(() => {
     try {
       setSaveAudio(localStorage.getItem("lectureloop:save-audio") === "1");
-      setSoundCheck(localStorage.getItem(SOUND_CHECK_KEY) === "1");
-      const saved = localStorage.getItem(SOUND_THRESHOLD_KEY);
-      if (saved !== null) setThreshold(clampThreshold(saved));
+      // The sound check is no longer optional; drop the old opt-in preferences.
+      for (const key of LEGACY_SOUND_CHECK_KEYS) localStorage.removeItem(key);
     } catch {
       /* storage unavailable */
     }
@@ -575,7 +563,7 @@ export function AudioTranscriber({
       ctx.createMediaStreamSource(stream).connect(analyser);
       const data = new Uint8Array(analyser.frequencyBinCount);
       const wave = new Float32Array(analyser.fftSize);
-      // Quiet warning (sound check on): 15 s continuously below the threshold.
+      // Quiet warning: 15 s continuously below the optimal speech level.
       let smoothed: number | null = null;
       let quiet = initialQuiet();
       let last = performance.now();
@@ -585,10 +573,9 @@ export function AudioTranscriber({
         const now = performance.now();
         const dt = now - last;
         last = now;
-        if (!soundCheckRef.current) return;
         analyser.getFloatTimeDomainData(wave);
         smoothed = smoothDb(smoothed, rmsToDbfs(rms(wave)), 0.2);
-        const next = stepQuiet(quiet, smoothed, thresholdRef.current, dt);
+        const next = stepQuiet(quiet, smoothed, OPTIMAL_SPEECH_DBFS, dt);
         if (next.warning !== quiet.warning) setQuietWarning(next.warning);
         quiet = next;
       }, 66);
@@ -630,7 +617,6 @@ export function AudioTranscriber({
     checkingRef.current = false;
     setChecking(false);
     setCheckDb(null);
-    setCheckOk(false);
     const c = checkRef.current;
     checkRef.current = null;
     if (!c) return null;
@@ -650,7 +636,6 @@ export function AudioTranscriber({
     checkingRef.current = true;
     setChecking(true);
     setCheckDb(null);
-    setCheckOk(false);
     setNotice(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS);
@@ -674,10 +659,8 @@ export function AudioTranscriber({
         const dt = now - last;
         last = now;
         smoothed = smoothDb(smoothed, rmsToDbfs(rms(wave)));
-        const limit = thresholdRef.current;
         setCheckDb(smoothed);
-        setCheckOk(smoothed >= limit);
-        hold = stepHold(hold, smoothed, limit, dt);
+        hold = stepHold(hold, smoothed, OPTIMAL_SPEECH_DBFS, dt);
         if (hold.passed) beginFromCheck(true);
       }, METER_INTERVAL_MS);
       checkRef.current = { stream, ctx, timer };
@@ -707,8 +690,7 @@ export function AudioTranscriber({
   function onRecordPress() {
     if (checkingRef.current) return cancelCheck();
     if (statusRef.current === "recording") return pause();
-    if (soundCheckRef.current) return void openCheck();
-    void start();
+    void openCheck();
   }
 
   async function start() {
@@ -966,67 +948,15 @@ export function AudioTranscriber({
         </div>
       )}
 
-      <div className="flex flex-col gap-1 text-sm">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={soundCheck}
-              disabled={checking || status === "saving"}
-              onChange={(e) => {
-                setSoundCheck(e.target.checked);
-                if (!e.target.checked) setQuietWarning(false);
-                try {
-                  localStorage.setItem(SOUND_CHECK_KEY, e.target.checked ? "1" : "0");
-                } catch {
-                  /* storage unavailable */
-                }
-              }}
-              className="h-4 w-4 accent-[var(--color-primary)]"
-              aria-describedby="sound-check-help"
-              data-testid="sound-check-toggle"
-            />
-            Check room sound before recording
-          </label>
-          {soundCheck && (
-            <label className="flex items-center gap-2" title={DBFS_HELP}>
-              <span>Sensitivity</span>
-              <input
-                type="range"
-                min={THRESHOLD_MIN}
-                max={THRESHOLD_MAX}
-                step={1}
-                value={threshold}
-                onChange={(e) => {
-                  const v = clampThreshold(e.target.value);
-                  setThreshold(v);
-                  try {
-                    localStorage.setItem(SOUND_THRESHOLD_KEY, String(v));
-                  } catch {
-                    /* storage unavailable */
-                  }
-                }}
-                aria-valuetext={`Optimal level ${formatDb(threshold)}FS`}
-                aria-describedby="sound-check-help"
-                className="w-28 accent-[var(--color-primary)]"
-                data-testid="sound-threshold"
-              />
-              <span className="w-14 tabular-nums text-muted-foreground">{formatDb(threshold)}</span>
-            </label>
-          )}
-        </div>
-        <span id="sound-check-help" className="text-xs text-muted-foreground">
-          {soundCheck
-            ? `Recording starts once the room is loud enough. ${DBFS_HELP}`
-            : "Measures the room's sound level and starts recording once it's loud enough."}
-        </span>
-      </div>
+      {!checking && status === "idle" && (
+        <p className="text-xs text-muted-foreground" data-testid="sound-check-help">
+          A quick sound check runs first, so you know the lecture is loud enough to transcribe.
+        </p>
+      )}
 
       {checking && (
         <SoundCheckPanel
           db={checkDb}
-          threshold={threshold}
-          ok={checkOk}
           onStartAnyway={() => beginFromCheck(false)}
           onCancel={cancelCheck}
         />
