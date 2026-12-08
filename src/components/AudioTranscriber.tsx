@@ -19,7 +19,7 @@ import {
   stepHold,
   stepQuiet,
 } from "@/lib/sound-check";
-import { SoundCheckPanel } from "@/components/SoundCheck";
+import { SoundCheckDialog } from "@/components/SoundCheck";
 
 /**
  * Live lecture transcription with start / pause / resume / finish.
@@ -37,7 +37,7 @@ import { SoundCheckPanel } from "@/components/SoundCheck";
  * MediaRecorder into one compact file (Opus/AAC, ~32 kbps ≈ 15 MB an hour) that is handed to
  * `onSave` with the transcript. Pausing pauses the file; audio can't survive a page reload.
  *
- * Pressing Record always opens a sound check first: a live level bar, red below and green at or
+ * Pressing Record always opens a sound check dialog first: a live level bar, red below and green at or
  * above the fixed optimal speech level (`OPTIMAL_SPEECH_DBFS`), that starts recording once it has
  * stayed green for ~1 s (or on "Start anyway"). The microphone stream opened for the check is
  * handed on to the recording, so there is only one prompt. While recording, 15 s continuously
@@ -195,7 +195,9 @@ export function AudioTranscriber({
     own: MediaStream | null;
   } | null>(null);
 
-  /** The sound check panel is open (before recording starts). */
+  /** The record button: focus goes back to it when the sound check dialog closes. */
+  const recordButtonRef = useRef<HTMLButtonElement>(null);
+  /** The sound check dialog is open (before recording starts). */
   const [checking, setChecking] = useState(false);
   const checkingRef = useRef(false);
   const [checkDb, setCheckDb] = useState<number | null>(null);
@@ -780,6 +782,7 @@ export function AudioTranscriber({
         {/* Round record button; while recording it stretches into a "Recording · m:ss"
             pill with level bars and a stop square. Stopping pauses (resume or finish & save). */}
         <button
+          ref={recordButtonRef}
           type="button"
           className="motion-rec-btn"
           onClick={onRecordPress}
@@ -954,13 +957,13 @@ export function AudioTranscriber({
         </p>
       )}
 
-      {checking && (
-        <SoundCheckPanel
-          db={checkDb}
-          onStartAnyway={() => beginFromCheck(false)}
-          onCancel={cancelCheck}
-        />
-      )}
+      <SoundCheckDialog
+        open={checking}
+        db={checkDb}
+        onStartAnyway={() => beginFromCheck(false)}
+        onCancel={cancelCheck}
+        returnFocusRef={recordButtonRef}
+      />
 
       <p
         role="status"

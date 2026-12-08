@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-08-sound-check-with-fixed-optimal-level            |
-| Status       | In build          |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-08          |
 | Branch       | `claude/sound-check-fixed` |
@@ -152,19 +152,55 @@ dark, and the reduced-motion transition off.
 Chrome's automatic gain control raises a moderately quiet input over time. A −55 dBFS file
 climbed to about −37 dBFS within ~10 s, so the quiet test file is −72 dBFS.
 
-Screenshots in `evidence/`:
+### Change request: AC-10 (sound check as a pop-up dialog)
 
+- `src/components/SoundCheck.tsx`: `SoundCheckPanel` is now `SoundCheckDialog`, built on the
+  existing shadcn `Dialog` (Radix). It uses the app's dialog styling, motion, dimmed overlay and
+  close button. The title is "Sound check" and the description is "Recording starts once the bar
+  stays green for a moment." Inside are the same red/green bar, marker, status line with icon,
+  dB value, and Start anyway / Cancel in a `DialogFooter`.
+  - Desktop (≥ 640 px): centred, `max-w-md`.
+  - Phones: a full-width bottom sheet (`bottom-0`, rounded top corners, safe-area padding) that
+    slides up from the bottom.
+  - Under reduced motion, the dialog's open/close animations are off.
+- Esc, the close button (×) and clicking the overlay all call `onCancel`, through
+  `onOpenChange(false)`. Radix traps focus inside the dialog. `onCloseAutoFocus` sends focus back
+  to the record button (`recordButtonRef` in `AudioTranscriber`).
+- `src/components/AudioTranscriber.tsx`: the inline panel is replaced by
+  `<SoundCheckDialog open={checking} …/>`. When recording auto-starts (or on Start anyway),
+  `beginFromCheck` → `closeCheck` sets `checking` to false, so the dialog closes itself.
+
+Playwright re-run with the same mocks (no live Supabase, `.env` moved aside): **57/57 checks
+passed**. That is all the earlier checks plus these AC-10 checks:
+
+- the dialog has the accessible name "Sound check" and is not inside the transcribe panel;
+- the overlay is shown;
+- the dialog is centred at 1280 px;
+- it is a full-width bottom sheet at 390 px, light and dark;
+- Tab stays inside the dialog;
+- Esc cancels and returns focus to the record button;
+- the close button cancels and returns focus to the record button;
+- the dialog closes itself on auto-start;
+- the dialog has no animation under reduced motion.
+
+Typecheck, `bun test src` (429 pass), Prettier, ESLint on the changed files, and the build all
+pass.
+
+Screenshots in `evidence/` (full page, showing the dimmed background):
+
+- `dev-dialog-red-1280-light.png`, `dev-dialog-green-1280-light.png`
+- `dev-dialog-red-1280-dark.png`, `dev-dialog-green-1280-dark.png`
+- `dev-dialog-red-390-light.png`, `dev-dialog-green-390-light.png`
+- `dev-dialog-red-390-dark.png`, `dev-dialog-green-390-dark.png`
 - `dev-idle-1280-light.png`
-- `dev-red-too-quiet-1280-light.png`
 - `dev-cancelled.png`
 - `dev-start-anyway-recording.png`
 - `dev-quiet-warning.png`
-- `dev-green-good-1280-light.png`
 - `dev-green-autostarted.png`
 - `dev-permission-denied.png`
 - `dev-no-microphone.png`
-- `dev-red-390-light.png`, `dev-red-390-dark.png`, `dev-red-1280-dark.png`
-- `dev-green-390-light.png`, `dev-green-390-dark.png`, `dev-green-1280-dark.png`
+
+The earlier inline-panel screenshots were removed.
 
 ## 8. Test summary (tester)
 
@@ -197,3 +233,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-08T16:16:39Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
 | 2026-12-08T16:26:21Z | Developer | Build complete | Fixed OPTIMAL_SPEECH_DBFS=-35 (ITU-T P.56, Google audio guidance); checkbox+slider removed; check always opens; red/green bar with marker; 35/35 Playwright checks, 429 unit tests, typecheck/build pass |
 | 2026-12-08T19:29:40Z | Requirement analyst | Change request | AC-10: sound check as a pop-up dialog |
+| 2026-12-08T19:34:07Z | Developer | Change request built | AC-10: sound check is a shadcn Dialog (centred desktop, bottom sheet on phones, dimmed); Esc/close = Cancel; focus trapped and returned to record button; closes on auto start; 57/57 Playwright checks, 429 unit tests, typecheck/build pass |
