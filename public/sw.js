@@ -5,7 +5,9 @@
  * 2. Offline app (REQ-2026-12-01-offline-notes-and-slides): keeps the built app (JS, CSS, fonts,
  *    icons) and the page shells on the device, so the signed-in app opens without internet.
  *    - Pages: network first; offline, the saved copy of that page (or the app shell).
- *    - /assets/* (hashed, never change): cache first, all of them precached from
+ *    - /assets/* (hashed, never change): cache first (a "not found" from the network is asked
+ *      once more bypassing the HTTP cache and never stored —
+ *      REQ-2026-12-06-retry-app-files-that-load-as-not-found), all of them precached from
  *      /sw-manifest.json, which the build writes with a version. When a new version is
  *      precached, the files of the current AND the previous version stay, so a tab opened
  *      before a deploy can still load its lazy pages; older versions are deleted, and open tabs
@@ -30,6 +32,8 @@ const VERSION_KEY = "/__lectureloop-version";
 const HISTORY_KEY = "/__lectureloop-versions";
 /** Tells open tabs a new version was precached; see src/lib/stale-deploy.ts. */
 const NEW_VERSION_MESSAGE = "lectureloop:new-version";
+/** Asks to drop missing app files from the asset cache; see src/lib/stale-deploy.ts. */
+const CLEAR_ASSETS_MESSAGE = "lectureloop:clear-missing-assets";
 /** Page shells opened offline when that exact page was never saved (in this order). */
 const SHELLS = ["/dashboard", "/"];
 const STATIC_FILES = [
@@ -65,6 +69,15 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("message", (event) => {
   const type = event.data && event.data.type;
   if (type === "lectureloop:precache") event.waitUntil(precache().catch(() => {}));
+  // See src/lib/stale-deploy.ts (CLEAR_ASSETS_MESSAGE); answers on the port when done.
+  if (type === CLEAR_ASSETS_MESSAGE) {
+    const port = event.ports && event.ports[0];
+    event.waitUntil(
+      clearMissingAssets(event.data.urls)
+        .catch(() => {})
+        .then(() => port && port.postMessage({ type: CLEAR_ASSETS_MESSAGE, done: true })),
+    );
+  }
 });
 
 /* ------------------------------------------------------------------ precache */
@@ -133,7 +146,15 @@ async function doPrecache() {
   for (const url of wanted) if (!(await assets.match(url))) missing.push(url);
   // A few at a time, so a slow connection still gets through.
   for (let i = 0; i < missing.length; i += 6) {
-    await Promise.all(missing.slice(i, i + 6).map((url) => assets.add(url).catch(() => {})));
+    await Promise.all(
+      missing.slice(i, i + 6).map((url) =>
+        assets
+          .add(url)
+          // Not found in the HTTP cache: once more straight from the server.
+          .catch(() => assets.add(new Request(url, { cache: "reload" })))
+          .catch(() => {}),
+      ),
+    );
   }
 
   const statics = await caches.open(STATIC);
@@ -245,15 +266,63 @@ async function page(event, url) {
   }
 }
 
+/* Copy of src/lib/sw-asset-retry.ts (tested there; keep the two in sync):
+ * an app file answer is used and stored only when it is OK and not an HTML page. */
+function isUsableAsset(res) {
+  if (!res || !res.ok) return false;
+  return !(res.headers.get("content-type") || "").includes("text/html");
+}
+function shouldRetryAsset(res, retried) {
+  return !retried && !isUsableAsset(res);
+}
+function pickAssetAnswer(first, retry) {
+  if (!retry) return first;
+  if (isUsableAsset(retry) || !first.ok) return retry;
+  return first;
+}
+/* end asset retry */
+
 async function cacheFirst(name, req) {
   const cache = await caches.open(name);
   const hit = await cache.match(req);
   if (hit) return hit;
-  const res = await fetch(req);
-  // Never keep an HTML page (a host's fallback for a missing file) under a code file's name.
-  const html = (res.headers.get("content-type") || "").includes("text/html");
-  if (res.ok && !html) await cache.put(req, res.clone()).catch(() => {});
+  let res = await fetch(req);
+  // A "not found" can come from the browser's HTTP cache right after a deploy although the
+  // server has the file: ask once more, straight from the server.
+  // (REQ-2026-12-06-retry-app-files-that-load-as-not-found)
+  if (shouldRetryAsset(res, false)) {
+    let retry = null;
+    try {
+      retry = await fetch(req, { cache: "reload" });
+    } catch {
+      /* offline: keep the first answer */
+    }
+    res = pickAssetAnswer(res, retry);
+  }
+  // Never keep a "not found" or an HTML page (a host's fallback for a missing file) under a
+  // code file's name.
+  if (isUsableAsset(res)) await cache.put(req, res.clone()).catch(() => {});
   return res;
+}
+
+/** Drops the given app files (and anything unusable) from the asset cache, so the next load
+ * asks the server again. Sent by the "LectureLoop was updated" screen's Reload button. */
+async function clearMissingAssets(urls) {
+  const cache = await caches.open(ASSETS);
+  const wanted = new Set();
+  for (const u of Array.isArray(urls) ? urls : []) {
+    try {
+      const url = new URL(u, self.location.origin);
+      if (url.origin === self.location.origin && url.pathname.startsWith("/assets/"))
+        wanted.add(url.href);
+    } catch {
+      /* not a URL */
+    }
+  }
+  for (const req of await cache.keys()) {
+    const res = wanted.has(req.url) ? null : await cache.match(req);
+    if (wanted.has(req.url) || !isUsableAsset(res)) await cache.delete(req);
+  }
 }
 
 async function staleWhileRevalidate(name, req) {
