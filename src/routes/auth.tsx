@@ -207,9 +207,16 @@ function AuthPage() {
 
   return (
     <div className="flex min-h-screen flex-col" style={{ backgroundColor: SOFT_GREY, color: INK }}>
-      <header className="text-white" style={{ backgroundColor: INK_PANEL }}>
+      <header
+        className="pt-[env(safe-area-inset-top)] text-white"
+        style={{ backgroundColor: INK_PANEL }}
+      >
         <div className="mx-auto flex w-full max-w-[100rem] items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-10 xl:px-16">
-          <Link to="/" className="flex items-center gap-2.5" aria-label="LectureLoop home">
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 max-sm:min-h-10"
+            aria-label="LectureLoop home"
+          >
             <GraduationCap
               className="h-5 w-5 shrink-0"
               style={{ color: "#fff" }}
@@ -223,7 +230,7 @@ function AuthPage() {
             <ThemeToggle className="text-white/85 hover:bg-white/10 hover:text-white focus-visible:outline-white" />
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold text-white/80 hover:text-white"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full max-sm:min-h-10 px-3 py-2 text-sm font-semibold text-white/80 hover:text-white"
             >
               <ArrowLeft className="h-4 w-4" /> Home
             </Link>
@@ -407,7 +414,7 @@ function AuthPage() {
                     {mode === "signin" && (
                       <button
                         type="button"
-                        className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                        className="text-xs text-muted-foreground max-sm:-my-3 max-sm:inline-flex max-sm:min-h-10 max-sm:items-center max-sm:text-sm underline-offset-4 hover:text-foreground hover:underline"
                         onClick={() => setResetting(true)}
                       >
                         Forgot password?

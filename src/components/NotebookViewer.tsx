@@ -69,7 +69,7 @@ export function NotebookViewer({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="flex h-[94vh] max-w-6xl flex-col gap-0 overflow-hidden p-0 [&>button:last-child]:hidden"
+        className="flex h-[94dvh] max-w-6xl flex-col gap-0 overflow-hidden p-0 [&>button:last-child]:hidden"
         onKeyDown={(e) => {
           if (e.key === "ArrowRight" || e.key === "PageDown")
             jump(Math.min(pages.length - 1, current + 1));

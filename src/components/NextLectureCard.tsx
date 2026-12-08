@@ -118,7 +118,7 @@ export function NextLectureCard({
           <button
             type="button"
             onClick={onSetSections}
-            className="shrink-0 text-xs font-medium text-home-label underline-offset-4 hover:text-home-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="shrink-0 text-xs font-medium text-home-label max-sm:-my-3 max-sm:inline-flex max-sm:min-h-10 max-sm:items-center max-sm:px-1 max-sm:text-sm underline-offset-4 hover:text-home-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
             style={{ outlineColor: accent }}
             data-testid="next-lecture-change-sections"
           >

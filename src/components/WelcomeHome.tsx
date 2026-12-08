@@ -181,7 +181,7 @@ export function WelcomeHome() {
                   aria-label="Update my subjects"
                   title="Update my subjects"
                   data-testid="update-subjects"
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-home-chip-line bg-home-block px-2.5 py-1.5 text-xs font-medium text-home-text transition hover:border-home-chip-line-hover hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-home-chip-line bg-home-block px-2.5 py-1.5 max-sm:h-10 max-sm:min-w-10 max-sm:justify-center text-xs font-medium text-home-text transition hover:border-home-chip-line-hover hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2"
                   style={{ outlineColor: accent }}
                 >
                   <BookPlus className="h-4 w-4" style={{ color: accent }} aria-hidden="true" />
@@ -217,7 +217,7 @@ export function WelcomeHome() {
           {/* Continue where you left off: the last class they were in */}
           {last ? (
             <section
-              className="motion-tilt rounded-[1.25rem] p-6 text-white shadow-[0_24px_60px_-28px_rgba(60,10,90,0.65)] sm:p-7"
+              className="motion-tilt min-w-0 rounded-[1.25rem] p-6 text-white shadow-[0_24px_60px_-28px_rgba(60,10,90,0.65)] sm:p-7"
               style={{ backgroundColor: deep, ...classTransitionStyle(last.id) }}
               data-class-morph="card"
               aria-labelledby="continue-title"
@@ -240,7 +240,7 @@ export function WelcomeHome() {
               <p className="mt-5 text-xs text-white/60" style={mono}>
                 {last.code}
               </p>
-              <p className="mt-1 truncate text-[1.75rem] font-bold leading-tight tracking-[-0.02em]">
+              <p className="mt-1 line-clamp-2 break-words text-[1.75rem] font-bold leading-tight tracking-[-0.02em] sm:line-clamp-none sm:truncate">
                 {last.subject}
               </p>
               {last.professor && <p className="mt-1 text-sm text-white/70">{last.professor}</p>}
@@ -313,7 +313,7 @@ export function WelcomeHome() {
             </section>
           ) : (
             <section
-              className="rounded-[1.25rem] p-6 text-white sm:p-7"
+              className="min-w-0 rounded-[1.25rem] p-6 text-white sm:p-7"
               style={{ backgroundColor: deep }}
               aria-label="Get started"
             >

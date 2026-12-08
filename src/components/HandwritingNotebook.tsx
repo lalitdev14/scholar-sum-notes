@@ -1403,7 +1403,8 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
     <div
       className={cn(
         "flex flex-col gap-3",
-        fullscreen && "fixed inset-0 z-50 bg-background p-3 sm:p-4",
+        fullscreen &&
+          "fixed inset-0 z-50 bg-background p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4",
         // No text selection / iOS callout around the page (it would grab the pen).
         "select-none [-webkit-touch-callout:none] [&_input]:select-text",
       )}
@@ -1417,7 +1418,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
       {/* One toolbar. Labels show only when there's room; everything else is in "More". */}
       <div className="@container">
         <div
-          className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-background p-1.5"
+          className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-background p-1.5 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:[scrollbar-width:thin] max-sm:[&>*]:shrink-0"
           role="toolbar"
           aria-label="Handwriting tools"
         >
@@ -1466,7 +1467,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
               aria-label={t === "laser" ? "Laser pointer" : label}
               title={t === "laser" ? "Laser pointer (L)" : label}
               onClick={() => (t === "laser" && tool === "laser" ? laserOff() : chooseTool(t))}
-              className="h-8 gap-1.5 px-2"
+              className="h-8 gap-1.5 px-2 max-sm:min-w-10"
             >
               <Icon className="h-4 w-4" />
               <span className="hidden @min-[62rem]:inline">{label}</span>
@@ -1481,7 +1482,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
                 <PopoverTrigger asChild>
                   <button
                     type="button"
-                    className="grid h-8 w-8 place-items-center rounded-md hover:bg-muted @min-[62rem]:hidden"
+                    className="grid h-8 w-8 place-items-center rounded-md hover:bg-muted max-sm:h-10 max-sm:w-10 @min-[62rem]:hidden"
                     aria-label="Colour and thickness"
                     title="Colour and thickness"
                   >
@@ -1542,7 +1543,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-8 gap-1.5 px-2"
+                  className="h-8 gap-1.5 px-2 max-sm:min-w-10"
                   aria-label="Add page"
                   title="Add a page"
                   disabled={Boolean(allSlides)}
@@ -1573,7 +1574,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
               type="button"
               size="sm"
               variant="outline"
-              className="relative h-8 gap-1.5 px-2"
+              className="relative h-8 gap-1.5 px-2 max-sm:min-w-10"
               disabled={saving || (isEmpty && !page.background) || (!page.dirty && !!page.savedId)}
               onClick={() => void save()}
               aria-label="Save page"
@@ -1678,7 +1679,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
                     onChange={(e) => setPaper(e.target.value as Paper)}
                     disabled={Boolean(page.background)}
                     aria-label="Paper"
-                    className="h-8 flex-1 rounded-md border border-input bg-background px-2 text-sm"
+                    className="h-8 flex-1 rounded-md border border-input bg-background px-2 text-sm max-sm:h-10 max-sm:text-base"
                   >
                     {PAPERS.map(([v, l]) => (
                       <option key={v} value={v}>
@@ -1710,7 +1711,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
               onClick={fullscreen ? exitFullscreen : enterFullscreen}
               aria-label={fullscreen ? "Exit full screen" : "Full screen"}
               title={fullscreen ? "Exit full screen (Esc)" : "Write in full screen"}
-              className="h-8 gap-1.5 px-2"
+              className="h-8 gap-1.5 px-2 max-sm:min-w-10"
             >
               {fullscreen ? <Shrink className="h-4 w-4" /> : <Expand className="h-4 w-4" />}
               <span className="hidden @min-[44rem]:inline">
@@ -1790,7 +1791,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
               <button
                 type="button"
                 onClick={fitPage}
-                className="min-w-[3.25rem] rounded px-1 text-xs font-medium tabular-nums hover:bg-muted"
+                className="min-w-[3.25rem] rounded px-1 text-xs font-medium tabular-nums hover:bg-muted max-sm:min-h-10"
                 title="Reset to 100%"
                 aria-label={`Zoom ${zoomPct}%, reset`}
               >

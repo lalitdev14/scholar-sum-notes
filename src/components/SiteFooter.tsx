@@ -17,19 +17,28 @@ export function SiteFooter() {
 
   return (
     <footer className="mt-auto text-white" style={{ backgroundColor: color }}>
-      <div className="mx-auto flex max-w-[100rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 text-xs sm:px-6 lg:px-10 xl:px-16">
+      <div className="mx-auto flex max-w-[100rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs sm:px-6 lg:px-10 xl:px-16">
         <span className="opacity-80">
           © {new Date().getFullYear()} LectureLoop · Independent student project, not affiliated
           with NYU
         </span>
-        <nav aria-label="Footer" className="flex items-center gap-4">
-          <Link to="/privacy" className="opacity-80 transition-opacity hover:opacity-100">
+        <nav aria-label="Footer" className="flex items-center gap-3 sm:gap-4">
+          <Link
+            to="/privacy"
+            className="inline-flex min-h-10 min-w-10 items-center justify-center opacity-80 transition-opacity hover:opacity-100 sm:min-h-0 sm:min-w-0"
+          >
             Privacy
           </Link>
-          <Link to="/terms" className="opacity-80 transition-opacity hover:opacity-100">
+          <Link
+            to="/terms"
+            className="inline-flex min-h-10 min-w-10 items-center justify-center opacity-80 transition-opacity hover:opacity-100 sm:min-h-0 sm:min-w-0"
+          >
             Terms
           </Link>
-          <Link to="/contact" className="opacity-80 transition-opacity hover:opacity-100">
+          <Link
+            to="/contact"
+            className="inline-flex min-h-10 min-w-10 items-center justify-center opacity-80 transition-opacity hover:opacity-100 sm:min-h-0 sm:min-w-0"
+          >
             Contact
           </Link>
         </nav>

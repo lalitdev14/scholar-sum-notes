@@ -119,7 +119,7 @@ const primaryBtn =
 const quietBtn =
   "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-home-chip-line bg-transparent px-4 text-sm font-medium text-home-ink transition hover:border-home-chip-line-hover focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:text-home-muted";
 const textLink =
-  "inline-flex items-center gap-1.5 rounded text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
+  "inline-flex items-center gap-1.5 rounded text-sm font-medium max-sm:min-h-10 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
 
 function ProfilePage() {
   const { data, isPending, error } = useQuery({ queryKey: PROFILE_KEY, queryFn: loadProfile });

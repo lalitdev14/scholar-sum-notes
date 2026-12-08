@@ -57,7 +57,7 @@ function ConfirmEmailPage() {
         <div className="w-full max-w-md">
           <Link
             to="/"
-            className="mb-8 flex items-center justify-center gap-2 text-muted-foreground"
+            className="mb-8 flex items-center justify-center gap-2 text-muted-foreground max-sm:min-h-10"
           >
             <GraduationCap className="h-5 w-5" />
             <span className="font-display text-xl text-foreground">LectureLoop</span>
