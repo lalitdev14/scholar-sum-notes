@@ -5,6 +5,8 @@ import {
   ArrowUp,
   GraduationCap,
   Lightbulb,
+  PowerOff,
+  Scissors,
   RotateCcw,
   Square,
   SquarePen,
@@ -42,6 +44,12 @@ import {
   type TutorMessage,
 } from "@/lib/tutor";
 import {
+  TUTOR_CAPPED_NOTE,
+  TUTOR_DISABLED,
+  TUTOR_RESTING,
+  answersLeftLabel,
+} from "@/lib/tutor-cost";
+import {
   TutorRequestError,
   askTutor,
   fetchTutorStatus,
@@ -66,6 +74,8 @@ export type ConceptTutorPanelProps = {
 type Problem =
   | { kind: "error"; message: string }
   | { kind: "limit"; message: string }
+  | { kind: "slow_down"; message: string }
+  | { kind: "resting"; message: string }
   | { kind: "too_long"; message: string };
 
 const GENERAL = "general";
@@ -128,7 +138,9 @@ export default function ConceptTutorPanel({
     queryFn: fetchTutorStatus,
   });
   const [notConfigured, setNotConfigured] = useState(false);
-  const unavailable = notConfigured || status.data?.configured === false;
+  const [turnedOff, setTurnedOff] = useState(false);
+  const disabled = turnedOff || status.data?.enabled === false;
+  const unavailable = disabled || notConfigured || status.data?.configured === false;
 
   const [level, setLevel] = useState<TutorLevel>(() => loadTutorLevel() ?? DEFAULT_TUTOR_LEVEL);
   const [useNotes, setUseNotes] = useState(false);
@@ -182,7 +194,7 @@ export default function ConceptTutorPanel({
     setStreaming(true);
     setMessages([...history, { role: "assistant", content: "" }]);
     try {
-      await askTutor({
+      const trailer = await askTutor({
         classId: subject?.classId ?? null,
         level,
         useNotes,
@@ -195,11 +207,24 @@ export default function ConceptTutorPanel({
             return [...prev.slice(0, -1), { ...last, content: last.content + chunk }];
           }),
       });
+      if (trailer.capped) {
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          if (!last || last.role !== "assistant" || !last.content.trim()) return prev;
+          return [...prev.slice(0, -1), { ...last, capped: true }];
+        });
+      }
     } catch (err) {
       if (controller.signal.aborted) {
         // Stopped: keep what arrived so far.
       } else if (err instanceof TutorRequestError && err.code === "not_configured") {
         setNotConfigured(true);
+      } else if (err instanceof TutorRequestError && err.code === "disabled") {
+        setTurnedOff(true);
+      } else if (err instanceof TutorRequestError && err.code === "slow_down") {
+        setProblem({ kind: "slow_down", message: err.message });
+      } else if (err instanceof TutorRequestError && err.code === "resting") {
+        setProblem({ kind: "resting", message: err.message });
       } else if (err instanceof TutorRequestError && err.code === "limit") {
         setProblem({ kind: "limit", message: err.message });
       } else if (err instanceof TutorRequestError && err.code === "too_long") {
@@ -259,7 +284,8 @@ export default function ConceptTutorPanel({
   const tooLong = input.length > TUTOR_MAX_MESSAGE_CHARS;
   const canType = online && !unavailable;
   const lastIndex = messages.length - 1;
-  const remaining = status.data?.remaining;
+  const left = status.data?.answersLeft ?? status.data?.remaining;
+  const resting = status.data?.resting === true && !unavailable;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -391,7 +417,27 @@ export default function ConceptTutorPanel({
               <WifiOff className="h-4 w-4 shrink-0" /> {TUTOR_OFFLINE}
             </p>
           )}
-          {unavailable && (
+          {disabled && (
+            <div
+              className="mb-3 flex items-start gap-2 rounded-xl border border-border bg-muted px-4 py-4 text-sm"
+              data-testid="tutor-disabled"
+            >
+              <PowerOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <div>
+                <p className="font-semibold">{TUTOR_DISABLED}</p>
+                <p className="mt-1 text-muted-foreground">Please check back later.</p>
+              </div>
+            </div>
+          )}
+          {resting && problem?.kind !== "resting" && (
+            <p
+              className="mb-3 rounded-xl border border-border bg-muted px-3 py-2 text-sm"
+              data-testid="tutor-resting"
+            >
+              {TUTOR_RESTING}
+            </p>
+          )}
+          {unavailable && !disabled && (
             <div
               className="mb-3 rounded-xl border border-border bg-muted px-4 py-4 text-sm"
               data-testid="tutor-not-configured"
@@ -445,6 +491,15 @@ export default function ConceptTutorPanel({
                     data-testid="tutor-message-assistant"
                   >
                     <TutorMarkdown text={m.content} />
+                    {m.capped && (
+                      <p
+                        className="mb-1.5 mt-1 flex items-center gap-1.5 border-t border-border pt-1.5 text-xs text-muted-foreground"
+                        data-testid="tutor-capped"
+                      >
+                        <Scissors className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        {TUTOR_CAPPED_NOTE}
+                      </p>
+                    )}
                     {streaming && i === lastIndex && (
                       <span
                         className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-bold-violet align-middle motion-reduce:animate-none"
@@ -454,6 +509,16 @@ export default function ConceptTutorPanel({
                   </div>
                   {i === lastIndex && !streaming && canType && (
                     <div className="mt-2 flex flex-wrap gap-1.5" data-testid="tutor-quick-actions">
+                      {m.capped && (
+                        <button
+                          type="button"
+                          onClick={() => send("Continue")}
+                          className="rounded-full border border-bold-violet bg-background px-3 py-1.5 text-xs font-semibold text-bold-violet-text transition-colors hover:bg-muted max-sm:min-h-9"
+                          data-testid="tutor-quick-continue"
+                        >
+                          Continue
+                        </button>
+                      )}
                       {TUTOR_QUICK_ACTIONS.map((a) => (
                         <button
                           key={a.id}
@@ -486,12 +551,16 @@ export default function ConceptTutorPanel({
                   ? "border-destructive/40 bg-destructive/10"
                   : "border-border bg-muted",
               )}
-              data-testid={problem.kind === "limit" ? "tutor-limit" : "tutor-error"}
+              data-testid={
+                problem.kind === "error" || problem.kind === "too_long"
+                  ? "tutor-error"
+                  : `tutor-${problem.kind.replace("_", "-")}`
+              }
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <div className="min-w-0 flex-1">
                 <p>{problem.message}</p>
-                {problem.kind === "error" && (
+                {(problem.kind === "error" || problem.kind === "slow_down") && (
                   <Button
                     type="button"
                     size="sm"
@@ -536,9 +605,11 @@ export default function ConceptTutorPanel({
               placeholder={
                 !online
                   ? TUTOR_OFFLINE
-                  : unavailable
-                    ? TUTOR_NOT_CONFIGURED
-                    : `Ask about a concept${subject ? ` in ${subject.subject}` : ""}…`
+                  : disabled
+                    ? TUTOR_DISABLED
+                    : unavailable
+                      ? TUTOR_NOT_CONFIGURED
+                      : `Ask about a concept${subject ? ` in ${subject.subject}` : ""}…`
               }
               aria-invalid={tooLong}
               aria-describedby="tutor-count"
@@ -577,8 +648,8 @@ export default function ConceptTutorPanel({
             >
               {tooLong
                 ? `${input.length.toLocaleString()} / ${TUTOR_MAX_MESSAGE_CHARS.toLocaleString()} — too long`
-                : remaining !== undefined
-                  ? `${remaining} left today`
+                : left !== undefined && !unavailable
+                  ? answersLeftLabel(left)
                   : `${input.length} / ${TUTOR_MAX_MESSAGE_CHARS.toLocaleString()}`}
             </p>
           </div>

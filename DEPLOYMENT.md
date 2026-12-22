@@ -93,6 +93,7 @@ Copy them from `.env.example`. Set each one for **Production, Preview and Develo
 | `ADMIN_AUDIT_PEPPER` | admin portal: secret mixed into the IP and email hashes in the audit log and sign-in throttle (server-only, see 3e) |
 | one AI key (see below) | AI note summaries, handwriting transcription, slide overviews |
 | `TUTOR_AI_BASE_URL`, `TUTOR_AI_API_KEY`, `TUTOR_AI_MODEL` | Concept tutor chatbot LLM (optional, falls back to the AI key; see below) |
+| `TUTOR_ENABLED`, `TUTOR_DAILY_TOKENS_*`, `TUTOR_GLOBAL_DAILY_TOKENS`, … | Concept tutor cost guard (optional; safe defaults — see "Tutor token limits" below) |
 | `VITE_VAPID_PUBLIC_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `REMINDERS_CRON_SECRET` | class push reminders (optional, see 3d) |
 
 ### AI key (pluggable)
@@ -122,6 +123,48 @@ Without `TUTOR_AI_BASE_URL` the tutor falls back to the AI key above (`TUTOR_AI_
 overrides the model). With nothing configured the panel says "The tutor isn't set up yet".
 Daily limits (Free 20, Pro 200 messages, UTC) are counted in `ai_usage` (feature `tutor`) by the
 server with `SUPABASE_SERVICE_ROLE_KEY`, which must be set. Redeploy after changing these.
+
+#### Tutor token limits (cost guard)
+
+The tutor bounds LLM spending per answer, per student per day and site-wide per day. Every
+limit is a server env var (no `VITE_`); leave a variable unset for its default. Invalid values
+(empty, text, `0`, negative, decimals) are ignored and the default is used, so a typo can't
+remove a limit. Redeploy after changing them.
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `TUTOR_ENABLED` | kill switch: `false` (or `0` / `off` / `no`) turns the tutor off — the panel says "The tutor is turned off" and the API returns 503 without calling the model | on |
+| `TUTOR_MAX_OUTPUT_TOKENS_SIMPLE` | output cap per answer, Simple level | `450` |
+| `TUTOR_MAX_OUTPUT_TOKENS_STANDARD` | output cap per answer, Standard level | `800` |
+| `TUTOR_MAX_OUTPUT_TOKENS_DEEP` | output cap per answer, In depth level | `1300` |
+| `TUTOR_HISTORY_MAX_MESSAGES` | earlier messages sent with each question (max 12) | `8` |
+| `TUTOR_HISTORY_MAX_CHARS` | total characters of those messages | `6000` |
+| `TUTOR_HISTORY_ANSWER_MAX_CHARS` | each earlier tutor answer is shortened to this | `1500` |
+| `TUTOR_NOTES_MAX_CHARS` | "Use my notes" excerpt | `4000` |
+| `TUTOR_DAILY_TOKENS_FREE` | tokens per Free student per day (UTC) | `40000` |
+| `TUTOR_DAILY_TOKENS_PRO` | tokens per Pro student per day (UTC) | `300000` |
+| `TUTOR_MIN_TOKENS_LEFT` | a question is refused when fewer tokens than this are left today | `500` |
+| `TUTOR_PER_MINUTE` | questions per student per minute ("Slow down a little…" after that) | `5` |
+| `TUTOR_GLOBAL_DAILY_TOKENS` | tokens per day for **all** students together; when reached the tutor "is resting for today" | unset = no site-wide cap |
+
+How it works: tokens are the provider's reported input + output usage (estimated at ~4
+characters per token when the provider doesn't report it) and are stored in `ai_usage` with
+feature `tutor_tokens` (no migration). Before each call the server holds an estimate (prompt +
+the level's output cap) from the student's budget, then corrects it to the real figure when the
+answer ends; a provider failure before any text is not charged, and a stopped answer is charged
+for the prompt and the text streamed so far. The per-minute limit is kept in each server
+instance's memory and the site-wide total is cached for up to 60 seconds per instance, so with
+several instances either can be exceeded slightly; the per-student daily budgets are enforced
+in the database. Admins see today's figures in the admin portal → Overview → "Tutor usage today".
+
+Worst case at the defaults: an In depth answer uses at most about 4,300 tokens (≈ 450 system
+prompt + 1,000 notes + 1,500 history + 1,300 output). So a Free student can use about
+**44,000 tokens a day** (40,000 + one last answer started with ≥ 500 left) and a Pro student
+about **305,000**. Multiply by your active students to size `TUTOR_GLOBAL_DAILY_TOKENS`.
+
+**Also set a hard monthly spending limit (budget cap) in your LLM provider's dashboard** for the
+key in `TUTOR_AI_API_KEY`. It is the final backstop if anything here is misconfigured, and a
+separate key just for the tutor makes its spending easy to see.
 
 ### Lecture transcription (optional)
 

@@ -12,6 +12,7 @@ import {
   type TutorLevel,
   type TutorMessage,
 } from "@/lib/tutor";
+import { TUTOR_TRAILER_MARK, parseTutorTrailer, type TutorTrailer } from "@/lib/tutor-cost";
 
 export const TUTOR_ENDPOINT = "/api/tutor/chat";
 
@@ -33,9 +34,19 @@ async function authHeaders(): Promise<Record<string, string>> {
 
 export type TutorStatus = {
   configured: boolean;
+  /** False when the site owner turned the tutor off (`TUTOR_ENABLED=false`). */
+  enabled?: boolean;
   plan?: "free" | "pro";
+  /** Messages per day and messages left. */
   limit?: number;
   remaining?: number;
+  /** Tokens per day and tokens left (not shown to students). */
+  tokenLimit?: number;
+  tokensRemaining?: number;
+  /** The tighter of the message and token limits, as answers. */
+  answersLeft?: number;
+  /** The site-wide daily budget is used up. */
+  resting?: boolean;
 };
 
 export async function fetchTutorStatus(): Promise<TutorStatus> {
@@ -53,8 +64,18 @@ export type TutorAsk = {
   onText: (chunk: string) => void;
 };
 
-/** Sends the recent conversation and streams the answer into `onText`. */
-export async function askTutor({ classId, level, useNotes, history, signal, onText }: TutorAsk) {
+/**
+ * Sends the recent conversation and streams the answer into `onText`. Resolves with the
+ * answer's trailer (`capped` when it hit the output token cap).
+ */
+export async function askTutor({
+  classId,
+  level,
+  useNotes,
+  history,
+  signal,
+  onText,
+}: TutorAsk): Promise<TutorTrailer> {
   let res: Response;
   try {
     res = await fetch(TUTOR_ENDPOINT, {
@@ -86,15 +107,27 @@ export async function askTutor({ classId, level, useNotes, history, signal, onTe
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
+  // Text after the trailer mark is the answer's trailer, not answer text.
+  let trailer: string | null = null;
+  const take = (text: string) => {
+    if (!text) return;
+    if (trailer !== null) {
+      trailer += text;
+      return;
+    }
+    const at = text.indexOf(TUTOR_TRAILER_MARK);
+    if (at < 0) return onText(text);
+    if (at > 0) onText(text.slice(0, at));
+    trailer = text.slice(at + 1);
+  };
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      const text = decoder.decode(value, { stream: true });
-      if (text) onText(text);
+      take(decoder.decode(value, { stream: true }));
     }
-    const rest = decoder.decode();
-    if (rest) onText(rest);
+    take(decoder.decode());
+    return trailer === null ? {} : parseTutorTrailer(trailer);
   } catch (err) {
     if (signal.aborted) throw err;
     throw new TutorRequestError("failed", "The answer was cut off. Please try again.");
