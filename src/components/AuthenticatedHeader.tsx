@@ -11,6 +11,7 @@ import {
   GraduationCap,
   LogOut,
   Menu,
+  Shield,
   University,
   UserRound,
 } from "lucide-react";
@@ -32,6 +33,7 @@ import { OfflineIndicator } from "@/components/OfflineStatus";
 import { prepareSignOut, startOffline, useOnline } from "@/lib/offline/engine";
 import { isOffline } from "@/lib/offline/session";
 import { startTour } from "@/components/GuidedTour";
+import { useRoles } from "@/hooks/useRoles";
 
 type AuthenticatedHeaderProps = {
   trailing?: ReactNode;
@@ -39,6 +41,8 @@ type AuthenticatedHeaderProps = {
 
 export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
   const navigate = useNavigate();
+  // Admin accounts get a way into the separate admin portal (/admin); students never see it.
+  const { showAdminLink } = useRoles();
   const uniTheme = useUniversityTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -198,6 +202,13 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                   <Bell className="mr-2 h-4 w-4" /> Reminders
                 </Link>
               </DropdownMenuItem>
+              {showAdminLink && (
+                <DropdownMenuItem asChild>
+                  <Link to="/admin" data-testid="menu-admin-portal">
+                    <Shield className="mr-2 h-4 w-4" /> Admin portal
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onSelect={() => startTour()} data-testid="menu-tour">
                 <Compass className="mr-2 h-4 w-4" /> Take the tour
               </DropdownMenuItem>
@@ -292,6 +303,16 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                 >
                   <Bell className="mr-2 h-4 w-4" /> Reminders
                 </Link>
+                {showAdminLink && (
+                  <Link
+                    to="/admin"
+                    onClick={() => setMenuOpen(false)}
+                    className="inline-flex h-9 max-md:h-11 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    data-testid="mobile-menu-admin-portal"
+                  >
+                    <Shield className="mr-2 h-4 w-4" /> Admin portal
+                  </Link>
+                )}
                 <button
                   type="button"
                   onClick={() => {
