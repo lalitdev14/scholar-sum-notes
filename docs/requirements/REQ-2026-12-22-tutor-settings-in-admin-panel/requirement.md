@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-22-tutor-settings-in-admin-panel            |
-| Status       | In test           |
+| Status       | PR raised         |
 | Requested by | Product owner     |
 | Created      | 2026-12-22          |
 | Branch       | `claude/tutor-admin-settings` |
@@ -183,3 +183,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-22T17:51:37Z | Requirement analyst | Requirement written | 13 acceptance criteria; builds on tutor cost guard |
 | 2026-12-22T17:51:37Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
 | 2026-12-22T22:24:51Z | Developer | Build complete | Concept tutor admin section, resolveTutorConfig (setting>env>default, 60s cache), migration 20261222190000 (SQL 16/16 local PG), Playwright 97/97 on mocks, 512 unit tests, typecheck+build pass |
+| 2026-12-22T22:27:00Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
