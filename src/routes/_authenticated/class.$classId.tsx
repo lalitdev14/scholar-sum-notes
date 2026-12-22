@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ClassSectionButton } from "@/components/SectionPicker";
 import { ClassTimer } from "@/components/ClassTimer";
+import { ClassDoneControl } from "@/components/ClassDoneDialog";
 import { NewsBanner, NewsBannerShowButton } from "@/components/NewsBanner";
 import { AskTutorButton } from "@/components/tutor/AskTutorButton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -50,6 +51,9 @@ import {
   type Stroke,
 } from "@/components/HandwritingNotebook";
 import { LectureSlideViewer } from "@/components/LectureSlideViewer";
+import { ShareSlidesDialog } from "@/components/ShareSlidesDialog";
+import { ReportSlidesDialog } from "@/components/ReportSlidesDialog";
+import { deleteMySharedSlide, listSharedSlides } from "@/lib/shared-slides.functions";
 import { ensurePdfCopy, forgetDeck } from "@/lib/pptx-to-pdf";
 import { slideStorageFiles } from "@/lib/slide-copy-path";
 import { AdjustableClassWorkspace } from "@/components/AdjustableClassWorkspace";
@@ -82,6 +86,9 @@ import {
   Download,
   Eye,
   FileText,
+  Flag,
+  Info,
+  Users,
   FileType,
   FileUp,
   Loader2,
@@ -251,8 +258,65 @@ function ClassPage() {
     [serverSlides, queuedSlides],
   );
 
-  const activeSlides =
-    lectureSlides?.find((item) => item.id === selectedSlideId) ?? lectureSlides?.[0];
+  // Decks shared with the whole class (class_shared_slides), shown after the student's own.
+  const fetchSharedSlides = useServerFn(listSharedSlides);
+  const removeSharedSlide = useServerFn(deleteMySharedSlide);
+  const { data: sharedSlides } = useQuery({
+    queryKey: ["shared-slides", classId],
+    queryFn: () => fetchSharedSlides({ data: { classId } }),
+  });
+  const [shareOpen, setShareOpen] = useState(false);
+  const [reportTarget, setReportTarget] = useState<{ id: string; title: string } | null>(null);
+  const [sharedToDelete, setSharedToDelete] = useState<{ id: string; title: string } | null>(null);
+  type SharedDeck = NonNullable<typeof sharedSlides>[number];
+  type Deck = {
+    id: string;
+    title: string;
+    file_name: string;
+    file_path: string;
+    content_type: string;
+    created_at: string;
+    shared?: SharedDeck;
+  };
+  const decks = useMemo<Deck[] | undefined>(
+    () =>
+      lectureSlides === undefined && sharedSlides === undefined
+        ? undefined
+        : [
+            ...(lectureSlides ?? []),
+            ...(sharedSlides ?? []).map((d) => ({
+              id: d.id,
+              title: d.title,
+              file_name: d.file_name,
+              file_path: d.file_path,
+              content_type: d.content_type,
+              created_at: d.created_at,
+              shared: d,
+            })),
+          ],
+    [lectureSlides, sharedSlides],
+  );
+
+  const activeSlides = decks?.find((item) => item.id === selectedSlideId) ?? decks?.[0];
+  const activeShared = activeSlides?.shared;
+
+  async function confirmSharedDelete() {
+    const target = sharedToDelete;
+    if (!target) return;
+    setRemovingSlideId(target.id);
+    try {
+      await removeSharedSlide({ data: { id: target.id } });
+      void forgetFile(sharedSlides?.find((d) => d.id === target.id)?.file_path ?? "");
+      setSelectedSlideId(null);
+      await queryClient.invalidateQueries({ queryKey: ["shared-slides", classId] });
+      toast.success("Shared slides removed for the whole class");
+    } catch (err) {
+      toast.error(friendlyError(err, "Could not remove the shared slides"));
+    } finally {
+      setRemovingSlideId(null);
+      setSharedToDelete(null);
+    }
+  }
 
   /** Keeps a PDF picked without internet on the device and shows it at once. */
   async function queueSlideOffline(file: File, contentType: string) {
@@ -359,7 +423,7 @@ function ClassPage() {
   }
 
   async function handleSlideRename() {
-    if (!activeSlides) return;
+    if (!activeSlides || activeSlides.shared) return;
     const name = window
       .prompt("Name these slides", activeSlides.title || activeSlides.file_name)
       ?.trim();
@@ -377,7 +441,7 @@ function ClassPage() {
   }
 
   async function handleSlideRemove() {
-    if (!activeSlides) return;
+    if (!activeSlides || activeSlides.shared) return;
     // Not uploaded yet: just drop it from this device.
     if (queuedSlideIds.has(activeSlides.id)) {
       await removeQueued(slideKey(activeSlides.id));
@@ -1256,10 +1320,10 @@ function ClassPage() {
 
   // First visit: open the summary when there are no slides yet but a summary exists.
   useEffect(() => {
-    if (rightViewChosen.current || lectureSlides === undefined || myNote === undefined) return;
+    if (rightViewChosen.current || decks === undefined || myNote === undefined) return;
     rightViewChosen.current = true;
-    if (lectureSlides.length === 0 && mySummary) setRightView("summary");
-  }, [lectureSlides, myNote, mySummary]);
+    if (decks.length === 0 && mySummary) setRightView("summary");
+  }, [decks, myNote, mySummary]);
 
   async function handleExport(format: ExportFormat, part: ExportPart) {
     setExporting(true);
@@ -1385,6 +1449,9 @@ function ClassPage() {
                     open={sectionPickerOpen}
                     onOpenChange={setSectionPickerOpen}
                   />
+                )}
+                {klass && (
+                  <ClassDoneControl classId={klass.id} subject={klass.subject} className="-ml-2" />
                 )}
               </div>
             </div>
@@ -1696,7 +1763,7 @@ function ClassPage() {
                       slidesPanel={
                         activeSlides ? (
                           <div className="flex min-h-0 flex-1 flex-col gap-2">
-                            {lectureSlides && lectureSlides.length > 1 && (
+                            {decks && decks.length > 1 && (
                               <div
                                 ref={notebookDeckTabs.listRef}
                                 className="relative flex shrink-0 gap-1 overflow-x-auto rounded-lg bg-muted p-1 [scrollbar-width:none]"
@@ -1708,7 +1775,7 @@ function ClassPage() {
                                   className="motion-tab-indicator rounded-md bg-background shadow-sm"
                                   aria-hidden="true"
                                 />
-                                {lectureSlides.map((item) => (
+                                {decks.map((item) => (
                                   <button
                                     key={item.id}
                                     type="button"
@@ -1723,6 +1790,7 @@ function ClassPage() {
                                     )}
                                   >
                                     {item.title || item.file_name}
+                                    {item.shared && <ClassBadge />}
                                   </button>
                                 ))}
                               </div>
@@ -1733,6 +1801,7 @@ function ClassPage() {
                               filePath={activeSlides.file_path}
                               fileName={activeSlides.file_name}
                               contentType={activeSlides.content_type}
+                              shared={Boolean(activeShared)}
                             />
                           </div>
                         ) : undefined
@@ -1996,23 +2065,37 @@ function ClassPage() {
                   onChange={(event) => void handleSlideUpload(event.target.files?.[0])}
                 />
                 {rightView === "slides" ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={uploadingSlides}
-                    onClick={() => slidesInputRef.current?.click()}
-                  >
-                    {slideUpload.state.phase === "idle" ? (
-                      <FileUp className="mr-2 h-4 w-4" />
-                    ) : (
-                      <UploadProgressIcon state={slideUpload.state} />
-                    )}
-                    {uploadingSlides
-                      ? `Uploading… ${slideUpload.state.phase === "uploading" ? `${slideUpload.state.percent}%` : ""}`.trim()
-                      : slideUpload.state.phase === "done"
-                        ? "Uploaded"
-                        : "Add slides"}
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <NeedsInternet offline={offline}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={offline}
+                        onClick={() => setShareOpen(true)}
+                        data-testid="share-with-class"
+                      >
+                        <Users className="mr-2 h-4 w-4" />
+                        Share with class
+                      </Button>
+                    </NeedsInternet>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={uploadingSlides}
+                      onClick={() => slidesInputRef.current?.click()}
+                    >
+                      {slideUpload.state.phase === "idle" ? (
+                        <FileUp className="mr-2 h-4 w-4" />
+                      ) : (
+                        <UploadProgressIcon state={slideUpload.state} />
+                      )}
+                      {uploadingSlides
+                        ? `Uploading… ${slideUpload.state.phase === "uploading" ? `${slideUpload.state.percent}%` : ""}`.trim()
+                        : slideUpload.state.phase === "done"
+                          ? "Uploaded"
+                          : "Add slides"}
+                    </Button>
+                  </div>
                 ) : (
                   mySummary && (
                     <Button
@@ -2111,7 +2194,7 @@ function ClassPage() {
                 )}
                 data-state={rightView === "slides" ? "active" : "inactive"}
               >
-                {lectureSlides && lectureSlides.length > 0 && (
+                {decks && decks.length > 0 && (
                   <div className="mt-4 flex h-9 shrink-0 items-center gap-1 rounded-lg bg-muted p-1 max-sm:h-12">
                     <div
                       ref={deckTabs.listRef}
@@ -2124,7 +2207,7 @@ function ClassPage() {
                         className="motion-tab-indicator rounded-md bg-background shadow-sm"
                         aria-hidden="true"
                       />
-                      {lectureSlides.map((item) => {
+                      {decks.map((item) => {
                         const active = item.id === activeSlides?.id;
                         return (
                           <button
@@ -2142,11 +2225,76 @@ function ClassPage() {
                             )}
                           >
                             {item.title || item.file_name}
+                            {item.shared && <ClassBadge />}
                           </button>
                         );
                       })}
                     </div>
-                    {activeSlides && (
+                    {activeShared && (
+                      <div
+                        className="flex shrink-0 items-center border-l border-border/70 pl-1"
+                        data-testid="shared-deck-actions"
+                      >
+                        <TooltipProvider delayDuration={150}>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7"
+                                aria-label={activeShared.sharedBy}
+                                data-testid="shared-by"
+                              >
+                                <Info />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {activeShared.sharedBy}
+                              {activeShared.lecture_date
+                                ? ` · lecture ${new Date(`${activeShared.lecture_date}T12:00:00`).toLocaleDateString()}`
+                                : ""}
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                        {activeShared.mine ? (
+                          <NeedsInternet offline={offline}>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Remove shared slides for the class"
+                              title="Remove shared slides for the class"
+                              disabled={offline || removingSlideId === activeShared.id}
+                              onClick={() =>
+                                setSharedToDelete({
+                                  id: activeShared.id,
+                                  title: activeShared.title,
+                                })
+                              }
+                              className="h-7 w-7 text-destructive hover:text-destructive"
+                            >
+                              <Trash2 />
+                            </Button>
+                          </NeedsInternet>
+                        ) : (
+                          <NeedsInternet offline={offline}>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Report these slides"
+                              title="Report these slides"
+                              disabled={offline}
+                              onClick={() =>
+                                setReportTarget({ id: activeShared.id, title: activeShared.title })
+                              }
+                              className="h-7 w-7"
+                            >
+                              <Flag />
+                            </Button>
+                          </NeedsInternet>
+                        )}
+                      </div>
+                    )}
+                    {activeSlides && !activeShared && (
                       <div className="flex shrink-0 items-center border-l border-border/70 pl-1">
                         <SyncStateLabel
                           itemKey={slideKey(activeSlides.id)}
@@ -2198,30 +2346,85 @@ function ClassPage() {
                       filePath={activeSlides.file_path}
                       fileName={activeSlides.file_name}
                       contentType={activeSlides.content_type}
+                      shared={Boolean(activeShared)}
                     />
                   </div>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => slidesInputRef.current?.click()}
-                    disabled={uploadingSlides}
-                    className="mt-4 flex min-h-[320px] flex-1 flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-border bg-background/40 px-6 text-center transition-colors hover:border-primary/40 hover:bg-background/70"
-                  >
-                    <span
-                      className="motion-float grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary"
-                      data-testid="empty-float"
+                  <div className="mt-4 flex min-h-[320px] flex-1 flex-col gap-2">
+                    <button
+                      type="button"
+                      onClick={() => slidesInputRef.current?.click()}
+                      disabled={uploadingSlides}
+                      className="flex min-h-[320px] flex-1 flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-border bg-background/40 px-6 text-center transition-colors hover:border-primary/40 hover:bg-background/70"
                     >
-                      <FileUp className="h-5 w-5" />
-                    </span>
-                    <span className="text-base font-medium">Add your lecture slides</span>
-                    <span className="max-w-xs text-sm text-muted-foreground">
-                      Upload a PDF or PowerPoint (.pptx) to follow along next to your notes.
-                    </span>
-                  </button>
+                      <span
+                        className="motion-float grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary"
+                        data-testid="empty-float"
+                      >
+                        <FileUp className="h-5 w-5" />
+                      </span>
+                      <span className="text-base font-medium">Add your lecture slides</span>
+                      <span className="max-w-xs text-sm text-muted-foreground">
+                        Upload a PDF or PowerPoint (.pptx) to follow along next to your notes.
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShareOpen(true)}
+                      disabled={offline}
+                      className="inline-flex items-center justify-center gap-1.5 self-center rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground disabled:opacity-50 max-sm:min-h-10"
+                    >
+                      <Users className="h-4 w-4" />
+                      Or share the professor's slides with your class
+                    </button>
+                  </div>
                 )}
               </div>
             </section>
           </AdjustableClassWorkspace>
+          <ShareSlidesDialog
+            open={shareOpen}
+            onOpenChange={setShareOpen}
+            classId={classId}
+            onShared={(id) => {
+              setSelectedSlideId(id);
+              rightViewChosen.current = true;
+              setRightView("slides");
+              void queryClient.invalidateQueries({ queryKey: ["shared-slides", classId] });
+            }}
+            onOpenExisting={(id) => {
+              setSelectedSlideId(id);
+              rightViewChosen.current = true;
+              setRightView("slides");
+            }}
+          />
+          <ReportSlidesDialog
+            target={reportTarget}
+            classId={classId}
+            onClose={() => setReportTarget(null)}
+          />
+          <AlertDialog
+            open={Boolean(sharedToDelete)}
+            onOpenChange={(o) => !o && setSharedToDelete(null)}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Remove shared slides?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  "{sharedToDelete?.title}" will be removed for everyone in this class.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  onClick={() => void confirmSharedDelete()}
+                >
+                  Remove for the class
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       </main>
     </div>
@@ -2243,4 +2446,16 @@ async function slideFileType(file: File): Promise<typeof PDF_TYPE | typeof PPTX_
   if (name.endsWith(".pdf") && text === "%PDF") return PDF_TYPE;
   if (name.endsWith(".pptx") && text.startsWith("PK")) return PPTX_TYPE;
   return null;
+}
+
+/** Marks a deck shared with the whole class in the deck tabs. */
+function ClassBadge() {
+  return (
+    <span
+      className="ml-1.5 inline-flex items-center rounded bg-primary/10 px-1.5 py-px align-middle text-[0.65rem] font-semibold uppercase tracking-wide text-primary"
+      data-testid="class-badge"
+    >
+      Class
+    </span>
+  );
 }

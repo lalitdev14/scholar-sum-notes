@@ -269,6 +269,38 @@ export type Database = {
           },
         ]
       }
+      class_completion: {
+        Row: {
+          class_id: string
+          completed_on: string
+          created_at: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          class_id: string
+          completed_on: string
+          created_at?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          class_id?: string
+          completed_on?: string
+          created_at?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_completion_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       class_sections: {
         Row: {
           class_id: string
@@ -318,6 +350,122 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "class_sections_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      class_shared_slide_reports: {
+        Row: {
+          class_id: string
+          created_at: string
+          details: string
+          id: string
+          reason: string
+          reported_by: string
+          resolved_at: string | null
+          resolved_by: string | null
+          slide_id: string
+          status: string
+        }
+        Insert: {
+          class_id: string
+          created_at?: string
+          details?: string
+          id?: string
+          reason: string
+          reported_by?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          slide_id: string
+          status?: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          details?: string
+          id?: string
+          reason?: string
+          reported_by?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          slide_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_shared_slide_reports_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_shared_slide_reports_slide_id_fkey"
+            columns: ["slide_id"]
+            isOneToOne: false
+            referencedRelation: "class_shared_slides"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      class_shared_slides: {
+        Row: {
+          class_id: string
+          content_sha256: string
+          content_type: string
+          created_at: string
+          file_name: string
+          file_path: string
+          id: string
+          lecture_date: string | null
+          page_count: number | null
+          size_bytes: number
+          text_fingerprint: Json | null
+          title: string
+          uploaded_by: string | null
+          uploader_is_admin: boolean
+          word_count: number
+        }
+        Insert: {
+          class_id: string
+          content_sha256: string
+          content_type: string
+          created_at?: string
+          file_name: string
+          file_path: string
+          id?: string
+          lecture_date?: string | null
+          page_count?: number | null
+          size_bytes: number
+          text_fingerprint?: Json | null
+          title: string
+          uploaded_by?: string | null
+          uploader_is_admin?: boolean
+          word_count?: number
+        }
+        Update: {
+          class_id?: string
+          content_sha256?: string
+          content_type?: string
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          id?: string
+          lecture_date?: string | null
+          page_count?: number | null
+          size_bytes?: number
+          text_fingerprint?: Json | null
+          title?: string
+          uploaded_by?: string | null
+          uploader_is_admin?: boolean
+          word_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_shared_slides_class_id_fkey"
             columns: ["class_id"]
             isOneToOne: false
             referencedRelation: "classes"
@@ -970,6 +1118,59 @@ export type Database = {
         }
         Relationships: []
       }
+      university_calendar_events: {
+        Row: {
+          created_at: string
+          end_date: string | null
+          follows_weekday: number | null
+          id: string
+          kind: string
+          label: string
+          source_url: string | null
+          start_date: string
+          term: string
+          university_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          end_date?: string | null
+          follows_weekday?: number | null
+          id?: string
+          kind: string
+          label?: string
+          source_url?: string | null
+          start_date: string
+          term: string
+          university_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          end_date?: string | null
+          follows_weekday?: number | null
+          id?: string
+          kind?: string
+          label?: string
+          source_url?: string | null
+          start_date?: string
+          term?: string
+          university_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "university_calendar_events_university_id_fkey"
+            columns: ["university_id"]
+            isOneToOne: false
+            referencedRelation: "universities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -1007,6 +1208,10 @@ export type Database = {
         Returns: boolean
       }
       purge_admin_audit_log: { Args: never; Returns: number }
+      can_view_class_shared_slides: {
+        Args: { _class_id: string }
+        Returns: boolean
+      }
       can_register: { Args: { _email: string }; Returns: boolean }
       consume_ai_quota: { Args: { _feature: string }; Returns: boolean }
       consume_summary_quota: { Args: never; Returns: string }

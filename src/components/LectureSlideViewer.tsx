@@ -19,6 +19,7 @@ import {
 import { cn, friendlyError } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
 import { slideOverview } from "@/lib/notes.functions";
+import { sharedSlideUrl } from "@/lib/shared-slides.functions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { registerPreparingSlides, registerSlideCapture } from "@/lib/slide-capture";
@@ -42,6 +43,12 @@ type LectureSlideViewerProps = {
   filePath: string;
   contentType: string;
   fileName: string;
+  /**
+   * A deck shared with the class (`class_shared_slides`): opened through a short-lived signed
+   * link from the server, with no bookmarks and no exact PDF copy (browsers can't write under
+   * `shared/`). Kept on the device once opened, like private decks.
+   */
+  shared?: boolean;
 };
 
 export function LectureSlideViewer({
@@ -49,7 +56,9 @@ export function LectureSlideViewer({
   filePath,
   contentType,
   fileName,
+  shared = false,
 }: LectureSlideViewerProps) {
+  const getSharedUrl = useServerFn(sharedSlideUrl);
   const hostRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -123,7 +132,7 @@ export function LectureSlideViewer({
 
     async function load() {
       try {
-        if (isPptx && !pdfCopy) {
+        if (isPptx && !pdfCopy && !shared) {
           // A deck with an exact PDF copy opens as that PDF straight away (kept on the device
           // once viewed, for offline use).
           const copyPath = pdfCopyPath(filePath);
@@ -146,10 +155,17 @@ export function LectureSlideViewer({
             throw new Error(
               "These slides haven't been opened on this device yet. Open them once with internet to use them offline.",
             );
-          const download = await supabase.storage.from("lecture-slides").download(filePath);
-          if (download.error || !download.data)
-            throw download.error ?? new Error("Could not open file");
-          data = download.data;
+          if (shared) {
+            const { url: signed } = await getSharedUrl({ data: { id: slideId } });
+            const res = await fetch(signed);
+            if (!res.ok) throw new Error("Could not open the shared slides.");
+            data = await res.blob();
+          } else {
+            const download = await supabase.storage.from("lecture-slides").download(filePath);
+            if (download.error || !download.data)
+              throw download.error ?? new Error("Could not open file");
+            data = download.data;
+          }
           void storeFile(filePath, data, fileName);
         }
         if (cancelled) return;
@@ -194,7 +210,7 @@ export function LectureSlideViewer({
           // Make the exact PDF copy in the background (shared with a conversion already running,
           // e.g. the one started by the upload) and switch to it on the same slide when it's ready.
           // Converting needs internet: offline the deck is shown as it is.
-          if (isOffline()) return;
+          if (isOffline() || shared) return;
           setCopyStatus("preparing");
           void ensurePdfCopy(filePath, data).then((pdf) => {
             if (cancelled) return;
@@ -252,6 +268,7 @@ export function LectureSlideViewer({
   const [adding, setAdding] = useState(false);
   const { data: bookmarks } = useQuery({
     queryKey: ["slide-bookmarks", slideId],
+    enabled: !shared,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("slide_bookmarks")
@@ -948,29 +965,35 @@ export function LectureSlideViewer({
                 <span className="hidden sm:inline">AI overview</span>
               </Button>
             </NeedsInternet>
-            <Button
-              size="sm"
-              className="px-2 max-sm:min-w-10 sm:px-3"
-              variant="outline"
-              onClick={() => void addBookmark()}
-              disabled={adding || !online}
-              title={`Bookmark this ${unit.toLowerCase()}`}
-              aria-label={`Bookmark this ${unit.toLowerCase()}`}
-            >
-              <BookmarkPlus />
-              <span className="hidden sm:inline">{adding ? "Saving…" : "Bookmark"}</span>
-            </Button>
-            <Button
-              size="sm"
-              className="px-2 max-sm:min-w-10 sm:px-3"
-              variant={bookmarksOpen ? "secondary" : "outline"}
-              onClick={() => setBookmarksOpen((o) => !o)}
-              aria-expanded={bookmarksOpen}
-              aria-controls="slide-bookmarks"
-            >
-              <Bookmark /> {bookmarks?.length ?? 0}
-              <ChevronDown className={cn("transition-transform", bookmarksOpen && "rotate-180")} />
-            </Button>
+            {!shared && (
+              <>
+                <Button
+                  size="sm"
+                  className="px-2 max-sm:min-w-10 sm:px-3"
+                  variant="outline"
+                  onClick={() => void addBookmark()}
+                  disabled={adding || !online}
+                  title={`Bookmark this ${unit.toLowerCase()}`}
+                  aria-label={`Bookmark this ${unit.toLowerCase()}`}
+                >
+                  <BookmarkPlus />
+                  <span className="hidden sm:inline">{adding ? "Saving…" : "Bookmark"}</span>
+                </Button>
+                <Button
+                  size="sm"
+                  className="px-2 max-sm:min-w-10 sm:px-3"
+                  variant={bookmarksOpen ? "secondary" : "outline"}
+                  onClick={() => setBookmarksOpen((o) => !o)}
+                  aria-expanded={bookmarksOpen}
+                  aria-controls="slide-bookmarks"
+                >
+                  <Bookmark /> {bookmarks?.length ?? 0}
+                  <ChevronDown
+                    className={cn("transition-transform", bookmarksOpen && "rotate-180")}
+                  />
+                </Button>
+              </>
+            )}
             {url && (
               <Button
                 asChild

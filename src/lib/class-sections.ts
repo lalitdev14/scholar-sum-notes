@@ -20,6 +20,8 @@ export type SavedSection = {
   endDate: string | null;
   /** "YYYY-MM-DD" dates without class (from an Albert class calendar import). */
   skipDates: string[];
+  /** When the student last saved these times (ISO instant); places manual times in a term. */
+  updatedAt: string | null;
 };
 
 /** A section to save, optionally with dates without class (an Albert import). */
@@ -41,7 +43,7 @@ export async function loadMySections(): Promise<Map<string, SavedSection>> {
   const { data, error } = await supabase
     .from("class_sections")
     .select(
-      "class_id, term, section_no, schedule_type, meets, meetings, start_date, end_date, skip_dates",
+      "class_id, term, section_no, schedule_type, meets, meetings, start_date, end_date, skip_dates, updated_at",
     )
     .eq("user_id", userId);
   if (error) throw error;
@@ -56,6 +58,7 @@ export async function loadMySections(): Promise<Map<string, SavedSection>> {
       startDate: r.start_date,
       endDate: r.end_date,
       skipDates: Array.isArray(r.skip_dates) ? r.skip_dates : [],
+      updatedAt: r.updated_at ?? null,
     });
   }
   return out;

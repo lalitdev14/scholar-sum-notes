@@ -1,0 +1,46 @@
+Source: https://bulletins.nyu.edu/nyu/academic-calendar/ (NYU Bulletin, University-wide '2026-2027 Academic Calendar', New York)
+Fetched: 2026-12-22T17:56Z with curl; text extracted from the HTML. The PDF version (https://bulletins.nyu.edu/nyu/academic-calendar/academic-calendar.pdf) lists the same dates.
+Note: each HTML table carries a hidden CMS caption 'Abu Dhabi: Calendar' (template class tbl_abudhabi_calendar); it is not the Abu Dhabi calendar - the rows are the University's (US holidays, NY Legislative Days). Removed below.
+The Office of the Registrar's page (www.nyu.edu/students/student-information-and-resources/registration-records-and-graduation/academic-calendar.html), which this Bulletin page links to, could not be fetched from the build environment (host not allowed by the network policy); a web search summary of it agreed: classes end Dec 14 2026, finals Dec 16-22 2026, Thanksgiving Nov 26-27 2026.
+
+ Academic Calendar
+ The NYU Bulletin Academic Calendar is meant to provide high-level dates relevant to the academic year.  For operational dates, such as add/drop and withdrawal deadlines, please refer to the Academic Calendar website .  Some schools or degree programs follow specialized academic calendars that supersede the dates listed below.  Please refer to the bulletins of those specific schools and/or programs for supplemental information. 
+ 2026-2027 Academic Calendar
+ For additional key dates and deadlines, including course registration, withdrawals, and applying for graduation, see the Office of the Registrar's Academic Calendar .
+ Notice: These dates are subject to change.
+ Fall 2026
+ September 2, 2026 Fall semester classes begin 
+ September 7, 2026 Labor Day - No classes scheduled 
+ October 12, 2026 Fall Break - No classes scheduled 
+ October 14, 2026 Legislative Day - Classes meet according to a Monday schedule 
+ November 26-27, 2026 Thanksgiving Recess - No classes scheduled 
+ December 14, 2026 Fall semester classes end 
+ December 16-22, 2026 Final exam period 
+ January 2027
+ January 4, 2027 January term classes begin 
+ January 15, 2027 Last day of January term classes 
+ January 18, 2027 Martin Luther King, Jr. Day 
+ Spring 2027
+ January 19, 2027 Spring semester classes begin 
+ February 15, 2027 Presidents Day - No classes scheduled 
+ February 16, 2027 Legislative Day - Classes meet according to a Monday schedule 
+ March 15-19, 2027 Spring Break - No classes scheduled 
+ May 4, 2027 Spring semester classes end 
+ May 6-12, 2027 Final exam period 
+ Summer 2027
+ May 17, 2027 Summer term classes begin 
+ May 31, 2027 Memorial Day - No classes scheduled 
+ June 18, 2027 No classes scheduled 
+ June 29, 2027 Legislative Day - Classes meet according to a Friday schedule 
+ July 5, 2027 Independence Day (observed) - No classes scheduled 
+ July 7, 2027 Legislative Day - Classes meet according to a Monday schedule 
+ August 11, 2027 Summer term classes end 
+ New York University 
+ Unless otherwise noted, all content copyright New York University. All rights reserved.
+ Back to top 
+ Close this window 
+ Print Options
+ Send Page to Printer 
+ Print this page.
+ Download Page (PDF) 
+ The PDF will include all information unique to this page.

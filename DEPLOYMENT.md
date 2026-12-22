@@ -446,6 +446,98 @@ group by u.email, r.role order by r.role, u.email;
 Audit rows can't be edited or deleted (not even by the service role). Rows older than 2 years can
 be removed with `select public.purge_admin_audit_log();` (SQL editor or service role only).
 
+## 3f. University academic calendar (holidays, last day of classes, "class done")
+
+REQ-2026-12-22-university-academic-calendar. The next-lecture countdown, the class timer and the
+push reminder tick follow each university's academic calendar: no classes on holidays, breaks or
+reading days, substitution days ("Legislative Day: classes meet according to a Monday schedule"),
+and nothing after the term's last day of classes. Students can mark a class "done" (their final)
+with a date, and undo it.
+
+### Database (run before merging the PR into `preprod`; pre-prod shares the live database)
+
+1. **SQL editor:** run `supabase/migrations/20261222120000_university_academic_calendar.sql`.
+   Additive only (safe for the live code): creates `university_calendar_events` (signed-in
+   users read it; no client writes, admins change it through server functions with the service
+   role) and `class_completion` (own rows only, insert only for an enrolled class; removed when
+   the student leaves the class). Safe to re-run.
+2. **SQL editor:** run `supabase/migrations/20261222120100_seed_nyu_academic_calendar.sql`.
+   Adds NYU to `universities` if no row uses `nyu.edu` (no change if NYU is already there) and
+   upserts NYU's Fall 2026 and Spring 2027 dates from the NYU Bulletin academic calendar, each
+   row with its `source_url`. Safe to re-run (it restores the seeded rows' labels and dates).
+3. Check: `select term, kind, start_date, end_date, label from public.university_calendar_events order by start_date;`
+   should list 15 rows.
+4. No new environment variables. The reminder tick (`/api/reminders/tick`) reads the calendar
+   with the service role it already uses.
+
+### Maintaining the calendar
+
+Admin portal → **Academic calendar**: list events by university and term; add, edit or delete
+(each write asks for a fresh code and is written to the audit log as `calendar.event.*`). A
+university admin sees only their university; the super admin chooses the university. Before
+each new term, add at least its **Term starts** and **Last day of classes** (plus finals,
+holidays, breaks and substitution days) from the registrar's calendar, with the source link.
+Not seeded (enter them when the registrar confirms them): `term_end`, reading days, January
+term, Summer 2027.
+
+### How sections are matched to a term
+
+- A section picked from NYU class search uses its term id (`1268` → Fall 2026, `1274` → Spring 2027).
+- Times the student entered ("Your times"), Albert imports and unknown ids use the term that
+  contains the section's start date, or else the day the times were saved (else today); saved
+  between terms, the next term. A section whose own dates fall outside every known term (e.g. a
+  January term class) keeps its own dates.
+- A section's classes run from the later of its start date and the term's first day to the
+  earliest of its end date, the term's last day of classes and the day before the student's
+  "class done" date. Albert skip dates still apply.
+
+## 3g. Shared class slides (duplicate check)
+
+Enrolled students and admins can share a lecture deck (PDF or PowerPoint, up to 50 MB) with every
+student of a class. Shared decks show on the class page next to each student's own decks with a
+"Class" badge. Private decks (`lecture_slides`) are unchanged.
+
+### Database (run before merging the PR into `preprod`)
+
+Run `supabase/migrations/20261222180000_class_shared_slides.sql` in the Supabase SQL editor. It
+only adds things (safe for the code that is live on `main`) and is safe to re-run:
+
+- `class_shared_slides` (one row per shared deck, `UNIQUE (class_id, content_sha256)`) and
+  `class_shared_slide_reports` (one report per student per deck), both with row-level security:
+  enrolled students and admins in scope can read a class's decks (but not who uploaded them);
+  rows are only inserted and deleted by the server (service role); enrolled students can report.
+- `can_view_class_shared_slides(class_id)`: the read rule (enrolled, super admin, or an admin
+  whose university matches the class or who has none).
+- Three restrictive storage policies: browsers can never write, change or delete files under
+  `shared/` in the `lecture-slides` bucket. No new bucket and no environment variables.
+
+### How sharing works
+
+1. The browser checks the type and size, computes the file's SHA-256 (Web Crypto) and a small
+   text fingerprint (pdf.js / the PowerPoint text; 5-word shingles, 128-value MinHash plus
+   per-page text hashes).
+2. `startSharedSlideUpload` (server) checks the student is enrolled (or the admin's scope), the
+   limit of 10 shares per student in 24 hours (admins exempt), and duplicates among the class's
+   shared decks: same SHA-256 → blocked ("Open it"); ≥ 90 % content match → blocked; 70–89 % →
+   warning with "Upload anyway". Decks with fewer than 40 words (scans) skip the content check
+   and only get the exact check. It then issues a one-off signed upload URL for
+   `shared/<class_id>/<uuid>.pdf|pptx`.
+3. The browser uploads to that URL; `finishSharedSlideUpload` downloads the stored file with the
+   service role, checks its type, size and SHA-256 against the claim, repeats the duplicate check
+   and inserts the row. A refused file is deleted. The unique constraint settles two uploads of
+   the same file at once.
+4. Students open shared decks through 10-minute signed URLs from `sharedSlideUrl`. The deck is
+   kept on the device once opened (offline like private decks); sharing needs internet.
+5. The uploader can delete their deck; admins delete, dismiss reports and upload in
+   **Admin → Shared slides** (deletes, dismissals and uploads are in the audit log). Students see
+   "Shared by a classmate" or "Shared by LectureLoop"; admins see the uploader's name and email.
+
+Limits: the content fingerprint is computed in the browser (the exact SHA-256 is the hard,
+server-verified guarantee); there's no cross-class duplicate check; shared PowerPoint decks are
+shown with the built-in PowerPoint view (no exact PDF copy, since browsers can't write under
+`shared/`); an upload slot that is never finished leaves an orphan file under `shared/` (the
+finish step deletes refused files).
+
 ## 3h. Tutor settings in the admin panel
 
 Admin portal → **Concept tutor** (`/admin?section=tutor`) manages the tutor without code changes

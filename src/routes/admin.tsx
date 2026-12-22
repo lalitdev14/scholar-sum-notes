@@ -15,9 +15,11 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminOverviewSection } from "@/components/admin/AdminOverviewSection";
 import { AdminUsersSection } from "@/components/admin/AdminUsersSection";
 import { AdminClassesSection } from "@/components/admin/AdminClassesSection";
+import { AdminSharedSlidesSection } from "@/components/admin/AdminSharedSlidesSection";
 import { AdminSubjectsSection } from "@/components/admin/AdminSubjectsSection";
 import { AdminRegistrationSection } from "@/components/admin/AdminRegistrationSection";
 import { AdminTutorSection } from "@/components/admin/AdminTutorSection";
+import { AdminCalendarSection } from "@/components/admin/AdminCalendarSection";
 import { ProPlansAdmin } from "@/components/ProPlansAdmin";
 import { AnnouncementsAdmin } from "@/components/AnnouncementsAdmin";
 import { ContactMessagesAdmin } from "@/components/ContactMessagesAdmin";
@@ -49,6 +51,8 @@ const SECTIONS: Record<AdminSectionId, () => React.ReactNode> = {
   overview: () => <AdminOverviewSection />,
   users: () => <AdminUsersSection />,
   classes: () => <AdminClassesSection />,
+  "shared-slides": () => <AdminSharedSlidesSection />,
+  calendar: () => <AdminCalendarSection />,
   subjects: () => <AdminSubjectsSection />,
   registration: () => <AdminRegistrationSection />,
   tutor: () => <AdminTutorSection />,
