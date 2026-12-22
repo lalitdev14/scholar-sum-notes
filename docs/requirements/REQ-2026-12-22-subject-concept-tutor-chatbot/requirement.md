@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-22-subject-concept-tutor-chatbot            |
-| Status       | In build          |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-22          |
 | Branch       | `claude/concept-tutor` |
@@ -99,7 +99,96 @@ Students take notes and get summaries, but when a concept in a subject is unclea
 
 ## 7. Build summary (developer)
 
-What was changed and how each acceptance criterion is met.
+Built on `claude/concept-tutor` (from `preprod`). **No database migration.**
+
+**Files**
+
+- `src/lib/tutor.ts` (pure, shared by browser and server): limits and constants (2,000-char cap,
+  12 turns, 6,000-char notes excerpt, Free 20 / Pro 200 a day, feature `tutor`), levels, quick
+  actions, starter suggestions, `buildTutorSystemPrompt`, `trimHistory`, `trimNotesExcerpt`,
+  `tutorLimitDecision` / `tutorLimitMessage`, zod request schema + `validateTutorRequest`,
+  per-user/per-subject history keys, math helpers.
+- `src/lib/ai-gateway.server.ts`: `resolveTutorModel()` / `isTutorConfigured()`:
+  `TUTOR_AI_BASE_URL` (+ optional `TUTOR_AI_API_KEY`, `TUTOR_AI_MODEL`, default `gpt-4o-mini`),
+  else the main provider (`TUTOR_AI_MODEL` still overrides the model), else `null`. The main
+  provider code is unchanged in behaviour (`resolveTextModel` still throws when unset).
+- `src/lib/tutor.server.ts` + route `src/routes/api/tutor/chat.ts`: `GET` → `{ configured, plan,
+  limit, remaining }`; `POST` → streamed `text/plain` answer or `{ code, error }` JSON. Bearer
+  token verified like `requireSupabaseAuth` (same `getClaims` check; server routes can't use the
+  function middleware). Order: auth (401) → validation (400 / 413 `too_long`) → model configured
+  (503 `not_configured`) → class lookup with the student's RLS session (404) → plan (`my_plan`,
+  falling back to `planFromUsage`) → daily limit (429 `limit`) → optional notes → `streamText`.
+  The usage row is written with the service role (students can only read `ai_usage`; the
+  existing `consume_ai_quota` RPC gives unknown features a limit of 0, so it can't be reused
+  without a migration). The write is a compare-and-set update, so parallel messages can't pass
+  the limit. If the provider fails before any text, the message is refunded and a retryable
+  502/503 is returned; a failure mid-answer aborts the stream (browser shows the error + Retry).
+- `src/components/tutor/AskTutorButton.tsx` (small, static): "Ask the tutor" button; lazy-loads
+  `ConceptTutorPanel.tsx` on first open (prefetch on hover/focus).
+- `src/components/tutor/ConceptTutorPanel.tsx`: shadcn `Sheet` (right side; `w-full` below
+  1024 px = full-screen sheet, 30–34 rem side panel ≥ 1024 px), subject picker (enrolled
+  subjects + General) when opened from the dashboard/home, level switch, "Use my notes for this
+  class" switch (off by default, class chats only), starters, streamed answers with Stop / Retry,
+  quick actions under the latest answer, offline / not-set-up / limit / length states, counter
+  ("N left today"), disclaimer.
+- `src/components/tutor/TutorMarkdown.tsx`, `markdown-config.tsx`, `TutorMathMarkdown.tsx`:
+  `react-markdown` + `remark-gfm` (`skipHtml`, images dropped, default URL filter); KaTeX
+  (`remark-math` + `rehype-katex`, `trust: false`) in a separate chunk loaded only when an answer
+  contains math; `\( \)` / `\[ \]` are normalised to `$` / `$$`.
+- `src/lib/tutor-client.ts`: fetch + stream reader, history in `localStorage`
+  (`lectureloop:tutor:v1:<userId>:<classId|general>`, newest 60 kept), level remembered.
+- Mounts: class page header actions (`class.$classId.tsx`, +6 lines), dashboard action row,
+  app home chip next to "My subjects" (`WelcomeHome.tsx`). `sheet.tsx`: optional
+  `overlayClassName` (lighter backdrop for the panel). `tsconfig.json`: also excludes
+  `*.test.tsx` (bun tests) like `*.test.ts`.
+- Dependencies: `react-markdown`, `remark-gfm`, `remark-math`, `rehype-katex`, `katex`
+  (bun.lock updated). Bundle: launcher chunk ≈ 3.5 kB gz; panel chunk ≈ 55 kB gz on first open;
+  KaTeX chunk ≈ 82 kB gz + CSS/fonts only when an answer has math. The main bundle is unchanged.
+- Tests: `src/lib/tutor.test.ts` (prompt per level/subject/notes/guard rails, history trimming,
+  notes excerpt trimming, limit decisions, validation incl. length cap, history parsing, quick
+  actions, math detection) and `src/components/tutor/TutorMarkdown.test.tsx` (Markdown
+  rendering, `<script>`/`<img onerror>`/`<iframe>`/`javascript:` removed, KaTeX `\href` refused).
+
+**Acceptance criteria**
+
+| AC    | How it is met |
+| ----- | ------------- |
+| AC-1  | "Ask the tutor" in the class header opens a chat fixed to that class ("Explaining <subject>", class id sent). Dashboard action row and app-home chip open the panel with a subject picker: General + the student's enrolled subjects. |
+| AC-2  | Sheet = Radix dialog: Esc closes, focus moves to the input on open, is trapped while open and returns to the button on close. ≥ 1024 px side panel; below, full-width full-height sheet. Theme tokens only (light and dark checked). |
+| AC-3  | Server streams text chunks; the browser appends them as they arrive. Stop aborts the fetch (server stream cancelled, partial answer kept). Errors show an alert with Retry, which resends up to the last question. |
+| AC-4  | `buildTutorSystemPrompt` uses subject, course code, school (from the NYU code, else the class's university; student's program when saved) and a level block (Simple / Standard / In depth, default Simple). Unit tests cover it. |
+| AC-5  | Safe Markdown (headings, lists, bold, code, tables); raw HTML skipped, images dropped, unsafe URLs removed; KaTeX math. Unit + browser tests: model output with `<script>`, `onerror` and `javascript:` does not run. |
+| AC-6  | "Explain simpler", "Give an example", "Quiz me (3 questions)" under the latest answer send fixed follow-ups; 4 subject-specific starter suggestions in an empty chat. |
+| AC-7  | Toggle off by default. The server ignores it without a class; when on, it reads only `notes` / `handwriting_pages` rows with `user_id = <signed-in user>` for that class through the student's RLS session, trims to ≤ 6,000 chars and adds them inside `<student_notes>` (marked as reference, not instructions). |
+| AC-8  | `localStorage` per user id + subject; "New chat" clears the chat and its stored copy; `trimHistory` sends ≤ 12 messages (starting with a question), enforced again by the server schema (max 12). |
+| AC-9  | `resolveTutorModel()` as above; GET status + 503 `not_configured` → "The tutor isn't set up yet." with the input disabled. Keys are read only in `*.server.ts`; nothing secret is returned to the browser. |
+| AC-10 | 401 without/invalid token; 413 with "Your message is too long. Keep it under 2,000 characters." (UI also blocks it with a counter); daily limit via `ai_usage` feature `tutor` (Free 20 / Pro 200, constants in `tutor.ts`) → 429 with a friendly reset-at-midnight message. |
+| AC-11 | System prompt: stay on learning and steer back; explain and guide but no copy-ready graded submissions. Disclaimer under the composer. |
+| AC-12 | `.env.example` + `DEPLOYMENT.md` (env table + "Concept tutor LLM" section) with placeholders. Typecheck, `bun test src` (457 pass), build, prettier and eslint on changed files pass. |
+
+**Developer verification** (built app; mocked Supabase and a local mock OpenAI-compatible SSE
+server that `TUTOR_AI_BASE_URL` points to; no live database or real LLM): **72/72 Playwright
+checks pass** — class-page entry, dashboard picker (General + 2 subjects), home entry, focus /
+Esc / focus return, streaming grows then Stop freezes it, FAILONCE → error → Retry succeeds,
+levels in request and prompt, three quick actions, notes off/on (own note marker present, other
+student's note never present), ≤ 12 messages from a 30-message history, per-subject + General
+history, reload persistence, New chat, offline message, not-configured build (no AI env), limit
+reached (model not called, count unchanged), 401/413/400 API checks, provider failure not
+counted, `<script>` / `onerror` / `javascript:` not executed, KaTeX rendered, API key never in a
+browser response, 390 px light/dark full-screen with no horizontal overflow, 1280 light/dark.
+Evidence: `evidence/dev-*.png`.
+
+**Setup for the product owner**
+
+1. In Vercel → Settings → Environment Variables (Production and Preview), add
+   `TUTOR_AI_BASE_URL` (e.g. `https://api.your-llm.com/v1`, the part before
+   `/chat/completions`), `TUTOR_AI_API_KEY` and `TUTOR_AI_MODEL`. Server-only: no `VITE_` prefix.
+   Or skip them to use the existing AI key.
+2. Make sure `SUPABASE_SERVICE_ROLE_KEY` is set (it already is for the admin panel); the tutor's
+   daily counter needs it.
+3. Redeploy. Open a class → "Ask the tutor". If it says "The tutor isn't set up yet", the variables
+   are missing in that environment.
+4. Limits are constants in `src/lib/tutor.ts` (`TUTOR_DAILY_LIMITS`).
 
 ## 8. Test summary (tester)
 
@@ -130,3 +219,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-22T04:32:04Z | Requirement analyst | Requirement created | Subject concept tutor chatbot |
 | 2026-12-22T04:32:38Z | Requirement analyst | Requirement written | 12 acceptance criteria |
 | 2026-12-22T04:32:38Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
+| 2026-12-22T04:54:58Z | Developer | Build complete | Concept tutor: /api/tutor/chat streaming route, panel (class page, dashboard, home), levels, quick actions, own-notes toggle, per-subject device history, TUTOR_AI_* env with fallback, ai_usage tutor limits (Free 20/Pro 200); no migration; 457 unit tests, 72/72 Playwright checks with mocks |

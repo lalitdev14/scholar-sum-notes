@@ -27,6 +27,7 @@ import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedClassClassIdRouteImport } from './routes/_authenticated/class.$classId'
 import { Route as ApiRemindersTickRouteImport } from './routes/api/reminders/tick'
+import { Route as ApiTutorChatRouteImport } from './routes/api/tutor/chat'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -118,6 +119,11 @@ const ApiRemindersTickRoute = ApiRemindersTickRouteImport.update({
   path: '/api/reminders/tick',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTutorChatRoute = ApiTutorChatRouteImport.update({
+  id: '/api/tutor/chat',
+  path: '/api/tutor/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AuthenticatedProfileRoute
   '/class/$classId': typeof AuthenticatedClassClassIdRoute
   '/api/reminders/tick': typeof ApiRemindersTickRoute
+  '/api/tutor/chat': typeof ApiTutorChatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -156,6 +163,7 @@ export interface FileRoutesByTo {
   '/profile': typeof AuthenticatedProfileRoute
   '/class/$classId': typeof AuthenticatedClassClassIdRoute
   '/api/reminders/tick': typeof ApiRemindersTickRoute
+  '/api/tutor/chat': typeof ApiTutorChatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -177,6 +185,7 @@ export interface FileRoutesById {
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/class/$classId': typeof AuthenticatedClassClassIdRoute
   '/api/reminders/tick': typeof ApiRemindersTickRoute
+  '/api/tutor/chat': typeof ApiTutorChatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -198,6 +207,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/class/$classId'
     | '/api/reminders/tick'
+    | '/api/tutor/chat'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -217,6 +227,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/class/$classId'
     | '/api/reminders/tick'
+    | '/api/tutor/chat'
   id:
     | '__root__'
     | '/'
@@ -237,6 +248,7 @@ export interface FileRouteTypes {
     | '/_authenticated/profile'
     | '/_authenticated/class/$classId'
     | '/api/reminders/tick'
+    | '/api/tutor/chat'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -253,6 +265,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   ApiRemindersTickRoute: typeof ApiRemindersTickRoute
+  ApiTutorChatRoute: typeof ApiTutorChatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -383,6 +396,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRemindersTickRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/tutor/chat': {
+      id: '/api/tutor/chat'
+      path: '/api/tutor/chat'
+      fullPath: '/api/tutor/chat'
+      preLoaderRoute: typeof ApiTutorChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -419,6 +439,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   ApiRemindersTickRoute: ApiRemindersTickRoute,
+  ApiTutorChatRoute: ApiTutorChatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

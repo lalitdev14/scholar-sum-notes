@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ClassSectionButton } from "@/components/SectionPicker";
 import { ClassTimer } from "@/components/ClassTimer";
 import { NewsBanner, NewsBannerShowButton } from "@/components/NewsBanner";
+import { AskTutorButton } from "@/components/tutor/AskTutorButton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -1404,6 +1405,12 @@ function ClassPage() {
           )}
           <div className="flex shrink-0 items-center gap-2 md:col-start-3 md:justify-end">
             {klass && <NewsBannerShowButton classId={klass.id} />}
+            {klass && (
+              <AskTutorButton
+                subject={{ classId: klass.id, subject: klass.subject, code: klass.code }}
+                className="max-sm:h-11"
+              />
+            )}
             <Button
               size="sm"
               className="max-sm:h-11 max-sm:flex-1"
