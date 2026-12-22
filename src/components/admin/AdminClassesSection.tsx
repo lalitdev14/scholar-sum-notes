@@ -30,9 +30,22 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2, Users } from "lucide-react";
 import { friendlyError } from "@/lib/utils";
 import { adminErrorToast, useStepUp } from "@/components/admin/AdminStepUp";
+import { ClassRosterPanel, type RosterTarget } from "@/components/admin/ClassRosterPanel";
+import { ClassDuplicatesView } from "@/components/admin/ClassDuplicatesView";
+
+type ClassFilter = "all" | "with-students" | "no-students" | "duplicates" | "students" | "empty";
+
+const FILTERS: { value: ClassFilter; label: string }[] = [
+  { value: "all", label: "All classes" },
+  { value: "with-students", label: "With students" },
+  { value: "no-students", label: "Empty (no students)" },
+  { value: "duplicates", label: "Duplicates" },
+  { value: "students", label: "Added by students" },
+  { value: "empty", label: "No notes yet" },
+];
 
 type ClassForm = {
   classId: string;
@@ -42,7 +55,10 @@ type ClassForm = {
   term: string;
 };
 
-/** Admin portal: every class in the catalogue (edit, delete, bulk delete with undo). */
+/**
+ * Admin portal: every class in the catalogue (edit, delete, bulk delete with undo), the
+ * students in each class, and duplicate classes with dropping of empty copies.
+ */
 export function AdminClassesSection() {
   const queryClient = useQueryClient();
   const [editTarget, setEditTarget] = useState<ClassForm | null>(null);
@@ -51,7 +67,8 @@ export function AdminClassesSection() {
   >(null);
   const [selectedClasses, setSelectedClasses] = useState<Set<string>>(new Set());
   const [classSearch, setClassSearch] = useState("");
-  const [classFilter, setClassFilter] = useState<"all" | "students" | "empty">("all");
+  const [classFilter, setClassFilter] = useState<ClassFilter>("all");
+  const [rosterTarget, setRosterTarget] = useState<RosterTarget | null>(null);
   const fetchOverview = useServerFn(getAdminOverview);
   const removeClasses = useServerFn(deleteClasses);
   const bringBackClasses = useServerFn(restoreClasses);
@@ -69,6 +86,7 @@ export function AdminClassesSection() {
       toast.success("Class details updated");
       setEditTarget(null);
       queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-class-duplicates"] });
       queryClient.invalidateQueries({ queryKey: ["classes"] });
     },
     onError: (e: Error) => adminErrorToast(e, "That didn't work. Please try again."),
@@ -82,6 +100,7 @@ export function AdminClassesSection() {
       setSelectedClasses(new Set());
       const refresh = () => {
         queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+        queryClient.invalidateQueries({ queryKey: ["admin-class-duplicates"] });
         queryClient.invalidateQueries({ queryKey: ["admin-deleted-classes"] });
         queryClient.invalidateQueries({ queryKey: ["admin-audit-log"] });
         queryClient.invalidateQueries({ queryKey: ["classes"] });
@@ -114,6 +133,8 @@ export function AdminClassesSection() {
     const q = classSearch.trim().toLowerCase();
     if (q && !`${c.subject} ${c.code} ${c.professor} ${c.term ?? ""}`.toLowerCase().includes(q))
       return false;
+    if (classFilter === "with-students" && c.enrolled === 0) return false;
+    if (classFilter === "no-students" && c.enrolled > 0) return false;
     if (classFilter === "students" && c.created_by_admin) return false;
     if (classFilter === "empty" && c.notes_count > 0) return false;
     return true;
@@ -128,13 +149,13 @@ export function AdminClassesSection() {
               Classes
             </h2>
             <p className="text-sm text-muted-foreground">
-              Every class in the catalogue, including ones students added. Edit details or delete
-              classes added by mistake.
+              Every class in the catalogue, including ones students added. See who is enrolled, edit
+              details, or delete classes added by mistake and drop empty duplicates.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <Input
-              className="w-56"
+              className="min-w-0 flex-1 sm:w-56 sm:flex-none"
               placeholder="Search subject, code, professor"
               aria-label="Search classes"
               value={classSearch}
@@ -142,18 +163,28 @@ export function AdminClassesSection() {
             />
             <select
               aria-label="Filter classes"
+              data-testid="class-filter"
               className="h-9 rounded-md border border-input bg-background px-2 text-sm"
               value={classFilter}
-              onChange={(e) => setClassFilter(e.target.value as "all" | "students" | "empty")}
+              onChange={(e) => {
+                setClassFilter(e.target.value as ClassFilter);
+                setSelectedClasses(new Set());
+              }}
             >
-              <option value="all">All classes</option>
-              <option value="students">Added by students</option>
-              <option value="empty">No notes yet</option>
+              {FILTERS.map((f) => (
+                <option key={f.value} value={f.value}>
+                  {f.label}
+                </option>
+              ))}
             </select>
           </div>
         </div>
 
-        {selectedClasses.size > 0 && (
+        {classFilter === "duplicates" && (
+          <ClassDuplicatesView search={classSearch} onOpenRoster={setRosterTarget} />
+        )}
+
+        {classFilter !== "duplicates" && selectedClasses.size > 0 && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-2 text-sm">
             <span>
               {selectedClasses.size} class{selectedClasses.size === 1 ? "" : "es"} selected
@@ -183,7 +214,7 @@ export function AdminClassesSection() {
           </div>
         )}
 
-        <div className="mt-4 grid gap-3">
+        <div className={classFilter === "duplicates" ? "hidden" : "mt-4 grid gap-3"}>
           {visibleClasses.length > 0 && (
             <label className="flex items-center gap-3 px-1 text-xs text-muted-foreground">
               <Checkbox
@@ -232,7 +263,25 @@ export function AdminClassesSection() {
                 </p>
               </div>
               <div className="col-span-3 text-sm text-muted-foreground md:col-span-1 md:text-right">
-                {c.enrolled} enrolled · {c.notes_count} notes
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mb-1 h-7 px-2 text-xs"
+                  data-testid="class-students"
+                  aria-label={`Students (${c.enrolled}) in ${c.subject}`}
+                  onClick={() =>
+                    setRosterTarget({
+                      id: c.id,
+                      subject: c.subject,
+                      code: c.code,
+                      enrolled: c.enrolled,
+                    })
+                  }
+                >
+                  <Users className="mr-1 h-3.5 w-3.5" />
+                  Students ({c.enrolled})
+                </Button>
+                <span className="ml-2 md:ml-0 md:block">{c.notes_count} notes</span>
                 <span className="block text-xs">
                   {c.last_note_at
                     ? `Last note ${new Date(c.last_note_at).toLocaleDateString()}`
@@ -282,6 +331,8 @@ export function AdminClassesSection() {
           )}
         </div>
       </section>
+
+      <ClassRosterPanel target={rosterTarget} onClose={() => setRosterTarget(null)} />
 
       <Dialog open={Boolean(editTarget)} onOpenChange={(open) => !open && setEditTarget(null)}>
         <DialogContent>
