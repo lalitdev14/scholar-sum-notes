@@ -287,6 +287,38 @@ export type Database = {
           },
         ]
       }
+      class_completion: {
+        Row: {
+          class_id: string
+          completed_on: string
+          created_at: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          class_id: string
+          completed_on: string
+          created_at?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          class_id?: string
+          completed_on?: string
+          created_at?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_completion_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       class_sections: {
         Row: {
           class_id: string
@@ -895,6 +927,59 @@ export type Database = {
           primary_color?: string
         }
         Relationships: []
+      }
+      university_calendar_events: {
+        Row: {
+          created_at: string
+          end_date: string | null
+          follows_weekday: number | null
+          id: string
+          kind: string
+          label: string
+          source_url: string | null
+          start_date: string
+          term: string
+          university_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          end_date?: string | null
+          follows_weekday?: number | null
+          id?: string
+          kind: string
+          label?: string
+          source_url?: string | null
+          start_date: string
+          term: string
+          university_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          end_date?: string | null
+          follows_weekday?: number | null
+          id?: string
+          kind?: string
+          label?: string
+          source_url?: string | null
+          start_date?: string
+          term?: string
+          university_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "university_calendar_events_university_id_fkey"
+            columns: ["university_id"]
+            isOneToOne: false
+            referencedRelation: "universities"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {

@@ -1,0 +1,148 @@
+PostgreSQL: PostgreSQL 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+Date: 2026-12-22T18:02:21Z
+Database: throwaway local cluster (unix socket, port 54329) with a minimal stub of Supabase's auth/storage schemas and the anon/authenticated/service_role roles. Never the live DB.
+
+=== Apply all migrations in filename order
+[t1] applied 47 earlier migrations: OK
+[t1] run 1: applied 20261222120000_university_academic_calendar.sql: OK
+[t1] run 1: applied 20261222120100_seed_nyu_academic_calendar.sql: OK
+[t1] run 2: applied 20261222120000_university_academic_calendar.sql: OK
+[t1] run 2: applied 20261222120100_seed_nyu_academic_calendar.sql: OK
+
+== AC-1: tables, RLS, grants
+                 expect                  
+-----------------------------------------
+ PASS calendar table RLS enabled -> true
+
+                  expect                   
+-------------------------------------------
+ PASS completion table RLS enabled -> true
+
+                        expect                        
+------------------------------------------------------
+ PASS calendar policies = 1 (SELECT only) -> 1 SELECT
+
+                          expect                           
+-----------------------------------------------------------
+ PASS authenticated has only SELECT on calendar -> checked
+
+                     expect                     
+------------------------------------------------
+ PASS anon has no access to calendar -> checked
+
+                      expect                       
+---------------------------------------------------
+ PASS anon has no access to completions -> checked
+
+== AC-2: NYU seed
+              expect              
+----------------------------------
+ PASS one NYU university row -> 1
+
+                         expect                         
+--------------------------------------------------------
+ PASS 15 NYU events (Fall 2026 8 + Spring 2027 7) -> 15
+
+                   expect                   
+--------------------------------------------
+ PASS every row has source_url -> 0 without
+
+                        expect                         
+-------------------------------------------------------
+ PASS Fall 2026 classes_end = 2026-12-14 -> 2026-12-14
+
+                             expect                             
+----------------------------------------------------------------
+ PASS Thanksgiving range 11-26..11-27 -> 2026-11-26..2026-11-27
+
+                                expect                                 
+-----------------------------------------------------------------------
+ PASS Legislative days follow Monday (0) -> 2026-10-14=0, 2027-02-16=0
+
+-- all seeded rows
+    term     |      kind      | start_date |  end_date  | fw |                             label                             
+-------------+----------------+------------+------------+----+---------------------------------------------------------------
+ Fall 2026   | term_start     | 2026-09-02 |            |    | Fall semester classes begin
+ Fall 2026   | holiday        | 2026-09-07 |            |    | Labor Day - No classes scheduled
+ Fall 2026   | no_classes     | 2026-10-12 |            |    | Fall Break - No classes scheduled
+ Fall 2026   | classes_follow | 2026-10-14 |            |  0 | Legislative Day - Classes meet according to a Monday schedule
+ Fall 2026   | holiday        | 2026-11-26 | 2026-11-27 |    | Thanksgiving Recess - No classes scheduled
+ Fall 2026   | classes_end    | 2026-12-14 |            |    | Fall semester classes end
+ Fall 2026   | finals_start   | 2026-12-16 |            |    | Final exam period begins (December 16-22, 2026)
+ Fall 2026   | finals_end     | 2026-12-22 |            |    | Final exam period ends (December 16-22, 2026)
+ Spring 2027 | term_start     | 2027-01-19 |            |    | Spring semester classes begin
+ Spring 2027 | holiday        | 2027-02-15 |            |    | Presidents Day - No classes scheduled
+ Spring 2027 | classes_follow | 2027-02-16 |            |  0 | Legislative Day - Classes meet according to a Monday schedule
+ Spring 2027 | no_classes     | 2027-03-15 | 2027-03-19 |    | Spring Break - No classes scheduled
+ Spring 2027 | classes_end    | 2027-05-04 |            |    | Spring semester classes end
+ Spring 2027 | finals_start   | 2027-05-06 |            |    | Final exam period begins (May 6-12, 2027)
+ Spring 2027 | finals_end     | 2027-05-12 |            |    | Final exam period ends (May 6-12, 2027)
+
+== AC-1: calendar reads/writes as a signed-in student
+              set_config              
+--------------------------------------
+ 11111111-1111-1111-1111-111111111111
+
+              expect               
+-----------------------------------
+ PASS student reads calendar -> 15
+
+psql:/tmp/claude-0/s/635946398046/scratchpad/pg/checks.sql:70: NOTICE:  PASS student insert refused -> permission denied for table university_calendar_events
+psql:/tmp/claude-0/s/635946398046/scratchpad/pg/checks.sql:70: NOTICE:  PASS student update refused -> permission denied for table university_calendar_events
+psql:/tmp/claude-0/s/635946398046/scratchpad/pg/checks.sql:70: NOTICE:  PASS student delete refused -> permission denied for table university_calendar_events
+psql:/tmp/claude-0/s/635946398046/scratchpad/pg/checks.sql:77: NOTICE:  PASS anon read refused -> permission denied for table university_calendar_events
+== AC-1/AC-6: completions are own rows only
+              set_config              
+--------------------------------------
+ 11111111-1111-1111-1111-111111111111
+
+                expect                
+--------------------------------------
+ PASS student 1 marks class done -> 1
+
+                  expect                   
+-------------------------------------------
+ PASS student 1 changes date -> 2026-12-20
+
+psql:/tmp/claude-0/s/635946398046/scratchpad/pg/checks.sql:93: NOTICE:  PASS insert for another student refused -> new row violates row-level security policy for table "class_completion"
+              set_config              
+--------------------------------------
+ 22222222-2222-2222-2222-222222222222
+
+                     expect                      
+-------------------------------------------------
+ PASS student 2 sees none of student 1 rows -> 0
+
+psql:/tmp/claude-0/s/635946398046/scratchpad/pg/checks.sql:101: NOTICE:  PASS not-enrolled student insert refused -> new row violates row-level security policy for table "class_completion"
+                           expect                           
+------------------------------------------------------------
+ PASS student 2 update/delete touched nothing -> 2026-12-20
+
+              set_config              
+--------------------------------------
+ 11111111-1111-1111-1111-111111111111
+
+              expect               
+-----------------------------------
+ PASS student 1 undo (delete) -> 0
+
+                   expect                    
+---------------------------------------------
+ PASS unenrolling removes the done date -> 0
+
+== Constraints (service role)
+psql:/tmp/claude-0/s/635946398046/scratchpad/pg/checks.sql:123: NOTICE:  PASS classes_follow without weekday refused
+psql:/tmp/claude-0/s/635946398046/scratchpad/pg/checks.sql:129: NOTICE:  PASS end before start refused
+psql:/tmp/claude-0/s/635946398046/scratchpad/pg/checks.sql:135: NOTICE:  PASS unknown kind refused
+                       expect                       
+----------------------------------------------------
+ PASS service role (admin server fn) can write -> 1
+
+
+=== Scenario t2: NYU already exists under another name ('NYU', nyu.edu); new migrations run twice
+[t2] run 1: applied 20261222120000_university_academic_calendar.sql: OK
+[t2] run 1: applied 20261222120100_seed_nyu_academic_calendar.sql: OK
+[t2] run 2: applied 20261222120000_university_academic_calendar.sql: OK
+[t2] run 2: applied 20261222120100_seed_nyu_academic_calendar.sql: OK
+PASS no second NYU row added -> 0 rows named New York University
+PASS 15 events attached to the existing NYU row -> 15

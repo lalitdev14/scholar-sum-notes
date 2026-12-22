@@ -1,17 +1,26 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useNow } from "@/hooks/use-now";
-import { CalendarClock } from "lucide-react";
+import { CalendarCheck2, CalendarClock, CheckCircle2, MoreHorizontal } from "lucide-react";
 import { SplitFlap } from "@/components/SplitFlap";
 import { useMySections } from "@/lib/class-sections";
 import { isManualSection, manualLabel } from "@/lib/manual-schedule";
 import { albertLabel, isAlbertSection, shortRoom } from "@/lib/albert-import";
 import { AlbertImportButton } from "@/components/AlbertImportDialog";
+import { MarkClassDoneDialog } from "@/components/ClassDoneDialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useAcademicCalendar, useMyCompletions } from "@/lib/academic-calendar-client";
 import {
   countdownParts,
   dayLabel,
   durationWords,
   findNextLecture,
   formatLectureTime,
+  NYU_TIME_ZONE,
   timeLeft,
   type ScheduledClass,
 } from "@/lib/next-lecture";
@@ -22,7 +31,9 @@ type Status = "loading" | "invite" | "none" | "later" | "soon" | "now";
  * Home page "Next lecture" card: counts down to the soonest lecture across the student's
  * classes with a saved NYU section (New York time). Always split-flap digits: HH:MM:SS within
  * 24 hours ("soon"), with a days group in front from 24 hours on ("later"); "happening now"
- * counts down to the end of the lecture.
+ * counts down to the end of the lecture. Uses the university's academic calendar (holidays,
+ * substitution days, last day of classes) and the student's own "class done" dates; when no
+ * lecture is left it shows "Semester's over" with a link to add next term's classes.
  */
 export function NextLectureCard({
   classes,
@@ -34,6 +45,9 @@ export function NextLectureCard({
 }) {
   const now = useNow();
   const { data: saved, isPending, isError } = useMySections();
+  const calendar = useAcademicCalendar();
+  const { data: completions } = useMyCompletions();
+  const [doneFor, setDoneFor] = useState<{ classId: string; subject: string } | null>(null);
 
   const items = useMemo<ScheduledClass[]>(() => {
     if (!saved) return [];
@@ -57,13 +71,16 @@ export function NextLectureCard({
               startDate: s.startDate,
               endDate: s.endDate,
               skipDates: s.skipDates,
+              term: s.term,
+              savedAt: s.updatedAt,
+              completedOn: completions?.[c.id] ?? null,
             },
           ]
         : [];
     });
-  }, [saved, classes]);
+  }, [saved, classes, completions]);
 
-  const next = now && items.length ? findNextLecture(items, now) : null;
+  const next = now && items.length ? findNextLecture(items, now, NYU_TIME_ZONE, calendar) : null;
 
   let status: Status;
   if (!now || (isPending && !isError)) status = "loading";
@@ -115,18 +132,54 @@ export function NextLectureCard({
           <CalendarClock className="h-4 w-4" style={{ color: accent }} aria-hidden="true" />
           Next lecture
         </h2>
-        {(status === "soon" || status === "now" || status === "later" || status === "none") && (
-          <button
-            type="button"
-            onClick={onSetSections}
-            className="shrink-0 text-xs font-medium text-home-label max-sm:-my-3 max-sm:inline-flex max-sm:min-h-10 max-sm:items-center max-sm:px-1 max-sm:text-sm underline-offset-4 hover:text-home-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-            style={{ outlineColor: accent }}
-            data-testid="next-lecture-change-sections"
-          >
-            Change sections
-          </button>
-        )}
+        <div className="flex shrink-0 items-center gap-1">
+          {(status === "soon" || status === "now" || status === "later" || status === "none") && (
+            <button
+              type="button"
+              onClick={onSetSections}
+              className="shrink-0 text-xs font-medium text-home-label max-sm:-my-3 max-sm:inline-flex max-sm:min-h-10 max-sm:items-center max-sm:px-1 max-sm:text-sm underline-offset-4 hover:text-home-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{ outlineColor: accent }}
+              data-testid="next-lecture-change-sections"
+            >
+              Change sections
+            </button>
+          )}
+          {(status === "soon" || status === "now" || status === "later") && next && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="grid h-8 w-8 place-items-center rounded-full text-home-label hover:bg-home-line/40 hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2 max-sm:-my-2 max-sm:h-10 max-sm:w-10"
+                  style={{ outlineColor: accent }}
+                  aria-label={`More options for ${next.item.name}`}
+                  data-testid="next-lecture-menu"
+                >
+                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onSelect={() =>
+                    setDoneFor({ classId: next.item.classId, subject: next.item.name })
+                  }
+                  data-testid="next-lecture-mark-done"
+                >
+                  <CheckCircle2 className="mr-2 h-4 w-4" aria-hidden="true" />
+                  This class is over for me
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
       </div>
+      {doneFor && (
+        <MarkClassDoneDialog
+          open={!!doneFor}
+          onOpenChange={(open) => !open && setDoneFor(null)}
+          classId={doneFor.classId}
+          subject={doneFor.subject}
+        />
+      )}
 
       {status === "loading" && (
         <p className="mt-3 h-[4.5rem] text-sm text-home-muted" aria-busy="true">
@@ -166,11 +219,33 @@ export function NextLectureCard({
 
       {status === "none" && (
         <div className="mt-3" data-testid="next-lecture-none">
-          <p className="text-lg font-semibold text-home-ink">No upcoming lectures</p>
-          <p className="mt-1 text-sm text-home-body">
-            Your sections have no more lectures this term. Pick next term's sections when you have
-            them.
+          <p
+            className="flex items-center gap-2 text-lg font-semibold text-home-ink"
+            data-testid="next-lecture-semester-over"
+          >
+            <CalendarCheck2
+              className="h-5 w-5 shrink-0"
+              style={{ color: accent }}
+              aria-hidden="true"
+            />
+            {items.length === 1
+              ? `Semester's over — no more classes for ${items[0]!.name}`
+              : "Semester's over"}
           </p>
+          <p className="mt-1 text-sm text-home-body">
+            {items.length === 1
+              ? "Enjoy the break. Add next term's classes when you have them and we'll count down again."
+              : "No upcoming lectures this term. Add next term's classes when you have them and we'll count down again."}
+          </p>
+          <button
+            type="button"
+            onClick={onSetSections}
+            className="mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2"
+            style={{ backgroundColor: fill, outlineColor: accent }}
+            data-testid="next-lecture-add-next-term"
+          >
+            Add next term's classes
+          </button>
         </div>
       )}
 

@@ -11,6 +11,7 @@ import {
   NYU_TIME_ZONE,
   type ScheduledClass,
 } from "@/lib/next-lecture";
+import type { AcademicCalendar } from "@/lib/academic-calendar";
 
 /** The last this many seconds of a class get the accent colour. */
 export const LAST_MINUTES_SECONDS = 5 * 60;
@@ -78,9 +79,10 @@ export function classTimerState(
   item: ScheduledClass | null,
   now: Date,
   tz = NYU_TIME_ZONE,
+  calendar?: AcademicCalendar | null,
 ): ClassTimerState {
   if (!item || !item.meetings.length) return { kind: "none" };
-  const next = findNextLecture([item], now, tz);
+  const next = findNextLecture([item], now, tz, calendar);
   if (!next) return { kind: "ended" };
   const { start, end } = next;
   if (next.status === "now") {
