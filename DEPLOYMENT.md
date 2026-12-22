@@ -92,6 +92,7 @@ Copy them from `.env.example`. Set each one for **Production, Preview and Develo
 | `SUPABASE_SERVICE_ROLE_KEY` | admin panel (user directory, roles, class management) |
 | `ADMIN_AUDIT_PEPPER` | admin portal: secret mixed into the IP and email hashes in the audit log and sign-in throttle (server-only, see 3e) |
 | one AI key (see below) | AI note summaries, handwriting transcription, slide overviews |
+| `TUTOR_AI_BASE_URL`, `TUTOR_AI_API_KEY`, `TUTOR_AI_MODEL` | Concept tutor chatbot LLM (optional, falls back to the AI key; see below) |
 | `VITE_VAPID_PUBLIC_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `REMINDERS_CRON_SECRET` | class push reminders (optional, see 3d) |
 
 ### AI key (pluggable)
@@ -105,6 +106,22 @@ Copy them from `.env.example`. Set each one for **Production, Preview and Develo
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Google AI | `gemini-3.8-flash` |
 
 Override the model anywhere with `AI_TEXT_MODEL`.
+
+### Concept tutor LLM (optional)
+
+The **Concept tutor** chatbot (class page and dashboard → "Ask the tutor") talks to any
+OpenAI-compatible chat endpoint (`/chat/completions` with streaming). Server-only — never `VITE_`:
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `TUTOR_AI_BASE_URL` | base URL of the endpoint, e.g. `https://api.example.com/v1` | — (use the AI key above) |
+| `TUTOR_AI_API_KEY` | its key, sent as `Authorization: Bearer …` (optional for keyless endpoints) | — |
+| `TUTOR_AI_MODEL` | model id | `gpt-4o-mini` (or the main provider's model) |
+
+Without `TUTOR_AI_BASE_URL` the tutor falls back to the AI key above (`TUTOR_AI_MODEL` still
+overrides the model). With nothing configured the panel says "The tutor isn't set up yet".
+Daily limits (Free 20, Pro 200 messages, UTC) are counted in `ai_usage` (feature `tutor`) by the
+server with `SUPABASE_SERVICE_ROLE_KEY`, which must be set. Redeploy after changing these.
 
 ### Lecture transcription (optional)
 

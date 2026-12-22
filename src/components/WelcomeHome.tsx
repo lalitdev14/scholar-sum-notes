@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BookPlus, LayoutGrid, Lock } from "lucide-react";
+import { ArrowRight, BookPlus, GraduationCap, LayoutGrid, Lock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SemesterSubjectsDialog } from "@/components/SemesterSubjectsDialog";
 import { NextLectureCard } from "@/components/NextLectureCard";
@@ -11,6 +11,7 @@ import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
 import { formatFullName } from "@/lib/format-name";
 import { isTourDoneOnDevice, startTour } from "@/components/GuidedTour";
 import { shouldAutoStartTour } from "@/lib/tour-steps";
+import { AskTutorButton } from "@/components/tutor/AskTutorButton";
 
 type Activity = "typed" | "handwriting" | "opened";
 const ACTIVITY_LABEL: Record<Activity, string> = {
@@ -194,23 +195,37 @@ export function WelcomeHome() {
                 })}
               </p>
               {userId && (
-                <button
-                  ref={subjectsButton}
-                  type="button"
-                  onClick={() => {
-                    setOpenedFromButton(true);
-                    setSubjectsOpen(true);
-                  }}
-                  aria-label="Update my subjects"
-                  title="Update my subjects"
-                  data-testid="update-subjects"
-                  data-tour="subjects"
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-home-chip-line bg-home-block px-2.5 py-1.5 max-sm:h-10 max-sm:min-w-10 max-sm:justify-center text-xs font-medium text-home-text transition hover:border-home-chip-line-hover hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2"
-                  style={{ outlineColor: accent }}
-                >
-                  <BookPlus className="h-4 w-4" style={{ color: accent }} aria-hidden="true" />
-                  <span className="hidden sm:inline">My subjects</span>
-                </button>
+                <span className="flex shrink-0 items-center gap-2">
+                  <AskTutorButton
+                    variant="ghost"
+                    className="h-auto rounded-full border border-home-chip-line bg-home-block px-2.5 py-1.5 text-xs font-medium text-home-text shadow-none hover:border-home-chip-line-hover hover:bg-home-block hover:text-home-ink max-sm:h-10"
+                    data-testid="home-ask-tutor"
+                  >
+                    <GraduationCap
+                      className="h-4 w-4"
+                      style={{ color: accent }}
+                      aria-hidden="true"
+                    />
+                    Ask the tutor
+                  </AskTutorButton>
+                  <button
+                    ref={subjectsButton}
+                    type="button"
+                    onClick={() => {
+                      setOpenedFromButton(true);
+                      setSubjectsOpen(true);
+                    }}
+                    aria-label="Update my subjects"
+                    title="Update my subjects"
+                    data-testid="update-subjects"
+                    data-tour="subjects"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-home-chip-line bg-home-block px-2.5 py-1.5 max-sm:h-10 max-sm:min-w-10 max-sm:justify-center text-xs font-medium text-home-text transition hover:border-home-chip-line-hover hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2"
+                    style={{ outlineColor: accent }}
+                  >
+                    <BookPlus className="h-4 w-4" style={{ color: accent }} aria-hidden="true" />
+                    <span className="hidden sm:inline">My subjects</span>
+                  </button>
+                </span>
               )}
             </div>
             <h1
