@@ -23,8 +23,9 @@ import {
 
 /**
  * Every admin server function goes through one gate (src/lib/admin-gate.server.ts): an admin
- * role, a two-factor (aal2) session within 12 hours of sign-in, and for sensitive actions a
- * TOTP code from the last 10 minutes (`{ stepUp: true }`). Loaded inside handlers so the
+ * role, a session within 12 hours of sign-in at the level the two-factor switch asks for (aal2
+ * when admin_security_settings.require_mfa is on, aal1 when off), and for sensitive actions a
+ * fresh TOTP code (on) or password (off) from the last 10 minutes (`{ stepUp: true }`). Loaded inside handlers so the
  * server-only module never reaches the browser bundle.
  */
 async function adminScope(context: unknown, options: GateOptions = {}) {
@@ -478,8 +479,9 @@ export const getUserDirectory = createServerFn({ method: "POST" })
 
 /**
  * Grants or removes a role through the database's admin_set_role function, called with the
- * admin's own token: it re-checks aal2, the fresh code, the super-admin and university rules,
- * and the user_roles trigger writes the audit row in the same transaction.
+ * admin's own token: it re-checks the assurance level and fresh code or password (by the
+ * two-factor switch), the super-admin and university rules, and the user_roles trigger
+ * writes the audit row in the same transaction.
  */
 export const setUserRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

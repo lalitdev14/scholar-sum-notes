@@ -131,6 +131,24 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_security_settings: {
+        Row: {
+          id: boolean
+          require_mfa: boolean
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          require_mfa?: boolean
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          require_mfa?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       ai_usage: {
         Row: {
           count: number
