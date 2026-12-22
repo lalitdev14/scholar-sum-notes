@@ -13,6 +13,9 @@
  *    `TUTOR_ENABLED` kill switch, per-minute burst limit (in memory per instance), site-wide
  *    daily token budget (cached ≤ 60 s), daily token budget per user in `ai_usage` feature
  *    `tutor_tokens`, output cap per level and server-side history / notes caps.
+ *  - Admin settings (REQ-2026-12-22-tutor-settings-in-admin-panel): `resolveTutorConfig()` in
+ *    `src/lib/tutor-settings.server.ts` gives the effective limits (setting > env > default),
+ *    global on/off, prompt additions, blocked topics and per-class settings (cached ≤ 60 s).
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -40,17 +43,23 @@ import {
   type ReportedUsage,
   type TutorCostConfig,
 } from "@/lib/tutor-cost";
+import { resolveTutorConfig, type TutorRuntimeConfig } from "@/lib/tutor-settings.server";
 import {
+  TUTOR_BLOCKED_TOPIC,
+  TUTOR_CLASS_DISABLED,
   TUTOR_NOTES_MAX_CHARS,
   TUTOR_NOT_CONFIGURED,
   TUTOR_USAGE_FEATURE,
   buildTutorSystemPrompt,
+  matchBlockedTopic,
   trimNotesExcerpt,
   tutorLimitDecision,
   tutorLimitMessage,
   utcDay,
   validateTutorRequest,
   type TutorErrorCode,
+  type TutorLevel,
+  type TutorMessage,
   type TutorPlan,
   type TutorRequest,
 } from "@/lib/tutor";
@@ -88,6 +97,8 @@ export type TutorAuth = {
   supabase: Db;
   userId: string;
   meta: Record<string, unknown>;
+  /** The verified token's claims (the admin preview passes them to the admin gate). */
+  claims: Record<string, unknown>;
 };
 
 /**
@@ -114,7 +125,7 @@ export async function authenticateTutorRequest(request: Request): Promise<TutorA
     const sub = data?.claims?.sub;
     if (error || !sub) return null;
     const meta = (data.claims["user_metadata"] ?? {}) as Record<string, unknown>;
-    return { supabase, userId: sub, meta };
+    return { supabase, userId: sub, meta, claims: data.claims as Record<string, unknown> };
   } catch {
     return null;
   }
@@ -133,7 +144,10 @@ async function adminDb(): Promise<Db> {
   return supabaseAdmin;
 }
 
-/** The cost guard settings, read from server env on each request (cheap, no restart needed). */
+/**
+ * The cost guard settings from server env only (cheap, no DB): used for the env kill switch
+ * before anything else. Everything else uses `resolveTutorConfig()` (admin settings first).
+ */
 export function tutorCostConfig(): TutorCostConfig {
   return parseTutorCostConfig(process.env);
 }
@@ -196,16 +210,22 @@ export async function addUsage(
   throw new Error("Usage counter busy");
 }
 
-/** Counts one tutor message if today's message limit allows it. */
-export async function chargeTutorMessage(admin: Db, userId: string, plan: TutorPlan) {
+/** Counts one tutor message if today's message limit allows it (`allowed` = it was counted). */
+export async function chargeTutorMessage(
+  admin: Db,
+  userId: string,
+  plan: TutorPlan,
+  limits: TutorCostConfig["dailyMessages"] = parseTutorCostConfig({}).dailyMessages,
+) {
   const r = await addUsage(admin, {
     userId,
     feature: TUTOR_USAGE_FEATURE,
     day: utcDay(),
     delta: 1,
-    allow: (c) => tutorLimitDecision(plan, c).allowed,
+    allow: (c) => tutorLimitDecision(plan, c, limits).allowed,
   });
-  return tutorLimitDecision(plan, r.after);
+  // Allowed = this message was counted (the limit check runs on the value before it).
+  return { ...tutorLimitDecision(plan, r.after, limits), allowed: r.applied };
 }
 
 /** Gives back a message that got no answer at all (the provider failed before any text). */
@@ -317,7 +337,7 @@ export async function tutorUsageToday(
   admin: Db,
   members: Set<string> | null,
 ): Promise<TutorUsageToday> {
-  const config = tutorCostConfig();
+  const config = (await resolveTutorConfig()).cost;
   const day = utcDay();
   const [tokenRows, messageRows] = await Promise.all([
     usageRowsForDay(admin, TUTOR_TOKENS_FEATURE, day),
@@ -444,17 +464,54 @@ export async function notesExcerptFor(
 
 /* ---------- handlers ---------- */
 
+/** The system prompt for a class (or General) with the admin settings applied. */
+export function tutorSystemPromptFor(input: {
+  runtime: Pick<
+    TutorRuntimeConfig,
+    "globalInstructions" | "blockedTopics" | "strictness" | "klass"
+  >;
+  klass: ClassContext | null;
+  level: TutorLevel;
+  notesExcerpt?: string;
+  fallbackSchool?: string | null;
+}): string {
+  const { runtime, klass } = input;
+  return buildTutorSystemPrompt({
+    subject: klass?.subject ?? null,
+    code: klass?.code ?? null,
+    school: klass?.school ?? input.fallbackSchool ?? null,
+    level: input.level,
+    notesExcerpt: input.notesExcerpt ?? "",
+    strictness: runtime.strictness,
+    globalInstructions: runtime.globalInstructions,
+    blockedTopics: runtime.blockedTopics,
+    subjectContext: klass ? (runtime.klass?.subjectContext ?? "") : "",
+    classRules: klass ? (runtime.klass?.extraRules ?? "") : "",
+  });
+}
+
+/** Class subject/code/school for a prompt, read with the service role (admin preview). */
+export async function classContextForAdmin(classId: string): Promise<ClassContext | null> {
+  return classContext(await adminDb(), classId, {});
+}
+
 /**
  * GET: is the tutor on and set up, and what's left today (messages, tokens, and the
- * "answers left" figure the panel shows).
+ * "answers left" figure the panel shows). `?classId=` also reports whether that class's tutor
+ * is turned off.
  */
 export async function handleTutorStatus(request: Request): Promise<Response> {
   const auth = await authenticateTutorRequest(request);
   if (!auth) return tutorError("unauthorized", "Sign in to use the tutor.", 401);
-  const config = tutorCostConfig();
   const { isTutorConfigured } = await import("@/lib/ai-gateway.server");
   const configured = isTutorConfigured();
+  if (!tutorCostConfig().enabled) return tutorJson({ configured, enabled: false });
+  const rawClass = new URL(request.url).searchParams.get("classId");
+  const classId = rawClass && /^[0-9a-f-]{36}$/i.test(rawClass) ? rawClass : null;
+  const runtime = await resolveTutorConfig({ classId });
+  const config = runtime.cost;
   if (!config.enabled) return tutorJson({ configured, enabled: false });
+  const classDisabled = runtime.klass?.enabled === false;
   try {
     const plan = await studentPlan(auth.supabase, auth.userId);
     const admin = await adminDb();
@@ -463,7 +520,7 @@ export async function handleTutorStatus(request: Request): Promise<Response> {
       usageRow(admin, auth.userId, TUTOR_USAGE_FEATURE, day),
       usageRow(admin, auth.userId, TUTOR_TOKENS_FEATURE, day),
     ]);
-    const m = tutorLimitDecision(plan, messages.count);
+    const m = tutorLimitDecision(plan, messages.count, config.dailyMessages);
     const t = tutorTokenDecision(config, plan, tokens.count);
     let resting = false;
     if (config.globalDailyTokens !== null) {
@@ -472,6 +529,7 @@ export async function handleTutorStatus(request: Request): Promise<Response> {
     return tutorJson({
       configured,
       enabled: true,
+      ...(classDisabled ? { classDisabled: true } : {}),
       plan,
       limit: m.limit,
       remaining: m.remaining,
@@ -487,7 +545,11 @@ export async function handleTutorStatus(request: Request): Promise<Response> {
       resting,
     });
   } catch {
-    return tutorJson({ configured, enabled: true });
+    return tutorJson({
+      configured,
+      enabled: true,
+      ...(classDisabled ? { classDisabled: true } : {}),
+    });
   }
 }
 
@@ -506,37 +568,51 @@ function providerError(err: unknown): { code: TutorErrorCode; error: string; sta
   return { code: "failed", error: "The tutor couldn't answer. Please try again.", status: 502 };
 }
 
+async function readJsonBody(request: Request): Promise<{ ok: true; body: unknown } | Response> {
+  try {
+    const text = await request.text();
+    if (text.length > 200_000) return tutorError("invalid", "Invalid request.", 413);
+    return { ok: true, body: JSON.parse(text) };
+  } catch {
+    return tutorError("invalid", "Invalid request.", 400);
+  }
+}
+
 /**
- * POST: validates, applies the cost guard (kill switch, burst limit, site-wide budget, daily
- * messages, daily tokens), then streams the answer as plain text with the level's output cap.
- * Tokens are held before the call and corrected to the provider's reported usage (or an
- * estimate) when the answer finishes, is stopped, or fails.
+ * POST: validates, applies the admin settings (global on/off, class on/off, blocked topics)
+ * and the cost guard (kill switch, burst limit, site-wide budget, daily messages, daily
+ * tokens), then streams the answer as plain text with the level's output cap.
  */
 export async function handleTutorChat(request: Request): Promise<Response> {
-  const config = tutorCostConfig();
-  // Kill switch first: no auth, no DB and no model call while the tutor is off.
-  if (!config.enabled) return tutorError("disabled", TUTOR_DISABLED, 503);
+  // Env kill switch first: no auth, no DB and no model call while the tutor is off.
+  if (!tutorCostConfig().enabled) return tutorError("disabled", TUTOR_DISABLED, 503);
 
   const auth = await authenticateTutorRequest(request);
   if (!auth) return tutorError("unauthorized", "Sign in to use the tutor.", 401);
 
-  let body: unknown;
-  try {
-    const text = await request.text();
-    if (text.length > 200_000) return tutorError("invalid", "Invalid request.", 413);
-    body = JSON.parse(text);
-  } catch {
-    return tutorError("invalid", "Invalid request.", 400);
-  }
-  const valid = validateTutorRequest(body);
+  const parsed = await readJsonBody(request);
+  if (parsed instanceof Response) return parsed;
+  const valid = validateTutorRequest(parsed.body);
   if (!valid.ok) return tutorError(valid.code, valid.error, valid.code === "too_long" ? 413 : 400);
   const req: TutorRequest = valid.value;
+
+  // Admin settings (cached ≤ 60 s): global off, class off and blocked topics never call the model.
+  const runtime = await resolveTutorConfig({ classId: req.classId });
+  if (!runtime.cost.enabled) return tutorError("disabled", TUTOR_DISABLED, 503);
+  if (runtime.klass && !runtime.klass.enabled) {
+    return tutorError("class_disabled", TUTOR_CLASS_DISABLED, 403);
+  }
+  const question = req.messages[req.messages.length - 1]!.content;
+  if (matchBlockedTopic(question, runtime.blockedTopics)) {
+    return tutorError("blocked", TUTOR_BLOCKED_TOPIC, 422);
+  }
 
   const { resolveTutorModel } = await import("@/lib/ai-gateway.server");
   const model = resolveTutorModel();
   if (!model) return tutorError("not_configured", TUTOR_NOT_CONFIGURED, 503);
 
   const { supabase, userId, meta } = auth;
+  const config = runtime.cost;
 
   const slot = burst.take(userId, config.perMinute);
   if (!slot.allowed) {
@@ -561,17 +637,46 @@ export async function handleTutorChat(request: Request): Promise<Response> {
       console.error("[tutor] notes", err instanceof Error ? err.message : err);
     }
   }
-  const system = buildTutorSystemPrompt({
-    subject: klass?.subject ?? null,
-    code: klass?.code ?? null,
-    school:
-      klass?.school ??
-      (typeof meta["nyu_program"] === "string" ? `program: ${meta["nyu_program"]}` : null),
+  const system = tutorSystemPromptFor({
+    runtime,
+    klass,
     level: req.level,
     notesExcerpt,
+    fallbackSchool:
+      typeof meta["nyu_program"] === "string" ? `program: ${meta["nyu_program"]}` : null,
   });
+  return streamTutorAnswer({
+    request,
+    supabase,
+    userId,
+    config,
+    system,
+    messages,
+    level: req.level,
+  });
+}
+
+/**
+ * Charges the user's daily messages and tokens (and the site-wide budget), then streams the
+ * model's answer. Shared by the student chat and the admin preview, so a preview run counts
+ * toward the admin's own usage exactly like a student question.
+ */
+async function streamTutorAnswer(input: {
+  request: Request;
+  supabase: Db;
+  userId: string;
+  config: TutorCostConfig;
+  system: string;
+  messages: TutorMessage[];
+  level: TutorLevel;
+}): Promise<Response> {
+  const { request, supabase, userId, config, system, messages } = input;
+  const { resolveTutorModel } = await import("@/lib/ai-gateway.server");
+  const model = resolveTutorModel();
+  if (!model) return tutorError("not_configured", TUTOR_NOT_CONFIGURED, 503);
+
   const promptChars = system.length + historyChars(messages);
-  const maxOutputTokens = config.maxOutputTokens[req.level];
+  const maxOutputTokens = config.maxOutputTokens[input.level];
   const reservation = tokenReservation(promptChars, maxOutputTokens);
 
   const day = utcDay();
@@ -583,8 +688,10 @@ export async function handleTutorChat(request: Request): Promise<Response> {
       if (!g.allowed) return tutorError("resting", TUTOR_RESTING, 503);
     }
     const plan = await studentPlan(supabase, userId);
-    const decision = await chargeTutorMessage(admin, userId, plan);
-    if (!decision.allowed) return tutorError("limit", tutorLimitMessage(plan), 429);
+    const decision = await chargeTutorMessage(admin, userId, plan, config.dailyMessages);
+    if (!decision.allowed) {
+      return tutorError("limit", tutorLimitMessage(plan, config.dailyMessages), 429);
+    }
     const tokens = await reserveTutorTokens(admin, config, { userId, plan, day, reservation });
     if (!tokens.applied) {
       await refundTutorMessage(userId, day);
@@ -714,5 +821,99 @@ export async function handleTutorChat(request: Request): Promise<Response> {
       "Cache-Control": "no-store",
       "X-Accel-Buffering": "no",
     },
+  });
+}
+
+/* ---------- admin preview ---------- */
+
+/** What the admin preview runs: a class (or General), a level and one test question. */
+export type TutorPreviewInput = {
+  classId: string | null;
+  level: TutorLevel;
+  question: string;
+};
+
+/**
+ * The exact prompt a student would get for this class, level and question (without their
+ * own notes), plus whether the question or the class would be refused before any model call.
+ * Uses fresh settings so a save shows at once.
+ */
+export async function buildTutorPreview(input: TutorPreviewInput) {
+  const runtime = await resolveTutorConfig({ classId: input.classId, fresh: true });
+  let klass: ClassContext | null = null;
+  if (input.classId) {
+    klass = await classContextForAdmin(input.classId);
+    if (!klass) throw new Error("Class not found.");
+  }
+  const system = tutorSystemPromptFor({ runtime, klass, level: input.level });
+  const blockedTopic = input.question.trim()
+    ? matchBlockedTopic(input.question, runtime.blockedTopics)
+    : null;
+  return {
+    runtime,
+    klass,
+    system,
+    maxOutputTokens: runtime.cost.maxOutputTokens[input.level],
+    enabled: runtime.cost.enabled,
+    classEnabled: runtime.klass?.enabled !== false,
+    blockedTopic,
+  };
+}
+
+/**
+ * POST `/api/admin/tutor-preview`: an admin (through the admin gate) runs a test question with
+ * the current settings. Refusals (tutor off, class off, blocked topic) come back exactly as a
+ * student would get them; otherwise the answer streams and counts toward the admin's usage.
+ */
+export async function handleTutorPreview(request: Request): Promise<Response> {
+  const auth = await authenticateTutorRequest(request);
+  if (!auth) return tutorError("unauthorized", "Sign in to use the tutor.", 401);
+  let scope: { universityId: string | null };
+  try {
+    const gate = await import("@/lib/admin-gate.server");
+    scope = await gate.adminScope({
+      supabase: auth.supabase,
+      userId: auth.userId,
+      claims: auth.claims as never,
+    });
+  } catch (err) {
+    return tutorError("unauthorized", err instanceof Error ? err.message : "Admins only.", 403);
+  }
+  const parsed = await readJsonBody(request);
+  if (parsed instanceof Response) return parsed;
+  const { TutorPreviewRequestSchema } = await import("@/lib/tutor-settings");
+  const body = TutorPreviewRequestSchema.safeParse(parsed.body);
+  if (!body.success) return tutorError("invalid", "Invalid request.", 400);
+  const input = body.data;
+  if (input.classId && scope.universityId) {
+    const { data } = await (
+      await adminDb()
+    )
+      .from("classes")
+      .select("university_id")
+      .eq("id", input.classId)
+      .maybeSingle();
+    if (data?.university_id && data.university_id !== scope.universityId) {
+      return tutorError("invalid", "This class belongs to another university.", 403);
+    }
+  }
+  if (!tutorCostConfig().enabled) return tutorError("disabled", TUTOR_DISABLED, 503);
+  let preview: Awaited<ReturnType<typeof buildTutorPreview>>;
+  try {
+    preview = await buildTutorPreview(input);
+  } catch {
+    return tutorError("invalid", "That class wasn't found.", 404);
+  }
+  if (!preview.enabled) return tutorError("disabled", TUTOR_DISABLED, 503);
+  if (!preview.classEnabled) return tutorError("class_disabled", TUTOR_CLASS_DISABLED, 403);
+  if (preview.blockedTopic) return tutorError("blocked", TUTOR_BLOCKED_TOPIC, 422);
+  return streamTutorAnswer({
+    request,
+    supabase: auth.supabase,
+    userId: auth.userId,
+    config: preview.runtime.cost,
+    system: preview.system,
+    messages: [{ role: "user", content: input.question.trim() }],
+    level: input.level,
   });
 }

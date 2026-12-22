@@ -33,6 +33,7 @@ describe("env parsing", () => {
       historyAnswerMaxChars: 1500,
       notesMaxChars: 4000,
       dailyTokens: { free: 40_000, pro: 300_000 },
+      dailyMessages: { free: 20, pro: 200 },
       minTokensLeft: 500,
       perMinute: 5,
       globalDailyTokens: null,

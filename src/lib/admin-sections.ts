@@ -8,6 +8,7 @@ export const ADMIN_SECTIONS = [
   { id: "subjects", label: "Upload subjects" },
   { id: "registration", label: "Who can sign up" },
   { id: "plans", label: "Pro plans" },
+  { id: "tutor", label: "Concept tutor" },
   { id: "announcements", label: "Announcements" },
   { id: "messages", label: "Contact messages" },
   { id: "deleted", label: "Recently deleted" },

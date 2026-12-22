@@ -47,10 +47,13 @@ export type TutorStatus = {
   answersLeft?: number;
   /** The site-wide daily budget is used up. */
   resting?: boolean;
+  /** An admin turned the tutor off for the class asked about. */
+  classDisabled?: boolean;
 };
 
-export async function fetchTutorStatus(): Promise<TutorStatus> {
-  const res = await fetch(TUTOR_ENDPOINT, { headers: await authHeaders() });
+export async function fetchTutorStatus(classId?: string | null): Promise<TutorStatus> {
+  const url = classId ? `${TUTOR_ENDPOINT}?classId=${encodeURIComponent(classId)}` : TUTOR_ENDPOINT;
+  const res = await fetch(url, { headers: await authHeaders() });
   if (!res.ok) throw new TutorRequestError("failed", "Could not reach the tutor.");
   return (await res.json()) as TutorStatus;
 }
@@ -93,6 +96,15 @@ export async function askTutor({
     if (signal.aborted) throw err;
     throw new TutorRequestError("network", "Couldn't reach the tutor. Check your connection.");
   }
+  return readTutorResponse(res, signal, onText);
+}
+
+/** Reads a tutor reply: a `{ code, error }` refusal, or the streamed answer and its trailer. */
+async function readTutorResponse(
+  res: Response,
+  signal: AbortSignal,
+  onText: (chunk: string) => void,
+): Promise<TutorTrailer> {
   if (!res.ok || !res.body) {
     let body: { code?: TutorErrorCode; error?: string } = {};
     try {
@@ -132,6 +144,33 @@ export async function askTutor({
     if (signal.aborted) throw err;
     throw new TutorRequestError("failed", "The answer was cut off. Please try again.");
   }
+}
+
+/** Admin preview: runs one test question with the current settings (admin gate on the server). */
+export async function askTutorPreview(input: {
+  classId: string | null;
+  level: TutorLevel;
+  question: string;
+  signal: AbortSignal;
+  onText: (chunk: string) => void;
+}): Promise<TutorTrailer> {
+  let res: Response;
+  try {
+    res = await fetch("/api/admin/tutor-preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+      body: JSON.stringify({
+        classId: input.classId,
+        level: input.level,
+        question: input.question,
+      }),
+      signal: input.signal,
+    });
+  } catch (err) {
+    if (input.signal.aborted) throw err;
+    throw new TutorRequestError("network", "Couldn't reach the tutor. Check your connection.");
+  }
+  return readTutorResponse(res, input.signal, input.onText);
 }
 
 /* ---------- on-device history ---------- */
