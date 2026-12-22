@@ -11,8 +11,11 @@ export const TUTOR_MAX_MESSAGE_CHARS = 2000;
 export const TUTOR_MAX_TURNS = 12;
 /** Longest earlier tutor answer sent back as context (characters). */
 export const TUTOR_MAX_ANSWER_CHARS = 12_000;
-/** Longest excerpt of the student's own notes added to the prompt (characters). */
-export const TUTOR_NOTES_MAX_CHARS = 6000;
+/**
+ * Longest excerpt of the student's own notes added to the prompt (characters). The server can
+ * lower or raise it with `TUTOR_NOTES_MAX_CHARS` (see `src/lib/tutor-cost.ts`).
+ */
+export const TUTOR_NOTES_MAX_CHARS = 4000;
 /** Messages a student can send the tutor per day (UTC), by plan. */
 export const TUTOR_DAILY_LIMITS = { free: 20, pro: 200 } as const;
 /** `ai_usage.feature` used to count tutor messages. */
@@ -30,7 +33,12 @@ export const TUTOR_LEVEL_LABELS: Record<TutorLevel, string> = {
 export const DEFAULT_TUTOR_LEVEL: TutorLevel = "simple";
 
 export type TutorRole = "user" | "assistant";
-export type TutorMessage = { role: TutorRole; content: string };
+export type TutorMessage = {
+  role: TutorRole;
+  content: string;
+  /** An answer cut at the output token cap ("Answer shortened…" note). Panel only. */
+  capped?: boolean;
+};
 
 export const TUTOR_NOT_CONFIGURED = "The tutor isn't set up yet.";
 export const TUTOR_OFFLINE = "You're offline — the tutor needs internet.";
@@ -40,7 +48,16 @@ export const TUTOR_TOO_LONG = `Your message is too long. Keep it under ${TUTOR_M
 
 /** Error codes the server returns as `{ code, error }`. */
 export type TutorErrorCode =
-  "unauthorized" | "invalid" | "too_long" | "not_configured" | "limit" | "busy" | "failed";
+  | "unauthorized"
+  | "invalid"
+  | "too_long"
+  | "not_configured"
+  | "disabled"
+  | "limit"
+  | "slow_down"
+  | "resting"
+  | "busy"
+  | "failed";
 
 /* ---------- quick actions and starters ---------- */
 
@@ -283,7 +300,11 @@ export function parseTutorHistory(raw: string | null): TutorMessage[] {
           ((m as TutorMessage).role === "user" || (m as TutorMessage).role === "assistant") &&
           typeof (m as TutorMessage).content === "string",
       )
-      .map((m) => ({ role: m.role, content: m.content }))
+      .map((m): TutorMessage =>
+        m.capped === true
+          ? { role: m.role, content: m.content, capped: true }
+          : { role: m.role, content: m.content },
+      )
       .slice(-TUTOR_HISTORY_KEEP);
   } catch {
     return [];

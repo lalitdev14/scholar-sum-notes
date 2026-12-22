@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-22-tutor-token-cost-guard            |
-| Status       | In build          |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-22          |
 | Branch       | `claude/tutor-cost-guard` |
@@ -90,7 +90,114 @@ A few heavy users, or a script, could therefore spend a large share of the owner
 
 ## 7. Build summary (developer)
 
-What was changed and how each acceptance criterion is met.
+Built on `claude/tutor-cost-guard` (from `preprod`). **No database migration**: token use is a
+new `ai_usage` feature value (`tutor_tokens`), written with the service role like the existing
+`tutor` message counter.
+
+**Files**
+
+- `src/lib/tutor-cost.ts` (new, pure, unit-tested): defaults, defensive env parsing
+  (`parseTutorCostConfig`), `fitTutorHistory` (count + total chars + assistant trimming),
+  token estimate / charge / reservation, per-user and site-wide budget decisions, "answers left",
+  in-memory sliding-window burst limiter, the end-of-answer "capped" trailer, user-facing texts.
+- `src/lib/tutor.server.ts`: generic compare-and-set `addUsage` (messages and tokens),
+  token reservation + settlement, site-wide total (paged sum, cached ≤ 60 s per instance), kill
+  switch, burst limit, `maxOutputTokens`, server-side input caps, status figures, and
+  `tutorUsageToday` for the admin card.
+- `src/lib/ai-gateway.server.ts`: the tutor model asks for usage in streams
+  (`includeUsage` → `stream_options.include_usage`); other AI features unchanged.
+- `src/lib/tutor.ts`: notes default 4,000; new error codes (`disabled`, `slow_down`,
+  `resting`); messages can carry `capped` (kept in on-device history).
+- `src/lib/tutor-client.ts`: status type (enabled, tokens, answersLeft, resting); strips and
+  parses the trailer, returns `{ capped }`.
+- `src/components/tutor/ConceptTutorPanel.tsx`: "The tutor is turned off" state, resting /
+  slow-down (with Retry) / token-limit messages, "Answer shortened…" note + "Continue" chip,
+  "X answers left today" line.
+- `src/lib/admin.functions.ts` (`getTutorUsageToday`, through the existing `adminScope` gate),
+  `src/components/admin/AdminTutorUsageCard.tsx` (new), `AdminOverviewSection.tsx` (+2 lines).
+- `DEPLOYMENT.md` ("Tutor token limits" section + env table row), `.env.example`.
+- Tests: `src/lib/tutor-cost.test.ts` (env parsing incl. invalid values, kill switch, history
+  trimming, notes cap, estimate / reported usage / stopped answer, reservation, per-user and
+  site-wide decisions, answers left, burst limiter window / memory bound, trailer).
+
+**Order of checks on `POST /api/tutor/chat`:** kill switch (503 `disabled`, before auth) →
+auth (401) → validation (400/413) → model configured (503) → burst limit (429 `slow_down`,
+`Retry-After`) → class (404) → input caps applied → site-wide budget (503 `resting`) → daily
+messages (429 `limit`) → daily tokens: hold `prompt estimate + output cap` with compare-and-set
+(429 `limit`, message refunded) → `streamText({ maxOutputTokens })` → on finish / stop / error the
+held tokens are corrected to the real figure.
+
+**Acceptance criteria**
+
+| AC | How it is met |
+| --- | --- |
+| AC-1 | `maxOutputTokens` = 450 / 800 / 1,300 by level (`TUTOR_MAX_OUTPUT_TOKENS_SIMPLE/_STANDARD/_DEEP`). When the provider's finish reason is `length`, the stream ends with a trailer (`\u001e{"capped":true}`, the control char is stripped from model text); the panel shows "Answer shortened to save tokens. Ask 'continue' for more." and a "Continue" chip. |
+| AC-2 | `fitTutorHistory` on the server: newest ≤ 8 messages, ≤ 6,000 chars total, earlier answers ≤ 1,500 chars, starts with a question, latest question always kept; notes excerpt ≤ 4,000 (`TUTOR_HISTORY_MAX_MESSAGES` (≤ 12), `TUTOR_HISTORY_MAX_CHARS`, `TUTOR_HISTORY_ANSWER_MAX_CHARS`, `TUTOR_NOTES_MAX_CHARS`). Unit + browser tests. |
+| AC-3 | Provider usage (input + output) from the stream's `finish` part, else ~4 chars/token, added to `ai_usage` (`tutor_tokens`, today UTC) by compare-and-set (`update … where count = <read>`, retried; insert conflicts retried). 4 parallel answers: all tokens and messages counted. |
+| AC-4 | Refused before the model call when remaining < `TUTOR_MIN_TOKENS_LEFT` (500): 429 `limit`, "You've used today's (free) tutor allowance. It resets at midnight (UTC)…". Defaults 40,000 / 300,000 (`TUTOR_DAILY_TOKENS_FREE/_PRO`). The hold also stops parallel requests from all passing a nearly-used budget. |
+| AC-5 | `TUTOR_PER_MINUTE` (5) per user, sliding 60 s window in each server instance's memory (no DB write per message). Choice: simple and free; with several warm instances a user could get a few extra per minute, which the DB-enforced daily message and token budgets still bound. 429 `slow_down` "Slow down a little — try again in a few seconds." + `Retry-After`; the panel offers Retry. |
+| AC-6 | `TUTOR_GLOBAL_DAILY_TOKENS` (unset = no cap): sum of today's `tutor_tokens` rows (paged), cached ≤ 60 s per instance and adjusted by that instance's own charges. When reached: 503 `resting` "The tutor is resting for today — it'll be back tomorrow."; the panel shows it on open (status `resting`). |
+| AC-7 | `TUTOR_ENABLED=false` (also `0/off/no/disabled`): POST returns 503 `disabled` before auth, DB or model; GET returns `enabled:false`; the panel shows "The tutor is turned off." with input, starters and send disabled. |
+| AC-8 | GET returns `remaining`, `limit`, `tokensRemaining`, `tokenLimit`, `answersLeft`, `resting`. `answersLeft` = min(messages left, tokens left ÷ the student's own average tokens per answer today, or 2,000 before the first answer; 0 below the minimum). The panel footer shows "X answers left today" (no raw tokens). |
+| AC-9 | `getTutorUsageToday` server function goes through `adminScope` (admin role, aal2, 12 h). Card "Tutor usage today" in Overview: tokens today, active users, top 5 by tokens (name · email · tokens · messages), site budget left ("No cap" when unset). University admins see their own students' figures; the budget line is site-wide. A student opening `/admin` gets "no admin access" and no card. |
+| AC-10 | Provider failure before any text: message refunded and the held tokens returned (nothing charged). Student stops the answer: charged prompt estimate + streamed text estimate (≈ 4 chars/token); stopped before any text: prompt estimate only, message refunded. Failure mid-answer: charged like a stop. If the server dies mid-answer the hold stays (over-count, the safe direction). |
+| AC-11 | `DEPLOYMENT.md` "Tutor token limits" (table of every var + defaults, how it works, worst case, provider spending-limit recommendation) and `.env.example`. Typecheck, `bun test src` (490 pass), `bun run build`, eslint and prettier on changed source files pass (`DEPLOYMENT.md` was already not prettier-formatted on `preprod`; left as is). |
+
+**Env vars (server-only) and defaults**
+
+| Variable | Default |
+| --- | --- |
+| `TUTOR_ENABLED` | on (`false` / `0` / `off` / `no` / `disabled` turn it off) |
+| `TUTOR_MAX_OUTPUT_TOKENS_SIMPLE` / `_STANDARD` / `_DEEP` | 450 / 800 / 1300 |
+| `TUTOR_HISTORY_MAX_MESSAGES` | 8 (max 12) |
+| `TUTOR_HISTORY_MAX_CHARS` | 6000 |
+| `TUTOR_HISTORY_ANSWER_MAX_CHARS` | 1500 |
+| `TUTOR_NOTES_MAX_CHARS` | 4000 |
+| `TUTOR_DAILY_TOKENS_FREE` / `_PRO` | 40000 / 300000 |
+| `TUTOR_MIN_TOKENS_LEFT` | 500 |
+| `TUTOR_PER_MINUTE` | 5 |
+| `TUTOR_GLOBAL_DAILY_TOKENS` | unset (no site-wide cap) |
+
+Invalid values (empty, text, 0, negative, decimals, huge) fall back to the default.
+
+**Worst-case cost per student per day at the defaults (tokens)**
+
+- One answer at most ≈ 4,300 tokens: system prompt ≈ 470 (In depth, with subject/school) +
+  notes ≤ 1,000 (4,000 chars) + history ≤ 1,500 (6,000 chars) + output ≤ 1,300.
+- **Free: ≈ 44,000 tokens/day** — 40,000 budget + one last answer started with ≥ 500 left (the
+  message limit alone would allow 20 × 4,300 = 86,000, so the token budget is the tighter cap).
+- **Pro: ≈ 305,000 tokens/day** — 300,000 + one last answer (200 messages × 4,300 = 860,000
+  would be the message-only bound).
+- Site-wide: `TUTOR_GLOBAL_DAILY_TOKENS` + what other instances spend within the ≤ 60 s cache
+  window. Estimates assume ~4 characters per token; providers' reported usage is what is charged.
+  A hard monthly spending limit in the provider dashboard remains the final backstop.
+
+**Developer verification** (built app with the browser pointed at
+`https://lectureloop-e2e-mock.supabase.co`, intercepted by Playwright and answered by a local
+mock Supabase; server env pointed at that mock and at a local mock OpenAI-compatible SSE server
+that reports usage and returns `finish_reason: "length"`; every other host blocked; no live
+database or real LLM). Four app instances: defaults; `TUTOR_GLOBAL_DAILY_TOKENS=50000` (already
+reached); `TUTOR_ENABLED=false`; overrides (`SIMPLE=123`, `HISTORY_MAX_MESSAGES=4`,
+`PER_MINUTE=2`, invalid `DAILY_TOKENS_FREE=abc` and `NOTES_MAX_CHARS=-3`). **71/71 Playwright
+checks pass**: max_tokens 450/800/1300 + override 123; `include_usage` requested; capped note +
+Continue, kept after reload, trailer never shown; oversized client history → ≤ 8 messages,
+≤ 6,000 chars, answers ≤ 1,500, notes ≤ 4,000; env overrides and invalid-value fallbacks;
+reported usage charged exactly; missing usage → exact char estimate; 4 parallel answers with no
+lost updates; token-limit refusal (UI + API, model not called, counters unchanged); answers
+left 20 / 3 / 0; burst 6th → 429 + Retry-After (API) and panel "Slow down…" (override 2);
+global budget → resting (UI + API, model not called); kill switch (UI light/dark + API incl.
+unauthenticated, model not called); provider failure not charged; stopped answer charged the
+estimate (384 vs full 1,833); admin card totals / active users / top 5 with names and emails /
+"No cap" / "0 / 50,000", 390 and 1280 light/dark without overflow; student sees no admin card;
+panel 390 light/dark and 1280 dark without overflow. Evidence: `evidence/dev-*.png`.
+
+**Setup for the product owner**
+
+1. Nothing is required: the defaults apply on the next deploy.
+2. Optional: in Vercel → Settings → Environment Variables (Production and Preview) set any of the
+   variables above, e.g. `TUTOR_GLOBAL_DAILY_TOKENS` to a daily total you're comfortable with,
+   then redeploy. To stop all tutor spending at once set `TUTOR_ENABLED=false` and redeploy.
+3. Set a hard monthly spending limit for the tutor's key in the LLM provider's dashboard.
 
 ## 8. Test summary (tester)
 
@@ -121,3 +228,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-22T17:49:41Z | Requirement analyst | Requirement created | Tutor token cost guard |
 | 2026-12-22T17:50:09Z | Requirement analyst | Requirement written | 11 acceptance criteria |
 | 2026-12-22T17:50:09Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
+| 2026-12-22T18:05:13Z | Developer | Build complete | Cost guard built (no migration): output caps, input caps, tutor_tokens daily budget, burst, global budget, kill switch, answers left, admin card; 71/71 Playwright, 490 unit tests |

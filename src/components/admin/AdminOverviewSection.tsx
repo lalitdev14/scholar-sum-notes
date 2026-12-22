@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getAdminOverview } from "@/lib/admin.functions";
+import { AdminTutorUsageCard } from "@/components/admin/AdminTutorUsageCard";
 
 /** Admin portal: headline numbers and recent note activity. */
 export function AdminOverviewSection() {
@@ -31,6 +32,8 @@ export function AdminOverviewSection() {
           </div>
         ))}
       </section>
+
+      <AdminTutorUsageCard />
 
       <section className="mt-10">
         <h2 className="text-2xl">Recent note activity</h2>
