@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-22-shared-class-slides-with-duplicate-check            |
-| Status       | In test           |
+| Status       | PR raised         |
 | Requested by | Product owner     |
 | Created      | 2026-12-22          |
 | Branch       | `claude/shared-class-slides` |
@@ -193,3 +193,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-22T17:54:03Z | Requirement analyst | Requirement written | 12 acceptance criteria |
 | 2026-12-22T17:54:03Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
 | 2026-12-22T18:22:50Z | Developer | Build complete | Migration 20261222180000 (tested on local PG, idempotent, RLS); share flow with SHA-256 + MinHash duplicate check, reports, admin Shared slides; 81 e2e checks + unit tests pass; status In test |
+| 2026-12-22T22:21:29Z | Developer | Merged academic calendar branch | Resolved admin section and DEPLOYMENT.md overlaps; 525 tests and build pass |
