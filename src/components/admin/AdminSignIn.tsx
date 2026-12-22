@@ -14,7 +14,8 @@ import { friendlyAuthError, isWrongCredentials } from "@/lib/auth-errors";
 /**
  * Sign-in for the admin portal: email + password and "Forgot password?" only (no sign-up,
  * no Google). The password is checked on the server (adminPasswordSignIn), which counts and
- * records attempts and refuses a locked-out email; the two-factor step follows.
+ * records attempts and refuses a locked-out email. The two-factor step follows only when the
+ * server says it is required (admin_security_settings.require_mfa).
  */
 export function AdminSignIn({ notice }: { notice?: string | null }) {
   const signIn = useServerFn(adminPasswordSignIn);
@@ -138,8 +139,7 @@ export function AdminSignIn({ notice }: { notice?: string | null }) {
         ) : (
           <>
             <p className="mt-1 text-sm text-muted-foreground">
-              Sign in with your administrator account. You'll confirm with a code from your
-              authenticator app next.
+              Sign in with your administrator account.
             </p>
             <form
               onSubmit={handleSubmit}
