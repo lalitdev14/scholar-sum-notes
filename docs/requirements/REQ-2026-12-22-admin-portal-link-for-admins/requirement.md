@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-22-admin-portal-link-for-admins            |
-| Status       | In test           |
+| Status       | PR raised         |
 | Requested by | Product owner     |
 | Created      | 2026-12-22          |
 | Branch       | `claude/admin-portal-link-for-admins` |
