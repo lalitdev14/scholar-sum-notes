@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-22-shared-class-slides-with-duplicate-check            |
-| Status       | In build          |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-22          |
 | Branch       | `claude/shared-class-slides` |
@@ -96,7 +96,72 @@ Today lecture slides are private. Each student uploads their own copy (`public.l
 
 ## 7. Build summary (developer)
 
-What was changed and how each acceptance criterion is met.
+**What changed**
+
+- `supabase/migrations/20261222180000_class_shared_slides.sql` (new, idempotent):
+  `class_shared_slides` (UNIQUE `(class_id, content_sha256)`, path must be
+  `shared/<class_id>/…`, ≤ 50 MB), `class_shared_slide_reports` (one per student per deck),
+  `can_view_class_shared_slides()` (enrolled, super admin, admin in university scope), RLS +
+  column grants (browsers can't read `uploaded_by` or the fingerprint, can't insert/update/delete
+  decks), report insert for enrolled students only, and restrictive storage policies so no
+  browser can write/update/delete under `shared/`.
+- `src/lib/slide-similarity.ts`: normalisation, 5-word shingles per page, 128-value MinHash,
+  per-page text hashes, similarity = max(MinHash estimate, page-hash Jaccard), thresholds
+  (≥ 90 block, 70–89 warn), low-text rule (< 40 words), fingerprint validation.
+- `src/lib/slide-hash.ts` (Web Crypto SHA-256 + claim verification), `src/lib/slide-text.ts`
+  (page text via pdf.js / JSZip + the existing `textFromSlideXml`), `src/lib/shared-slides.ts`
+  (limits, labels, paths, the 10-a-day decision).
+- `src/lib/shared-slides.functions.ts` + `shared-slides.server.ts`: list (RLS), start (access,
+  limit, exact + content check, signed upload slot), finish (download with service role, type /
+  size / SHA-256 re-verification, duplicate re-check, insert, unique-violation handling, refused
+  files deleted), signed download URL, uploader delete, report; admin list (uploader name/email,
+  reports), admin start/finish (no limit, `uploader_is_admin`), open, delete, dismiss reports —
+  admin actions go through `adminScope` and are audit-logged (`shared_slides.upload|delete|dismiss_reports`).
+- UI: `ShareSlidesDialog` (rights checkbox, title prefilled ≤ 120, optional lecture date,
+  duplicate states with "Open it", "Upload anyway"/"Cancel", low-text note, progress bar),
+  `ReportSlidesDialog`, class page ("Share with class" button, empty-state link, shared decks in
+  the deck tabs with a "Class" badge, info tooltip, Report or Remove), `LectureSlideViewer`
+  `shared` mode (signed URL, no bookmarks, no PDF-copy upload), admin portal section
+  **Shared slides** (`AdminSharedSlidesSection`). `types.ts`: the two tables + function added by
+  hand. `shared-slides` list query persisted for offline.
+
+**How each AC is met** (developer evidence: `evidence/dev-e2e.log` — 81 Playwright checks, all
+pass; `evidence/dev-sql-test.log`; screenshots `evidence/dev-*.png`)
+
+| AC    | How |
+| ----- | --- |
+| AC-1  | Share dialog needs the rights checkbox (button disabled until ticked); PDF and PPTX checked by name + magic bytes and ≤ 50 MB in the browser and again on the server. `start`/`finish` refuse non-enrolled students ("Join this class to share slides with it.") — tested by replaying the server call with a non-enrolled token. |
+| AC-2  | RLS select via `can_view_class_shared_slides`; list read with the student's own session; files only through signed URLs issued after an RLS read. SQL test: enrolled sees, non-enrolled sees 0 rows, admins by scope, anon denied, storage `shared/` not readable/writable by browsers. E2E: classmate sees the deck with "Class" badge; non-enrolled sees none and gets no signed link. |
+| AC-3  | Browser SHA-256 → exact match blocked before any upload slot ("These slides are already shared in this class: <title>, shared <date>" + "Open it"). Server re-hashes the stored file (mismatch refused and file deleted — e2e), re-checks duplicates, and `UNIQUE (class_id, content_sha256)` handles races (SQL test + 23505 handling). |
+| AC-4  | `closestDeck` over the class's stored fingerprints; ≥ 90 % blocked, 70–89 % warning with % and Upload anyway / Cancel, < 70 % uploads. Unit tests: identical, reformatted, reordered, small edit (block), 2/20 slides rewritten (warn), half new and unrelated (ok). E2E: re-export 100 % blocked, updated deck 87 % warned. |
+| AC-5  | < 40 words → no fingerprint stored, content check skipped, note "Couldn't check the content of this file — only exact copies are detected"; exact check still blocks the same scan (e2e). |
+| AC-6  | Students: "Shared by a classmate" / "Shared by LectureLoop" (uploader sees "Shared by you"); `uploaded_by` is not granted to browsers. Admin list shows name · email ("Admin upload · …" for admin decks). |
+| AC-7  | Uploader delete (`deleteMySharedSlide`, checks `uploaded_by`) and admin delete remove the storage files and the row (reports cascade); admin delete audit-logged. A classmate's delete is refused by the server (e2e). |
+| AC-8  | Report dialog (wrong class / inappropriate / copyright + details), saved with the student's session under RLS, one per student. Admin → Shared slides: per-class filter, "Reported only", open (signed URL), delete, dismiss reports (audit-logged), "Share slides with a class" with the same duplicate check. |
+| AC-9  | Server counts the uploader's shares in the last 24 h at start and finish; the 11th is refused with "You can share up to 10 slide decks a day. Try again tomorrow."; admins exempt (e2e with 10 seeded for both). |
+| AC-10 | Private upload/rename/remove/bookmarks code paths unchanged; e2e: private upload goes to `<uid>/<class>/…` + `lecture_slides`, no Class badge, rename/remove/bookmark present; SQL test: private insert still allowed. |
+| AC-11 | Migration applied after all 48 earlier migrations on a throwaway local PostgreSQL 16 with stubbed auth/storage, re-run twice (once with data); RLS for enrolled, non-enrolled, admin in/out of university scope, super admin, anon. Local DB deleted afterwards. |
+| AC-12 | Screenshots at 390 and 1280 px, light and dark (class page, share dialog, admin list); no horizontal scroll (checked). `DEPLOYMENT.md` § 3f documents the migration and the flow. `bun run typecheck`, `bun test src` (497 pass), `bun run build`, prettier + eslint on changed files pass. |
+
+**Decisions / limitations**
+
+- In the student app every account (admins included) shares as an enrolled student; admin powers
+  (any class in scope, no limit, "Shared by LectureLoop", delete any, see identities) are in the
+  admin portal behind the existing admin gate (aal2).
+- The text fingerprint is computed in the browser (accepted in § 3); the SHA-256 is the
+  server-verified guarantee. Content similarity is only checked within the class.
+- Shared PowerPoint decks are shown with the built-in PowerPoint view (no exact PDF copy, since
+  browsers can't write under `shared/`). Shared decks have no bookmarks (out of scope).
+- Shared decks opened once are kept on the device for offline use; sharing needs internet.
+- An upload slot that is issued but never finished leaves an orphan file under `shared/`.
+
+**Deploy steps**
+
+1. Supabase SQL editor: run `supabase/migrations/20261222180000_class_shared_slides.sql` (safe
+   for the live code, safe to re-run) **before** merging into `preprod`.
+2. Merge into `preprod`; test on https://lectureloop-preprod.vercel.app (share, duplicate,
+   report, admin → Shared slides). No new environment variables.
+3. Release PR `preprod` → `main`.
 
 ## 8. Test summary (tester)
 
@@ -127,3 +192,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-22T17:53:29Z | Requirement analyst | Requirement created | Shared class slides with duplicate check |
 | 2026-12-22T17:54:03Z | Requirement analyst | Requirement written | 12 acceptance criteria |
 | 2026-12-22T17:54:03Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
+| 2026-12-22T18:22:50Z | Developer | Build complete | Migration 20261222180000 (tested on local PG, idempotent, RLS); share flow with SHA-256 + MinHash duplicate check, reports, admin Shared slides; 81 e2e checks + unit tests pass; status In test |

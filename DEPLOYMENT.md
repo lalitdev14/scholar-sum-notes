@@ -398,6 +398,53 @@ group by u.email, r.role order by r.role, u.email;
 Audit rows can't be edited or deleted (not even by the service role). Rows older than 2 years can
 be removed with `select public.purge_admin_audit_log();` (SQL editor or service role only).
 
+## 3f. Shared class slides (duplicate check)
+
+Enrolled students and admins can share a lecture deck (PDF or PowerPoint, up to 50 MB) with every
+student of a class. Shared decks show on the class page next to each student's own decks with a
+"Class" badge. Private decks (`lecture_slides`) are unchanged.
+
+### Database (run before merging the PR into `preprod`)
+
+Run `supabase/migrations/20261222180000_class_shared_slides.sql` in the Supabase SQL editor. It
+only adds things (safe for the code that is live on `main`) and is safe to re-run:
+
+- `class_shared_slides` (one row per shared deck, `UNIQUE (class_id, content_sha256)`) and
+  `class_shared_slide_reports` (one report per student per deck), both with row-level security:
+  enrolled students and admins in scope can read a class's decks (but not who uploaded them);
+  rows are only inserted and deleted by the server (service role); enrolled students can report.
+- `can_view_class_shared_slides(class_id)`: the read rule (enrolled, super admin, or an admin
+  whose university matches the class or who has none).
+- Three restrictive storage policies: browsers can never write, change or delete files under
+  `shared/` in the `lecture-slides` bucket. No new bucket and no environment variables.
+
+### How sharing works
+
+1. The browser checks the type and size, computes the file's SHA-256 (Web Crypto) and a small
+   text fingerprint (pdf.js / the PowerPoint text; 5-word shingles, 128-value MinHash plus
+   per-page text hashes).
+2. `startSharedSlideUpload` (server) checks the student is enrolled (or the admin's scope), the
+   limit of 10 shares per student in 24 hours (admins exempt), and duplicates among the class's
+   shared decks: same SHA-256 → blocked ("Open it"); ≥ 90 % content match → blocked; 70–89 % →
+   warning with "Upload anyway". Decks with fewer than 40 words (scans) skip the content check
+   and only get the exact check. It then issues a one-off signed upload URL for
+   `shared/<class_id>/<uuid>.pdf|pptx`.
+3. The browser uploads to that URL; `finishSharedSlideUpload` downloads the stored file with the
+   service role, checks its type, size and SHA-256 against the claim, repeats the duplicate check
+   and inserts the row. A refused file is deleted. The unique constraint settles two uploads of
+   the same file at once.
+4. Students open shared decks through 10-minute signed URLs from `sharedSlideUrl`. The deck is
+   kept on the device once opened (offline like private decks); sharing needs internet.
+5. The uploader can delete their deck; admins delete, dismiss reports and upload in
+   **Admin → Shared slides** (deletes, dismissals and uploads are in the audit log). Students see
+   "Shared by a classmate" or "Shared by LectureLoop"; admins see the uploader's name and email.
+
+Limits: the content fingerprint is computed in the browser (the exact SHA-256 is the hard,
+server-verified guarantee); there's no cross-class duplicate check; shared PowerPoint decks are
+shown with the built-in PowerPoint view (no exact PDF copy, since browsers can't write under
+`shared/`); an upload slot that is never finished leaves an orphan file under `shared/` (the
+finish step deletes refused files).
+
 ## 4. Post-deploy checklist
 
 - Supabase Auth → URL configuration: add your Vercel domain to **Site URL** and

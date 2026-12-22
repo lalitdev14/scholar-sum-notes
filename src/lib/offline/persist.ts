@@ -22,6 +22,7 @@ export const PERSISTED_QUERY_ROOTS = new Set([
   "my-notes-library",
   "class-sections",
   "lecture-slides",
+  "shared-slides",
   "slide-bookmarks",
   "handwriting",
   "recordings",
