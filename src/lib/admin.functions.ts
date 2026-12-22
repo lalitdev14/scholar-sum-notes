@@ -124,6 +124,20 @@ export const getAdminOverview = createServerFn({ method: "POST" })
     };
   });
 
+/**
+ * Read-only "Tutor usage today" card (REQ-2026-12-22-tutor-token-cost-guard): today's tutor
+ * tokens, active users, top 5 users and the site-wide budget left. University admins see
+ * their own students' figures; the budget line is site-wide.
+ */
+export const getTutorUsageToday = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin, memberIds } = await adminScope(context);
+    const members = await memberIds();
+    const { tutorUsageToday } = await import("@/lib/tutor.server");
+    return tutorUsageToday(supabaseAdmin, members);
+  });
+
 const SubjectRow = z.object({
   subject: z.string().min(1).max(200),
   code: z.string().min(1).max(50),
