@@ -3,10 +3,10 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-22-admin-class-roster-and-duplicate-cleanup            |
-| Status       | Ready for build   |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-22          |
-| Branch       | `claude/admin-class-roster-and-duplicate-cleanup` |
+| Branch       | `claude/admin-class-roster` |
 | PR           | (added in step 6) |
 
 Status values: Draft → Ready for build → In build → In test → In PM review → Changes requested
@@ -78,11 +78,72 @@ Out of scope:
 
 ## 6. Design / technical notes
 
-Pages and files affected, data or database changes (migrations), environment settings, risks.
+- **No migration.** Uses existing `classes` (soft delete via `deleted_at`/`deleted_by`),
+  `enrollments`, `notes` (only `class_id`/`user_id` columns read), `lecture_slides`, `profiles`,
+  `universities`, `admin_audit_log`, and `auth.admin` for emails. No new env vars.
+- New pure module `src/lib/class-duplicates.ts` (+ `class-duplicates.test.ts`).
+- New server functions `src/lib/admin-classes.functions.ts`: `getClassRoster`,
+  `getClassDuplicates`, `dropDuplicateClasses` (all behind the admin gate; drop needs step-up).
+- New UI `src/components/admin/ClassRosterPanel.tsx`, `ClassDuplicatesView.tsx`; changed
+  `src/components/admin/AdminClassesSection.tsx`.
+- University is compared strictly: an unassigned class (no university) is only a duplicate of
+  other unassigned classes, never of a university's class.
+- Risk: the roster of a very large class reads the user list (1000 per page) for emails; small
+  classes look up each student.
 
 ## 7. Build summary (developer)
 
-What was changed and how each acceptance criterion is met.
+Built by the Developer agent on `claude/admin-class-roster` (from `preprod`).
+
+- **AC-1 Roster.** Every class row in Admin → Classes has a "Students (N)" button that opens
+  `ClassRosterPanel`: a dialog on desktop, a bottom sheet below 768 px. Lists name, email,
+  university, date joined the class and a notes-count badge, sorted by name (then email),
+  searchable (name/email/university), paged 50 at a time with "Show more". Empty classes show
+  "No students enrolled". The roster also opens from the students count in the Duplicates view.
+- **AC-2 Scope and privacy.** `getClassRoster` goes through `adminScope` (role, aal, session
+  age). University admins get only classes of their university or unassigned ones (others are
+  refused with "This class belongs to another university."), and only their own university's
+  students; others are counted ("N students from other universities … not shown"). Notes are
+  read with `select("user_id")` only, so no content or summary leaves the server. No new browser
+  table access; everything goes through server functions using the service role.
+- **AC-3 Detection.** `findDuplicateGroups` in `src/lib/class-duplicates.ts`: same university
+  (unassigned = its own bucket) and term (lower-cased, blank on either side matches), then
+  normalised code match (case, spaces, dashes, dots, underscores, slashes ignored) or, when a code
+  is missing (blank/"N/A"/"TBD"/"none") or the codes share a base course code (section suffix
+  stripped: "CS101-002" → "cs101"), a normalised title match (case, punctuation, accents, extra
+  spaces, "&"="and", trailing plural "s" ignored). Groups are connected components (union-find,
+  bucketed so 4000 classes take a few ms). 36 unit tests.
+- **AC-4 Duplicates view.** New filter options: All classes, With students, Empty (no students),
+  Duplicates (plus the existing Added by students, No notes yet). Duplicates shows each group
+  together with code, title, professor, term, university, students, notes, slides, created date
+  and a "Duplicate of …" hint, plus a summary line ("4 duplicate groups, 6 empty duplicates can be
+  dropped") from `duplicateSummary`. Search filters groups.
+- **AC-5 Drop.** 0-student copies get "Drop"; each group has "Drop empty duplicates (k)" and the
+  summary has "Drop all empty duplicates (n)". When a group has a copy with students, every empty
+  copy can go; when all copies are empty, `chooseKeeper` keeps the one with most notes + slides,
+  then the oldest (then smallest id), labelled "Keep" and never offered. Classes with students
+  show "Has students – can't drop here".
+- **AC-6 Safety.** `dropDuplicateClasses` requires step-up (`{ stepUp: true }`, same as delete;
+  the client uses `useStepUp`), recomputes the groups from current data and uses
+  `planDuplicateDrop` to refuse classes that are gone, no longer duplicates, now have students
+  or are the kept copy. Allowed ones are soft-deleted (`deleted_at`/`deleted_by`, so they appear in
+  Recently deleted and restore as before); a post-update re-check puts back any class a student
+  joined meanwhile. Refusals come back with reasons and are shown in a warning toast. One audit
+  row `class.drop_duplicate` per dropped class (target "code subject", details: kept copy, group,
+  notes, slides). Success toast has Undo (calls `restoreClasses`).
+- **AC-7 Confirmation.** Dialog lists, per group, the classes to drop and the classes kept
+  (with student counts), then "Drop N classes".
+- **AC-8.** Checked at 390 and 1280 px in light and dark (classes list, roster, duplicates,
+  confirmation): no horizontal scroll. `bun run typecheck`, `bun test src` (635 pass),
+  `bun run build`, prettier and eslint on changed files pass. No migration.
+
+Developer test run: Playwright against the built app with a mock Supabase (browser URL
+`https://lectureloop-e2e-mock.supabase.co` intercepted, server `SUPABASE_URL` on localhost, all
+other hosts blocked): 75 checks pass, covering roster contents/search/empty/paging, university
+admin scope (and a tampered request refused), filters, summary and hints, Keep labels, drop
+single (with step-up and audit row) and Undo, drop group and restore from Recently deleted, a
+refusal when a student enrolled after the page loaded, a student enrolling during the drop, drop
+all, and layout. Screenshots: `evidence/dev-*.png`.
 
 ## 8. Test summary (tester)
 
@@ -113,3 +174,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-22T22:51:58Z | Requirement analyst | Requirement created | Admin class roster and duplicate cleanup |
 | 2026-12-22T22:52:17Z | Requirement analyst | Requirement written | 8 ACs |
 | 2026-12-22T22:52:17Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
+| 2026-12-22T23:09:46Z | Developer | Build complete | Roster + duplicate detection/drop in Admin > Classes (AC-1..AC-8); no migration; typecheck, 635 unit tests, build, lint pass; e2e on mock Supabase 75/75; evidence/dev-*.png |
