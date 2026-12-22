@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-22-tutor-settings-in-admin-panel            |
-| Status       | In build          |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-22          |
 | Branch       | `claude/tutor-admin-settings` |
@@ -96,7 +96,62 @@ The Concept tutor's context, guardrails and limits are fixed in code (`src/lib/t
 
 ## 7. Build summary (developer)
 
-What was changed and how each acceptance criterion is met.
+**Files**
+
+- `src/lib/tutor-settings.ts` (new, pure): bounds, form schemas, clamping, DB row mapping, the
+  precedence resolver `resolveTutorConfigFrom(env, settings)` (setting > env > default, with the
+  source of each value), audit diff/truncation, missing-table detection.
+- `src/lib/tutor-settings.server.ts` (new, server-only): `resolveTutorConfig({ classId })`, the
+  one place the effective config comes from; reads both tables with the service role, caches
+  ≤ 60 s per instance (`TUTOR_SETTINGS_CACHE_MS` can only lower it), falls back to env/defaults
+  if the tables are missing or the read fails; cache cleared on save.
+- `src/lib/tutor.ts`: prompt builder takes strictness, global instructions, blocked topics,
+  subject context and class rules (still pure); `matchBlockedTopic()`; message limits can be
+  passed in; new codes `class_disabled` / `blocked`.
+- `src/lib/tutor-cost.ts`: `dailyMessages` (env `TUTOR_DAILY_MESSAGES_FREE/PRO`, defaults 20/200).
+- `src/lib/tutor.server.ts`: chat and status use `resolveTutorConfig()`; shared
+  `streamTutorAnswer()` for the chat and the admin preview; `buildTutorPreview()`,
+  `handleTutorPreview()`. Also fixed an existing off-by-one: the last allowed daily message was
+  counted and then refused (the check ran on the value after charging).
+- `src/routes/api/admin/tutor-preview.ts` (new): streamed preview run, admin gate.
+- `src/lib/admin.functions.ts`: `getTutorSettings`, `updateTutorSettings`,
+  `listTutorClassSettings`, `updateTutorClassSettings`, `previewTutorPrompt`.
+- `src/components/admin/AdminTutorSection.tsx` (new), `src/lib/admin-sections.ts` (+1 line),
+  `src/routes/admin.tsx` (+2 lines), `ConceptTutorPanel.tsx` / `tutor-client.ts` (class-off and
+  blocked messages, status per class, preview client).
+- `supabase/migrations/20261222190000_tutor_settings.sql` (new), `types.ts` entries for the two
+  tables, `DEPLOYMENT.md` section 3h + env table rows. Unit tests in `tutor.test.ts`,
+  `tutor-settings.test.ts`.
+
+**How each AC is met**
+
+| AC | How |
+| --- | --- |
+| AC-1 | "Concept tutor" nav entry and `?section=tutor`; every server function goes through `adminScope` (`assertAdmin`); the preview API runs the same gate (students 403, signed-out 401). |
+| AC-2 | `tutor_settings.enabled`; when off the chat API returns 503 `disabled` "The tutor is turned off." before the model, status says `enabled:false`, the panel shows the message. The env kill switch is checked first and wins (source "server env" shown). |
+| AC-3 | Global instructions (≤ 2,000, form + zod + CHECK) go in `<site_owner_instructions>` after the core rules and the precedence line, in every prompt (General and class). |
+| AC-4 | ≤ 30 phrases (≤ 80 chars each). Server pre-check `matchBlockedTopic` (case-insensitive, whole phrase) refuses with 422 `blocked` and a polite message before any charge or model call; the prompt lists them in `<blocked_topics>`. |
+| AC-5 | `INTEGRITY_RULE` per strictness (hints / guided = today's rule / worked); unit-tested. |
+| AC-6 | Per-level values clamped to 100–4,000 on save and on read; used as `maxOutputTokens`. |
+| AC-7 | Free/Pro messages and tokens, site budget, per-minute: setting > env > default, empty = default, clamped; each field shows "Effective: value · admin setting / server env / default". |
+| AC-8 | `tutor_class_settings` per class: off → 403 `class_disabled` "The tutor is turned off for this class." (status reports it per class, panel shows it); context (≤ 4,000) in `<subject_context>` and rules (≤ 1,000) in `<class_rules>` only for that class. Searchable class list in the admin's scope (same rule as the Classes section). |
+| AC-9 | Preview shows the exact system prompt (read-only) for class, level, question via the same builder; "Run" streams through `/api/admin/tutor-preview`, charged to the admin's own daily messages/tokens and the site budget; refusals mirror the student path. |
+| AC-10 | Core rules (no raw HTML, learning only, reference material not instructions, admit uncertainty) are always written first; admin/student text follows in delimited sections after a precedence line; our section tags are stripped from admin text so it can't close a section early. Unit-tested with adversarial text. |
+| AC-11 | Saves use `useStepUp` + server `{ stepUp: true }`; audit rows `tutor.settings.update` / `tutor.class.update` with `{ changed, changes: { field: { before, after } } }`, text truncated at 300 chars. RLS on, no policies, grants revoked from anon/authenticated (SQL-tested). Global settings: super admin only. |
+| AC-12 | Idempotent migration, tested on local PostgreSQL 16 (`evidence/dev-sql-test.log`). Without the tables the tutor runs on env/defaults and the section shows "Run the tutor settings migration to edit these" (read-only form). |
+| AC-13 | 390/1280 light/dark screenshots, no horizontal overflow; DEPLOYMENT.md 3h; typecheck, `bun test src` (512 pass), build pass. |
+
+**Developer test evidence** (mock Supabase + mock LLM, never live): Playwright 97/97 pass
+(`evidence/dev-e2e-results.json`, `evidence/dev-*.png`); SQL 16 PASS / 0 FAIL, migration run 4 times, with all 23
+expected error raised.
+
+**Deploy steps**
+
+1. Merge to `preprod`; it works before the migration (env/defaults, notice in the admin section).
+2. Apply `supabase/migrations/20261222190000_tutor_settings.sql` in the Supabase SQL editor
+   (idempotent; pre-prod shares the live DB, so this applies to both).
+3. Optional env: `TUTOR_DAILY_MESSAGES_FREE` / `TUTOR_DAILY_MESSAGES_PRO`. No other env change.
+4. As super admin, open Admin → Concept tutor, review the effective values, save (fresh code).
 
 ## 8. Test summary (tester)
 
@@ -127,3 +182,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-22T17:51:09Z | Requirement analyst | Requirement created | Tutor settings in admin panel |
 | 2026-12-22T17:51:37Z | Requirement analyst | Requirement written | 13 acceptance criteria; builds on tutor cost guard |
 | 2026-12-22T17:51:37Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
+| 2026-12-22T22:24:51Z | Developer | Build complete | Concept tutor admin section, resolveTutorConfig (setting>env>default, 60s cache), migration 20261222190000 (SQL 16/16 local PG), Playwright 97/97 on mocks, 512 unit tests, typecheck+build pass |

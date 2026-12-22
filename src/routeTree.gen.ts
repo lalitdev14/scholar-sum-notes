@@ -26,6 +26,7 @@ import { Route as AuthenticatedFeedbackRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/notes'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedClassClassIdRouteImport } from './routes/_authenticated/class.$classId'
+import { Route as ApiAdminTutorPreviewRouteImport } from './routes/api/admin/tutor-preview'
 import { Route as ApiRemindersTickRouteImport } from './routes/api/reminders/tick'
 import { Route as ApiTutorChatRouteImport } from './routes/api/tutor/chat'
 
@@ -114,6 +115,11 @@ const AuthenticatedClassClassIdRoute =
     path: '/class/$classId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiAdminTutorPreviewRoute = ApiAdminTutorPreviewRouteImport.update({
+  id: '/api/admin/tutor-preview',
+  path: '/api/admin/tutor-preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRemindersTickRoute = ApiRemindersTickRouteImport.update({
   id: '/api/reminders/tick',
   path: '/api/reminders/tick',
@@ -142,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/notes': typeof AuthenticatedNotesRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/class/$classId': typeof AuthenticatedClassClassIdRoute
+  '/api/admin/tutor-preview': typeof ApiAdminTutorPreviewRoute
   '/api/reminders/tick': typeof ApiRemindersTickRoute
   '/api/tutor/chat': typeof ApiTutorChatRoute
 }
@@ -162,6 +169,7 @@ export interface FileRoutesByTo {
   '/notes': typeof AuthenticatedNotesRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/class/$classId': typeof AuthenticatedClassClassIdRoute
+  '/api/admin/tutor-preview': typeof ApiAdminTutorPreviewRoute
   '/api/reminders/tick': typeof ApiRemindersTickRoute
   '/api/tutor/chat': typeof ApiTutorChatRoute
 }
@@ -184,6 +192,7 @@ export interface FileRoutesById {
   '/_authenticated/notes': typeof AuthenticatedNotesRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/class/$classId': typeof AuthenticatedClassClassIdRoute
+  '/api/admin/tutor-preview': typeof ApiAdminTutorPreviewRoute
   '/api/reminders/tick': typeof ApiRemindersTickRoute
   '/api/tutor/chat': typeof ApiTutorChatRoute
 }
@@ -206,6 +215,7 @@ export interface FileRouteTypes {
     | '/notes'
     | '/profile'
     | '/class/$classId'
+    | '/api/admin/tutor-preview'
     | '/api/reminders/tick'
     | '/api/tutor/chat'
   fileRoutesByTo: FileRoutesByTo
@@ -226,6 +236,7 @@ export interface FileRouteTypes {
     | '/notes'
     | '/profile'
     | '/class/$classId'
+    | '/api/admin/tutor-preview'
     | '/api/reminders/tick'
     | '/api/tutor/chat'
   id:
@@ -247,6 +258,7 @@ export interface FileRouteTypes {
     | '/_authenticated/notes'
     | '/_authenticated/profile'
     | '/_authenticated/class/$classId'
+    | '/api/admin/tutor-preview'
     | '/api/reminders/tick'
     | '/api/tutor/chat'
   fileRoutesById: FileRoutesById
@@ -264,6 +276,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
+  ApiAdminTutorPreviewRoute: typeof ApiAdminTutorPreviewRoute
   ApiRemindersTickRoute: typeof ApiRemindersTickRoute
   ApiTutorChatRoute: typeof ApiTutorChatRoute
 }
@@ -389,6 +402,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedClassClassIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/admin/tutor-preview': {
+      id: '/api/admin/tutor-preview'
+      path: '/api/admin/tutor-preview'
+      fullPath: '/api/admin/tutor-preview'
+      preLoaderRoute: typeof ApiAdminTutorPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/reminders/tick': {
       id: '/api/reminders/tick'
       path: '/api/reminders/tick'
@@ -438,6 +458,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
+  ApiAdminTutorPreviewRoute: ApiAdminTutorPreviewRoute,
   ApiRemindersTickRoute: ApiRemindersTickRoute,
   ApiTutorChatRoute: ApiTutorChatRoute,
 }

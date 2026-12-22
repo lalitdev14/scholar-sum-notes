@@ -851,6 +851,98 @@ export type Database = {
           },
         ]
       }
+      tutor_class_settings: {
+        Row: {
+          class_id: string
+          enabled: boolean
+          extra_rules: string
+          subject_context: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          class_id: string
+          enabled?: boolean
+          extra_rules?: string
+          subject_context?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          class_id?: string
+          enabled?: boolean
+          extra_rules?: string
+          subject_context?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tutor_class_settings_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: true
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tutor_settings: {
+        Row: {
+          blocked_topics: string[]
+          daily_messages_free: number | null
+          daily_messages_pro: number | null
+          daily_tokens_free: number | null
+          daily_tokens_pro: number | null
+          enabled: boolean
+          global_daily_tokens: number | null
+          global_instructions: string
+          id: boolean
+          max_output_tokens_deep: number | null
+          max_output_tokens_simple: number | null
+          max_output_tokens_standard: number | null
+          per_minute: number | null
+          strictness: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          blocked_topics?: string[]
+          daily_messages_free?: number | null
+          daily_messages_pro?: number | null
+          daily_tokens_free?: number | null
+          daily_tokens_pro?: number | null
+          enabled?: boolean
+          global_daily_tokens?: number | null
+          global_instructions?: string
+          id?: boolean
+          max_output_tokens_deep?: number | null
+          max_output_tokens_simple?: number | null
+          max_output_tokens_standard?: number | null
+          per_minute?: number | null
+          strictness?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          blocked_topics?: string[]
+          daily_messages_free?: number | null
+          daily_messages_pro?: number | null
+          daily_tokens_free?: number | null
+          daily_tokens_pro?: number | null
+          enabled?: boolean
+          global_daily_tokens?: number | null
+          global_instructions?: string
+          id?: boolean
+          max_output_tokens_deep?: number | null
+          max_output_tokens_simple?: number | null
+          max_output_tokens_standard?: number | null
+          per_minute?: number | null
+          strictness?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       universities: {
         Row: {
           accent_color: string

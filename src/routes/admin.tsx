@@ -17,6 +17,7 @@ import { AdminUsersSection } from "@/components/admin/AdminUsersSection";
 import { AdminClassesSection } from "@/components/admin/AdminClassesSection";
 import { AdminSubjectsSection } from "@/components/admin/AdminSubjectsSection";
 import { AdminRegistrationSection } from "@/components/admin/AdminRegistrationSection";
+import { AdminTutorSection } from "@/components/admin/AdminTutorSection";
 import { ProPlansAdmin } from "@/components/ProPlansAdmin";
 import { AnnouncementsAdmin } from "@/components/AnnouncementsAdmin";
 import { ContactMessagesAdmin } from "@/components/ContactMessagesAdmin";
@@ -50,6 +51,7 @@ const SECTIONS: Record<AdminSectionId, () => React.ReactNode> = {
   classes: () => <AdminClassesSection />,
   subjects: () => <AdminSubjectsSection />,
   registration: () => <AdminRegistrationSection />,
+  tutor: () => <AdminTutorSection />,
   plans: () => <ProPlansAdmin />,
   announcements: () => <AnnouncementsAdmin />,
   messages: () => <ContactMessagesAdmin />,

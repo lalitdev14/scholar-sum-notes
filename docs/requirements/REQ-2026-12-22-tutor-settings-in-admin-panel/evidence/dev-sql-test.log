@@ -1,0 +1,141 @@
+PostgreSQL: PostgreSQL 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+Date: 2026-12-22T18:15:12Z
+Database: throwaway local cluster (unix socket, port 54398) with a minimal stub of Supabase's auth/storage schemas and the anon/authenticated/service_role roles (default privileges grant ALL to anon/authenticated, as on Supabase). Never the live DB.
+NOTICE:  database "t" does not exist, skipping
+stub auth/storage schemas + roles: OK
+
+=== Apply all migrations in filename order
+applied 48 migrations: OK (last: 20261222190000_tutor_settings.sql)
+
+=== Re-run the new migration (idempotency), run 2 and run 3
+PASS run 2 of 20261222190000_tutor_settings.sql: OK
+PASS run 3 of 20261222190000_tutor_settings.sql: OK
+
+=== Seed: one class, one user
+=== Single settings row exists after migration
+                   ?column?                   
+----------------------------------------------
+ PASS tutor_settings has exactly one row -> 1
+
+                      ?column?                       
+-----------------------------------------------------
+ PASS defaults: on, guided, empty text, NULL numbers
+
+=== RLS on, no policies
+            ?column?             
+---------------------------------
+ PASS RLS enabled on both tables
+
+         ?column?          
+---------------------------
+ PASS no RLS policies -> 0
+
+=== CHECK bounds (service role; each EXPECT ERROR line must be followed by an ERROR)
+           ?column?            
+-------------------------------
+ PASS boundary values accepted
+
+--- EXPECT ERROR: global instructions 2001 chars
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:20: ERROR:  new row for relation "tutor_settings" violates check constraint "tutor_settings_instructions_len"
+DETAIL:  Failing row contains (t, t, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..., {politics,"crypto trading"}, hints, 100, null, 4000, null, 10000, 1000, null, 10000000000, 120, 2026-12-22 18:15:14.677532+00, null).
+--- EXPECT ERROR: max output 99
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:22: ERROR:  new row for relation "tutor_settings" violates check constraint "tutor_settings_out_simple"
+DETAIL:  Failing row contains (t, t, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..., {politics,"crypto trading"}, hints, 99, null, 4000, null, 10000, 1000, null, 10000000000, 120, 2026-12-22 18:15:14.677532+00, null).
+--- EXPECT ERROR: max output 4001
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:24: ERROR:  new row for relation "tutor_settings" violates check constraint "tutor_settings_out_standard"
+DETAIL:  Failing row contains (t, t, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..., {politics,"crypto trading"}, hints, 100, 4001, 4000, null, 10000, 1000, null, 10000000000, 120, 2026-12-22 18:15:14.677532+00, null).
+--- EXPECT ERROR: per minute 0
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:26: ERROR:  new row for relation "tutor_settings" violates check constraint "tutor_settings_per_minute"
+DETAIL:  Failing row contains (t, t, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..., {politics,"crypto trading"}, hints, 100, null, 4000, null, 10000, 1000, null, 10000000000, 0, 2026-12-22 18:15:14.677532+00, null).
+--- EXPECT ERROR: per minute 121
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:28: ERROR:  new row for relation "tutor_settings" violates check constraint "tutor_settings_per_minute"
+DETAIL:  Failing row contains (t, t, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..., {politics,"crypto trading"}, hints, 100, null, 4000, null, 10000, 1000, null, 10000000000, 121, 2026-12-22 18:15:14.677532+00, null).
+--- EXPECT ERROR: daily messages 0
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:30: ERROR:  new row for relation "tutor_settings" violates check constraint "tutor_settings_msgs_free"
+DETAIL:  Failing row contains (t, t, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..., {politics,"crypto trading"}, hints, 100, null, 4000, 0, 10000, 1000, null, 10000000000, 120, 2026-12-22 18:15:14.677532+00, null).
+--- EXPECT ERROR: daily tokens 999
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:32: ERROR:  new row for relation "tutor_settings" violates check constraint "tutor_settings_tokens_pro"
+DETAIL:  Failing row contains (t, t, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..., {politics,"crypto trading"}, hints, 100, null, 4000, null, 10000, 1000, 999, 10000000000, 120, 2026-12-22 18:15:14.677532+00, null).
+--- EXPECT ERROR: site budget over 10 billion
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:34: ERROR:  new row for relation "tutor_settings" violates check constraint "tutor_settings_global_tokens"
+DETAIL:  Failing row contains (t, t, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..., {politics,"crypto trading"}, hints, 100, null, 4000, null, 10000, 1000, null, 10000000001, 120, 2026-12-22 18:15:14.677532+00, null).
+--- EXPECT ERROR: unknown strictness
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:36: ERROR:  new row for relation "tutor_settings" violates check constraint "tutor_settings_strictness"
+DETAIL:  Failing row contains (t, t, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..., {politics,"crypto trading"}, lenient, 100, null, 4000, null, 10000, 1000, null, 10000000000, 120, 2026-12-22 18:15:14.677532+00, null).
+--- EXPECT ERROR: 31 blocked topics
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:38: ERROR:  new row for relation "tutor_settings" violates check constraint "tutor_settings_blocked_topics_ok"
+DETAIL:  Failing row contains (t, t, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..., {"topic 1","topic 2","topic 3","topic 4","topic 5","topic 6","to..., hints, 100, null, 4000, null, 10000, 1000, null, 10000000000, 120, 2026-12-22 18:15:14.677532+00, null).
+--- EXPECT ERROR: blocked topic over 80 chars
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:40: ERROR:  new row for relation "tutor_settings" violates check constraint "tutor_settings_blocked_topics_ok"
+DETAIL:  Failing row contains (t, t, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..., {xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..., hints, 100, null, 4000, null, 10000, 1000, null, 10000000000, 120, 2026-12-22 18:15:14.677532+00, null).
+--- EXPECT ERROR: empty blocked topic
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:42: ERROR:  new row for relation "tutor_settings" violates check constraint "tutor_settings_blocked_topics_ok"
+DETAIL:  Failing row contains (t, t, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..., {"  "}, hints, 100, null, 4000, null, 10000, 1000, null, 10000000000, 120, 2026-12-22 18:15:14.677532+00, null).
+--- EXPECT ERROR: second settings row
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:44: ERROR:  new row for relation "tutor_settings" violates check constraint "tutor_settings_single_row"
+DETAIL:  Failing row contains (f, t, , {}, guided, null, null, null, null, null, null, null, null, null, 2026-12-22 18:15:14.814947+00, null).
+--- EXPECT ERROR: duplicate settings row
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:46: ERROR:  duplicate key value violates unique constraint "tutor_settings_pkey"
+DETAIL:  Key (id)=(t) already exists.
+            ?column?             
+---------------------------------
+ PASS 30 blocked topics accepted
+
+             ?column?             
+----------------------------------
+ PASS NULL (use default) accepted
+
+                     ?column?                     
+--------------------------------------------------
+ PASS class row with 4,000 / 1,000 chars accepted
+
+--- EXPECT ERROR: subject context 4001 chars
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:55: ERROR:  new row for relation "tutor_class_settings" violates check constraint "tutor_class_settings_context_len"
+DETAIL:  Failing row contains (cccccccc-0000-4000-8000-000000000001, f, cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..., rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr..., 2026-12-22 18:15:14.81724+00, 00000000-0000-4000-8000-0000000000f1).
+--- EXPECT ERROR: extra rules 1001 chars
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:57: ERROR:  new row for relation "tutor_class_settings" violates check constraint "tutor_class_settings_rules_len"
+DETAIL:  Failing row contains (cccccccc-0000-4000-8000-000000000001, f, cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..., rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr..., 2026-12-22 18:15:14.81724+00, 00000000-0000-4000-8000-0000000000f1).
+--- EXPECT ERROR: unknown class
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:59: ERROR:  insert or update on table "tutor_class_settings" violates foreign key constraint "tutor_class_settings_class_id_fkey"
+DETAIL:  Key (class_id)=(cccccccc-0000-4000-8000-0000000000ff) is not present in table "classes".
+=== No client access (anon / authenticated)
+--- EXPECT ERROR: anon select tutor_settings
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:65: ERROR:  permission denied for table tutor_settings
+--- EXPECT ERROR: anon select tutor_class_settings
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:67: ERROR:  permission denied for table tutor_class_settings
+                 sub                  
+--------------------------------------
+ 00000000-0000-4000-8000-0000000000f1
+
+--- EXPECT ERROR: authenticated select tutor_settings
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:71: ERROR:  permission denied for table tutor_settings
+--- EXPECT ERROR: authenticated update tutor_settings
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:73: ERROR:  permission denied for table tutor_settings
+--- EXPECT ERROR: authenticated select tutor_class_settings
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:75: ERROR:  permission denied for table tutor_class_settings
+--- EXPECT ERROR: authenticated insert tutor_class_settings
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:77: ERROR:  permission denied for table tutor_class_settings
+--- EXPECT ERROR: authenticated delete tutor_class_settings
+psql:/tmp/claude-0/s/635946398046/scratchpad/sql-tset/checks.sql:79: ERROR:  permission denied for table tutor_class_settings
+                             ?column?                             
+------------------------------------------------------------------
+ PASS grants: none for anon/authenticated, service_role can write
+
+                     ?column?                     
+--------------------------------------------------
+ PASS settings unchanged by refused client writes
+
+=== ON DELETE CASCADE: deleting the class removes its settings
+                    ?column?                     
+-------------------------------------------------
+ PASS class settings removed with the class -> 0
+
+=== ON DELETE SET NULL for updated_by
+                       ?column?                       
+------------------------------------------------------
+ PASS updated_by set to NULL when the user is deleted
+
+
+=== Re-run after data exists keeps the data
+PASS run 4 (with data): OK
+PASS data kept, still one row

@@ -37,6 +37,7 @@ import {
   TUTOR_NOT_CONFIGURED,
   TUTOR_OFFLINE,
   TUTOR_QUICK_ACTIONS,
+  TUTOR_CLASS_DISABLED,
   TUTOR_TOO_LONG,
   starterSuggestions,
   tutorSubjectKey,
@@ -76,7 +77,8 @@ type Problem =
   | { kind: "limit"; message: string }
   | { kind: "slow_down"; message: string }
   | { kind: "resting"; message: string }
-  | { kind: "too_long"; message: string };
+  | { kind: "too_long"; message: string }
+  | { kind: "blocked"; message: string };
 
 const GENERAL = "general";
 
@@ -130,17 +132,24 @@ export default function ConceptTutorPanel({
   }, [fixedSubject, pickedKey, subjects.data]);
   const subjectKey = tutorSubjectKey(subject?.classId);
 
+  const statusClassId = subject?.classId ?? null;
   const status = useQuery({
-    queryKey: ["tutor-status"],
+    queryKey: ["tutor-status", statusClassId],
     enabled: open && online,
     staleTime: 30_000,
     retry: 1,
-    queryFn: fetchTutorStatus,
+    queryFn: () => fetchTutorStatus(statusClassId),
   });
   const [notConfigured, setNotConfigured] = useState(false);
   const [turnedOff, setTurnedOff] = useState(false);
+  // Classes an admin turned the tutor off for (learned from a refused question).
+  const [offClasses, setOffClasses] = useState<ReadonlySet<string>>(() => new Set());
   const disabled = turnedOff || status.data?.enabled === false;
-  const unavailable = disabled || notConfigured || status.data?.configured === false;
+  const classOff =
+    !disabled &&
+    !!statusClassId &&
+    (status.data?.classDisabled === true || offClasses.has(statusClassId));
+  const unavailable = disabled || classOff || notConfigured || status.data?.configured === false;
 
   const [level, setLevel] = useState<TutorLevel>(() => loadTutorLevel() ?? DEFAULT_TUTOR_LEVEL);
   const [useNotes, setUseNotes] = useState(false);
@@ -221,6 +230,11 @@ export default function ConceptTutorPanel({
         setNotConfigured(true);
       } else if (err instanceof TutorRequestError && err.code === "disabled") {
         setTurnedOff(true);
+      } else if (err instanceof TutorRequestError && err.code === "class_disabled") {
+        const id = subject?.classId;
+        if (id) setOffClasses((prev) => new Set(prev).add(id));
+      } else if (err instanceof TutorRequestError && err.code === "blocked") {
+        setProblem({ kind: "blocked", message: err.message });
       } else if (err instanceof TutorRequestError && err.code === "slow_down") {
         setProblem({ kind: "slow_down", message: err.message });
       } else if (err instanceof TutorRequestError && err.code === "resting") {
@@ -437,7 +451,21 @@ export default function ConceptTutorPanel({
               {TUTOR_RESTING}
             </p>
           )}
-          {unavailable && !disabled && (
+          {classOff && (
+            <div
+              className="mb-3 flex items-start gap-2 rounded-xl border border-border bg-muted px-4 py-4 text-sm"
+              data-testid="tutor-class-disabled"
+            >
+              <PowerOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <div>
+                <p className="font-semibold">{TUTOR_CLASS_DISABLED}</p>
+                <p className="mt-1 text-muted-foreground">
+                  You can still ask about other subjects from the dashboard.
+                </p>
+              </div>
+            </div>
+          )}
+          {unavailable && !disabled && !classOff && (
             <div
               className="mb-3 rounded-xl border border-border bg-muted px-4 py-4 text-sm"
               data-testid="tutor-not-configured"
@@ -607,9 +635,11 @@ export default function ConceptTutorPanel({
                   ? TUTOR_OFFLINE
                   : disabled
                     ? TUTOR_DISABLED
-                    : unavailable
-                      ? TUTOR_NOT_CONFIGURED
-                      : `Ask about a concept${subject ? ` in ${subject.subject}` : ""}…`
+                    : classOff
+                      ? TUTOR_CLASS_DISABLED
+                      : unavailable
+                        ? TUTOR_NOT_CONFIGURED
+                        : `Ask about a concept${subject ? ` in ${subject.subject}` : ""}…`
               }
               aria-invalid={tooLong}
               aria-describedby="tutor-count"

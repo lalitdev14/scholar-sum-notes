@@ -15,6 +15,8 @@ export const TUTOR_COST_DEFAULTS = {
   historyAnswerMaxChars: 1500,
   notesMaxChars: 4000,
   dailyTokens: { free: 40_000, pro: 300_000 } satisfies Record<TutorPlan, number>,
+  /** Same as `TUTOR_DAILY_LIMITS` in `src/lib/tutor.ts`. */
+  dailyMessages: { free: 20, pro: 200 } satisfies Record<TutorPlan, number>,
   minTokensLeft: 500,
   perMinute: 5,
 } as const;
@@ -46,6 +48,8 @@ export type TutorCostConfig = {
   historyAnswerMaxChars: number;
   notesMaxChars: number;
   dailyTokens: Record<TutorPlan, number>;
+  /** Messages per student per day (UTC). */
+  dailyMessages: Record<TutorPlan, number>;
   minTokensLeft: number;
   perMinute: number;
   /** Site-wide tokens per day, or null for no site-wide cap. */
@@ -106,6 +110,10 @@ export function parseTutorCostConfig(env: Env): TutorCostConfig {
     dailyTokens: {
       free: envPositiveInt(env["TUTOR_DAILY_TOKENS_FREE"], d.dailyTokens.free),
       pro: envPositiveInt(env["TUTOR_DAILY_TOKENS_PRO"], d.dailyTokens.pro),
+    },
+    dailyMessages: {
+      free: envPositiveInt(env["TUTOR_DAILY_MESSAGES_FREE"], d.dailyMessages.free, 100_000),
+      pro: envPositiveInt(env["TUTOR_DAILY_MESSAGES_PRO"], d.dailyMessages.pro, 100_000),
     },
     minTokensLeft: envPositiveInt(env["TUTOR_MIN_TOKENS_LEFT"], d.minTokensLeft),
     perMinute: envPositiveInt(env["TUTOR_PER_MINUTE"], d.perMinute, 1000),

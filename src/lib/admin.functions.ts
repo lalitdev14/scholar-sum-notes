@@ -5,6 +5,21 @@ import { noteToPlainText } from "@/lib/note-format";
 import { slideStorageFiles } from "@/lib/slide-copy-path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GateOptions } from "@/lib/admin-security";
+import {
+  EMPTY_TUTOR_CLASS_SETTINGS,
+  EMPTY_TUTOR_GLOBAL_SETTINGS,
+  TUTOR_MIGRATION_NOTICE,
+  TutorClassSettingsInput,
+  TutorGlobalSettingsInput,
+  TutorPreviewRequestSchema,
+  auditDiff,
+  classSettingsFromRow,
+  globalSettingsToRow,
+  isMissingTableError,
+  normalizeGlobalSettings,
+  resolveTutorConfigFrom,
+  type TutorClassSettings,
+} from "@/lib/tutor-settings";
 
 /**
  * Every admin server function goes through one gate (src/lib/admin-gate.server.ts): an admin
@@ -1077,4 +1092,201 @@ export const getSignInAttempts = createServerFn({ method: "POST" })
       if (email.includes("@")) labels.set(emailHash(email), email);
     }
     return (rows ?? []).map((r) => ({ ...r, admin_email: labels.get(r.email_hash) ?? null }));
+  });
+
+/* ---------- Concept tutor settings (REQ-2026-12-22-tutor-settings-in-admin-panel) ---------- */
+
+/**
+ * The global tutor settings, the effective values with their source (setting / env / default)
+ * and whether the migration has been applied. Every admin can read; only the super admin
+ * changes the site-wide settings.
+ */
+export const getTutorSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const scope = await adminScope(context);
+    const { loadTutorGlobalSettings } = await import("@/lib/tutor-settings.server");
+    const loaded = await loadTutorGlobalSettings(scope.supabaseAdmin);
+    const resolved = resolveTutorConfigFrom(process.env, loaded.settings, loaded.migrated);
+    const { updatedAt, updatedBy, ...settings } = loaded.settings ?? {
+      ...EMPTY_TUTOR_GLOBAL_SETTINGS,
+      updatedAt: null,
+      updatedBy: null,
+    };
+    return {
+      migrated: loaded.migrated,
+      canEditGlobal: scope.isSuper,
+      settings,
+      updatedAt,
+      updatedBy: updatedBy ? await scope.emailOf(updatedBy) : null,
+      effective: resolved.sources,
+      envDisabled: resolved.envDisabled,
+    };
+  });
+
+export const updateTutorSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => TutorGlobalSettingsInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await adminScope(context, SENSITIVE);
+    assertSuper(scope);
+    const server = await import("@/lib/tutor-settings.server");
+    const normalized = normalizeGlobalSettings(data);
+    if (!normalized.ok) throw new Error(normalized.error);
+    const before = await server.loadTutorGlobalSettings(scope.supabaseAdmin);
+    if (!before.migrated) throw new Error(TUTOR_MIGRATION_NOTICE);
+    const row = globalSettingsToRow(normalized.value);
+    const { error } = await scope.supabaseAdmin.from("tutor_settings").upsert({
+      id: true,
+      ...row,
+      updated_at: new Date().toISOString(),
+      updated_by: context.userId,
+    });
+    if (error) throw new Error(error.message);
+    server.invalidateTutorSettingsCache();
+    const {
+      updatedAt: _a,
+      updatedBy: _b,
+      ...prev
+    } = before.settings ?? { ...EMPTY_TUTOR_GLOBAL_SETTINGS, updatedAt: null, updatedBy: null };
+    const changes = auditDiff(prev, normalized.value);
+    await scope.audit("tutor.settings.update", "Concept tutor (global)", {
+      changed: Object.keys(changes),
+      changes,
+    });
+    return { ok: true, settings: normalized.value, changed: Object.keys(changes) };
+  });
+
+/** Classes in the admin's scope with their tutor settings, filtered by a search text. */
+export const listTutorClassSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ search: z.string().max(200).default("") }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin, universityId } = await adminScope(context);
+    let query = supabaseAdmin
+      .from("classes")
+      .select("id, subject, code, professor, term, university_id")
+      .is("deleted_at", null)
+      .order("subject");
+    if (universityId) query = query.or(`university_id.eq.${universityId},university_id.is.null`);
+    const { data: classes, error } = await query;
+    if (error) throw new Error(error.message);
+    const needle = data.search.trim().toLowerCase();
+    const matches = (classes ?? []).filter(
+      (c) =>
+        canManageClass(universityId, c.university_id) &&
+        (!needle ||
+          [c.subject, c.code, c.professor, c.term].some((v) =>
+            (v ?? "").toLowerCase().includes(needle),
+          )),
+    );
+    const shown = matches.slice(0, 100);
+    let migrated = true;
+    const settings = new Map<string, TutorClassSettings>();
+    const updated = new Map<string, string | null>();
+    if (shown.length) {
+      const { data: rows, error: rowsError } = await supabaseAdmin
+        .from("tutor_class_settings")
+        .select("*")
+        .in(
+          "class_id",
+          shown.map((c) => c.id),
+        );
+      if (rowsError) {
+        if (!isMissingTableError(rowsError)) throw new Error(rowsError.message);
+        migrated = false;
+      }
+      for (const r of rows ?? []) {
+        settings.set(r.class_id, classSettingsFromRow(r));
+        updated.set(r.class_id, r.updated_at ?? null);
+      }
+    }
+    return {
+      migrated,
+      total: matches.length,
+      classes: shown.map((c) => ({
+        id: c.id,
+        subject: c.subject,
+        code: c.code,
+        professor: c.professor,
+        term: c.term,
+        settings: settings.get(c.id) ?? { ...EMPTY_TUTOR_CLASS_SETTINGS },
+        customized: settings.has(c.id),
+        updatedAt: updated.get(c.id) ?? null,
+      })),
+    };
+  });
+
+export const updateTutorClassSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => TutorClassSettingsInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await adminScope(context, SENSITIVE);
+    const server = await import("@/lib/tutor-settings.server");
+    const { data: target, error: targetError } = await scope.supabaseAdmin
+      .from("classes")
+      .select("id, subject, code, university_id")
+      .eq("id", data.classId)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (targetError) throw new Error(targetError.message);
+    if (!target) throw new Error("Class not found.");
+    if (!canManageClass(scope.universityId, target.university_id)) {
+      throw new Error("This class belongs to another university.");
+    }
+    const before = await server.loadTutorClassSettings(data.classId, scope.supabaseAdmin);
+    if (!before.migrated) throw new Error(TUTOR_MIGRATION_NOTICE);
+    const next = {
+      enabled: data.enabled,
+      subjectContext: data.subjectContext.trim(),
+      extraRules: data.extraRules.trim(),
+    };
+    const { error } = await scope.supabaseAdmin.from("tutor_class_settings").upsert({
+      class_id: data.classId,
+      enabled: next.enabled,
+      subject_context: next.subjectContext,
+      extra_rules: next.extraRules,
+      updated_at: new Date().toISOString(),
+      updated_by: context.userId,
+    });
+    if (error) throw new Error(error.message);
+    server.invalidateTutorSettingsCache(data.classId);
+    const changes = auditDiff(before.settings ?? EMPTY_TUTOR_CLASS_SETTINGS, next);
+    await scope.audit("tutor.class.update", `${target.code} ${target.subject}`, {
+      classId: data.classId,
+      changed: Object.keys(changes),
+      changes,
+    });
+    return { ok: true, settings: next };
+  });
+
+/** The exact system prompt a student would get for a class, level and test question. */
+export const previewTutorPrompt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => TutorPreviewRequestSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin, universityId } = await adminScope(context);
+    if (data.classId) {
+      const { data: target } = await supabaseAdmin
+        .from("classes")
+        .select("university_id")
+        .eq("id", data.classId)
+        .maybeSingle();
+      if (!target) throw new Error("Class not found.");
+      if (!canManageClass(universityId, target.university_id)) {
+        throw new Error("This class belongs to another university.");
+      }
+    }
+    const { buildTutorPreview } = await import("@/lib/tutor.server");
+    const p = await buildTutorPreview(data);
+    return {
+      system: p.system,
+      maxOutputTokens: p.maxOutputTokens,
+      enabled: p.enabled,
+      envDisabled: p.runtime.envDisabled,
+      classEnabled: p.classEnabled,
+      blockedTopic: p.blockedTopic,
+    };
   });

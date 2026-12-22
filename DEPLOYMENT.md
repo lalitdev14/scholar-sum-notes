@@ -145,6 +145,8 @@ remove a limit. Redeploy after changing them.
 | `TUTOR_DAILY_TOKENS_PRO` | tokens per Pro student per day (UTC) | `300000` |
 | `TUTOR_MIN_TOKENS_LEFT` | a question is refused when fewer tokens than this are left today | `500` |
 | `TUTOR_PER_MINUTE` | questions per student per minute ("Slow down a little…" after that) | `5` |
+| `TUTOR_DAILY_MESSAGES_FREE` | messages per Free student per day (UTC) | `20` |
+| `TUTOR_DAILY_MESSAGES_PRO` | messages per Pro student per day (UTC) | `200` |
 | `TUTOR_GLOBAL_DAILY_TOKENS` | tokens per day for **all** students together; when reached the tutor "is resting for today" | unset = no site-wide cap |
 
 How it works: tokens are the provider's reported input + output usage (estimated at ~4
@@ -165,6 +167,9 @@ about **305,000**. Multiply by your active students to size `TUTOR_GLOBAL_DAILY_
 **Also set a hard monthly spending limit (budget cap) in your LLM provider's dashboard** for the
 key in `TUTOR_AI_API_KEY`. It is the final backstop if anything here is misconfigured, and a
 separate key just for the tutor makes its spending easy to see.
+
+Most of these can also be changed without a redeploy in the admin portal → **Concept tutor**
+(see "3h. Tutor settings in the admin panel"); an admin setting overrides the env var.
 
 ### Lecture transcription (optional)
 
@@ -440,6 +445,45 @@ group by u.email, r.role order by r.role, u.email;
 
 Audit rows can't be edited or deleted (not even by the service role). Rows older than 2 years can
 be removed with `select public.purge_admin_audit_log();` (SQL editor or service role only).
+
+## 3h. Tutor settings in the admin panel
+
+Admin portal → **Concept tutor** (`/admin?section=tutor`) manages the tutor without code changes
+or redeploys: global on/off, global instructions (≤ 2,000 characters), blocked topics (≤ 30
+phrases; a matching question is declined without calling the model), integrity strictness
+(Hints only / Guided steps / Full worked examples for practice problems), max output tokens per
+level (100–4,000), daily message and token limits for Free and Pro, the site-wide daily token
+budget and the per-minute limit; per class: on/off, subject context (≤ 4,000) and extra rules
+(≤ 1,000); and a preview of the exact system prompt with an optional test run (counted toward
+the admin's own usage). Every admin can read the settings and edit classes in their scope; only
+the super admin can change the site-wide settings. Saving asks for a fresh 6-digit code and
+writes an `admin_audit_log` row (`tutor.settings.update` / `tutor.class.update`) with
+before/after values.
+
+### Migration
+
+Apply `supabase/migrations/20261222190000_tutor_settings.sql` in the Supabase SQL editor
+(idempotent; safe to run twice and safe while older code is live). It creates
+`tutor_settings` (one row) and `tutor_class_settings` (one row per customised class, deleted
+with the class), with CHECK constraints for every bound, RLS on and no access for browser
+roles (the server reads and writes them with the service role only). Until it is applied the
+tutor keeps working on env values and defaults, and the admin section shows "Run the tutor
+settings migration to edit these". Deploy order doesn't matter: the code works with or without
+the tables.
+
+### Precedence
+
+For each limit: **admin setting > server env var > built-in default**. An empty field in the
+admin form means "use the env var, or the default if that's unset"; numbers are clamped to safe
+bounds when saved. The form shows each effective value and where it comes from (admin setting /
+server env / default). The env kill switch `TUTOR_ENABLED=false` always wins over the admin
+on/off switch. The core prompt rules (no raw HTML, learning topics only, notes and context are
+reference material, admit uncertainty) are in code and can't be removed; admin text goes in
+delimited sections after them.
+
+Settings are cached per server instance for up to 60 seconds (the instance where the admin
+saved applies them at once). `TUTOR_SETTINGS_CACHE_MS` can only lower that cache time (tests
+use `0`).
 
 ## 4. Post-deploy checklist
 

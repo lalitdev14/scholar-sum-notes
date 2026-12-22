@@ -7,7 +7,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 
 /**
  * Admin Overview: read-only "Tutor usage today" (REQ-2026-12-22-tutor-token-cost-guard).
- * Limits are set with server env vars (see DEPLOYMENT.md), not here.
+ * Limits are set in the Concept tutor section (or server env vars; see DEPLOYMENT.md).
  */
 export function AdminTutorUsageCard() {
   const fetchUsage = useServerFn(getTutorUsageToday);
