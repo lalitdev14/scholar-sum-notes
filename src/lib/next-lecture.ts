@@ -5,6 +5,12 @@
  */
 
 import { DAY_SHORT, type Meeting } from "@/lib/meeting-times";
+import {
+  classWeekday,
+  hasDayRules,
+  sectionWindow,
+  type AcademicCalendar,
+} from "@/lib/academic-calendar";
 
 export const NYU_TIME_ZONE = "America/New_York";
 
@@ -22,6 +28,12 @@ export type ScheduledClass = {
   endDate: string | null;
   /** "YYYY-MM-DD" dates with no class (holidays from an Albert import). */
   skipDates?: string[];
+  /** Saved term (NYU class search id, or "manual"/"albert"), to match the university calendar. */
+  term?: string | null;
+  /** When the times were saved (places manual times in a term). */
+  savedAt?: string | null;
+  /** "YYYY-MM-DD" the student marked the class done: no lectures from that day on. */
+  completedOn?: string | null;
 };
 
 export type NextLecture = {
@@ -124,20 +136,26 @@ const weekday = (c: Civil) => (new Date(Date.UTC(c.y, c.m - 1, c.d)).getUTCDay()
 /**
  * The lecture happening now (if any) or else the soonest upcoming one, across all classes,
  * counting only days within each section's start and end dates and not on its skipped dates.
- * Null when none is left.
+ * With the university's academic calendar, also not on holidays/breaks/reading days, with
+ * substitution days ("classes meet according to a Monday schedule"), only within the term's
+ * classes, and never from the day the student marked the class done. Null when none is left.
  */
 export function findNextLecture(
   items: ScheduledClass[],
   now: Date,
   tz = NYU_TIME_ZONE,
+  calendar?: AcademicCalendar | null,
 ): NextLecture | null {
   const p = zonedParts(now, tz);
   const today: Civil = { y: p.y, m: p.m, d: p.d };
+  const todayIso = isoOf(today);
+  const dayRules = hasDayRules(calendar);
   let best: NextLecture | null = null;
   for (const item of items) {
     if (!item.meetings.length) continue;
-    const first = parseIsoDate(item.startDate);
-    const last = parseIsoDate(item.endDate);
+    const window = sectionWindow(calendar, item, todayIso);
+    const first = parseIsoDate(window.first);
+    const last = parseIsoDate(window.last);
     if (last && civilKey(last) < civilKey(today)) continue;
     // Start from yesterday (a late lecture could run past midnight) or the first day of term,
     // and look 9 days ahead (yesterday … today+7) so that, once this week's only meeting has
@@ -145,14 +163,17 @@ export function findNextLecture(
     let from = addDays(today, -1);
     if (first && civilKey(first) > civilKey(from)) from = first;
     const skips = new Set(item.skipDates ?? []);
+    const lookFurther = skips.size > 0 || dayRules;
     let found = false;
     for (let i = 0; i < MAX_LOOKAHEAD_DAYS; i++) {
       // Nine days cover every weekly meeting; look further only when skipped dates hid them.
-      if (i >= LOOKAHEAD_DAYS && (found || !skips.size)) break;
+      if (i >= LOOKAHEAD_DAYS && (found || !lookFurther)) break;
       const day = addDays(from, i);
       if (last && civilKey(day) > civilKey(last)) break;
-      if (skips.size && skips.has(isoOf(day))) continue;
-      const wd = weekday(day);
+      const iso = isoOf(day);
+      if (skips.size && skips.has(iso)) continue;
+      const wd = classWeekday(calendar, iso);
+      if (wd === null) continue;
       for (const m of item.meetings) {
         if (m.day !== wd) continue;
         const start = zonedTimeToUtc(day, m.start, tz);

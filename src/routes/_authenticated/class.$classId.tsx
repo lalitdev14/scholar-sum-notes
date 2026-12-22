@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ClassSectionButton } from "@/components/SectionPicker";
 import { ClassTimer } from "@/components/ClassTimer";
+import { ClassDoneControl } from "@/components/ClassDoneDialog";
 import { NewsBanner, NewsBannerShowButton } from "@/components/NewsBanner";
 import { AskTutorButton } from "@/components/tutor/AskTutorButton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1448,6 +1449,9 @@ function ClassPage() {
                     open={sectionPickerOpen}
                     onOpenChange={setSectionPickerOpen}
                   />
+                )}
+                {klass && (
+                  <ClassDoneControl classId={klass.id} subject={klass.subject} className="-ml-2" />
                 )}
               </div>
             </div>

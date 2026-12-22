@@ -141,7 +141,7 @@ pass; `evidence/dev-sql-test.log`; screenshots `evidence/dev-*.png`)
 | AC-9  | Server counts the uploader's shares in the last 24 h at start and finish; the 11th is refused with "You can share up to 10 slide decks a day. Try again tomorrow."; admins exempt (e2e with 10 seeded for both). |
 | AC-10 | Private upload/rename/remove/bookmarks code paths unchanged; e2e: private upload goes to `<uid>/<class>/…` + `lecture_slides`, no Class badge, rename/remove/bookmark present; SQL test: private insert still allowed. |
 | AC-11 | Migration applied after all 48 earlier migrations on a throwaway local PostgreSQL 16 with stubbed auth/storage, re-run twice (once with data); RLS for enrolled, non-enrolled, admin in/out of university scope, super admin, anon. Local DB deleted afterwards. |
-| AC-12 | Screenshots at 390 and 1280 px, light and dark (class page, share dialog, admin list); no horizontal scroll (checked). `DEPLOYMENT.md` § 3f documents the migration and the flow. `bun run typecheck`, `bun test src` (497 pass), `bun run build`, prettier + eslint on changed files pass. |
+| AC-12 | Screenshots at 390 and 1280 px, light and dark (class page, share dialog, admin list); no horizontal scroll (checked). `DEPLOYMENT.md` § 3g documents the migration and the flow. `bun run typecheck`, `bun test src` (497 pass), `bun run build`, prettier + eslint on changed files pass. |
 
 **Decisions / limitations**
 

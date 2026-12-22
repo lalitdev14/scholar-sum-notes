@@ -13,11 +13,15 @@
  *
  * Class times are New York wall-clock times (America/New_York), converted to real instants per
  * day, so daylight-saving changes are handled; only days within the section's term dates count,
- * and never a skipped date (holidays from an Albert class calendar import).
+ * and never a skipped date (holidays from an Albert class calendar import). With the
+ * university's academic calendar (REQ-2026-12-22-university-academic-calendar) also never on a
+ * holiday/break/reading day, after the term's last day of classes, or from the day the student
+ * marked the class done; substitution days use the substituted weekday's classes.
  */
 
 import type { Meeting } from "@/lib/meeting-times";
 import { NYU_TIME_ZONE, zonedParts, zonedTimeToUtc } from "@/lib/next-lecture";
+import { classWeekday, sectionWindow, type AcademicCalendar } from "@/lib/academic-calendar";
 
 export const REMINDER_OFFSETS = [15, 5] as const;
 export type ReminderOffset = (typeof REMINDER_OFFSETS)[number];
@@ -46,6 +50,12 @@ export type ReminderClass = {
   endDate: string | null;
   /** "YYYY-MM-DD" dates with no class (no reminder on them). */
   skipDates?: string[];
+  /** Saved term (NYU class search id or a placeholder), to match the university calendar. */
+  term?: string | null;
+  /** When the times were saved. */
+  savedAt?: string | null;
+  /** "YYYY-MM-DD" the student marked the class done: no reminders from that day on. */
+  completedOn?: string | null;
 };
 
 export type PushPayload = {
@@ -86,8 +96,6 @@ function parseIsoDate(s: string | null | undefined): Civil | null {
 const civilKey = (c: Civil) => c.y * 10000 + c.m * 100 + c.d;
 const isoOf = (c: Civil) =>
   `${c.y}-${String(c.m).padStart(2, "0")}-${String(c.d).padStart(2, "0")}`;
-/** 0 = Monday … 6 = Sunday (same as `Meeting.day`). */
-const weekday = (c: Civil) => (new Date(Date.UTC(c.y, c.m - 1, c.d)).getUTCDay() + 6) % 7;
 
 /** True when the `offsetMin` reminder for an event starting at `start` should be sent at `now`. */
 export function isReminderDue(start: Date, offsetMin: number, now: Date): boolean {
@@ -101,10 +109,17 @@ export function isReminderDue(start: Date, offsetMin: number, now: Date): boolea
  * Start instants of the class's meetings between now and now + LOOKAHEAD_MS (New York time,
  * within term dates, not on skipped dates). Looks at the New York calendar days covering that span (at most two).
  */
-export function classStartsSoon(cls: ReminderClass, now: Date, tz = NYU_TIME_ZONE): Date[] {
+export function classStartsSoon(
+  cls: ReminderClass,
+  now: Date,
+  tz = NYU_TIME_ZONE,
+  calendar?: AcademicCalendar | null,
+): Date[] {
   if (!cls.meetings.length) return [];
-  const first = parseIsoDate(cls.startDate);
-  const last = parseIsoDate(cls.endDate);
+  const p0 = zonedParts(now, tz);
+  const window = sectionWindow(calendar, cls, isoOf({ y: p0.y, m: p0.m, d: p0.d }));
+  const first = parseIsoDate(window.first);
+  const last = parseIsoDate(window.last);
   const days: Civil[] = [];
   for (const instant of [now, new Date(now.getTime() + LOOKAHEAD_MS)]) {
     const p = zonedParts(instant, tz);
@@ -117,7 +132,8 @@ export function classStartsSoon(cls: ReminderClass, now: Date, tz = NYU_TIME_ZON
     if (first && civilKey(day) < civilKey(first)) continue;
     if (last && civilKey(day) > civilKey(last)) continue;
     if (cls.skipDates?.includes(isoOf(day))) continue;
-    const wd = weekday(day);
+    const wd = classWeekday(calendar, isoOf(day));
+    if (wd === null) continue;
     for (const m of cls.meetings) {
       if (m.day !== wd) continue;
       const start = zonedTimeToUtc(day, m.start, tz);
@@ -174,6 +190,8 @@ export function classReminderTag(classId: string, startsAt: string, offsetMin: n
 export function computeDueReminders(input: {
   classes: ReminderClass[];
   settings?: Map<string, ReminderSettings>;
+  /** The academic calendar of each student's university (none = only the section's dates). */
+  calendarFor?: (userId: string) => AcademicCalendar | null | undefined;
   now: Date;
 }): DueReminder[] {
   const { now } = input;
@@ -186,7 +204,8 @@ export function computeDueReminders(input: {
 
   for (const cls of input.classes) {
     if (!prefs(cls.userId).classes) continue;
-    for (const start of classStartsSoon(cls, now)) {
+    const calendar = input.calendarFor?.(cls.userId) ?? null;
+    for (const start of classStartsSoon(cls, now, NYU_TIME_ZONE, calendar)) {
       for (const offsetMin of REMINDER_OFFSETS) {
         if (!isReminderDue(start, offsetMin, now)) continue;
         const startsAt = start.toISOString();
