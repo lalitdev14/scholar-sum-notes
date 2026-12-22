@@ -1,15 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import {
   DB_FLOOR,
-  DEFAULT_THRESHOLD,
   HOLD_MS,
+  LEGACY_SOUND_CHECK_KEYS,
+  OPTIMAL_SPEECH_DBFS,
   QUIET_WARN_MS,
-  THRESHOLD_MAX,
-  THRESHOLD_MIN,
-  clampThreshold,
   formatDb,
   initialHold,
   initialQuiet,
+  levelState,
   meterFraction,
   rms,
   rmsToDbfs,
@@ -73,14 +72,47 @@ describe("smoothing", () => {
   });
 });
 
-describe("threshold", () => {
-  test("defaults and clamps to the slider range", () => {
-    expect(clampThreshold(undefined)).toBe(DEFAULT_THRESHOLD);
-    expect(clampThreshold("abc")).toBe(DEFAULT_THRESHOLD);
-    expect(clampThreshold("-50")).toBe(-50);
-    expect(clampThreshold(-90)).toBe(THRESHOLD_MIN);
-    expect(clampThreshold(-5)).toBe(THRESHOLD_MAX);
-    expect(DEFAULT_THRESHOLD).toBe(-45);
+describe("fixed optimal speech level", () => {
+  test("is a single fixed constant of -35 dBFS", () => {
+    expect(OPTIMAL_SPEECH_DBFS).toBe(-35);
+  });
+
+  test("below the threshold is red (quiet)", () => {
+    expect(levelState(-35.1)).toBe("quiet");
+    expect(levelState(-36)).toBe("quiet");
+    expect(levelState(-80)).toBe("quiet");
+    expect(levelState(DB_FLOOR)).toBe("quiet");
+  });
+
+  test("exactly at the threshold is green (good)", () => {
+    expect(levelState(-35)).toBe("good");
+    expect(levelState(OPTIMAL_SPEECH_DBFS)).toBe("good");
+  });
+
+  test("above the threshold is green (good)", () => {
+    expect(levelState(-34.9)).toBe("good");
+    expect(levelState(-20)).toBe("good");
+    expect(levelState(0)).toBe("good");
+  });
+
+  test("no reading yet is 'listening'", () => {
+    expect(levelState(null)).toBe("listening");
+    expect(levelState(Number.NaN)).toBe("listening");
+  });
+
+  test("hold and quiet timers agree with the colour at the fixed threshold", () => {
+    const t = OPTIMAL_SPEECH_DBFS;
+    expect(stepHold(initialHold(), t, t, HOLD_MS).passed).toBe(true);
+    expect(stepHold(initialHold(), t - 0.1, t, HOLD_MS).passed).toBe(false);
+    expect(stepQuiet(initialQuiet(), t - 0.1, t, QUIET_WARN_MS).warning).toBe(true);
+    expect(stepQuiet(initialQuiet(), t, t, QUIET_WARN_MS).warning).toBe(false);
+  });
+
+  test("lists the old opt-in preference keys for clean-up", () => {
+    expect(LEGACY_SOUND_CHECK_KEYS).toEqual([
+      "lectureloop:sound-check",
+      "lectureloop:sound-check-threshold",
+    ]);
   });
 });
 
