@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-22-university-academic-calendar            |
-| Status       | In build          |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-22          |
 | Branch       | `claude/academic-calendar` |
@@ -95,7 +95,122 @@ Afterwards the backend knows each university's academic calendar: term dates, la
 
 ## 7. Build summary (developer)
 
-What was changed and how each acceptance criterion is met.
+Built on `claude/academic-calendar` (from `preprod`).
+
+**Files**
+
+- `supabase/migrations/20261222120000_university_academic_calendar.sql` (new, idempotent):
+  `university_calendar_events` (`id`, `university_id` → universities, `term`, `kind` (9 kinds,
+  CHECK), `start_date`, `end_date` (≥ start, ≤ 120 days), `follows_weekday` 0 = Monday … 6 =
+  Sunday (required for, and only for, `classes_follow`), `label`, `source_url`, `created_at`,
+  `updated_at` (trigger), `updated_by`; unique `(university_id, term, kind, start_date)`).
+  RLS on; one SELECT policy for `authenticated`; grants: `authenticated` SELECT only, `anon`
+  nothing, `service_role` all. `class_completion (user_id, class_id, completed_on)`, PK
+  `(user_id, class_id)`, RLS own rows (insert also requires an enrollment in the class), removed
+  by a trigger when the enrollment is deleted.
+- `supabase/migrations/20261222120100_seed_nyu_academic_calendar.sql` (new, idempotent): makes
+  sure NYU exists (`INSERT … ON CONFLICT DO NOTHING`, then looked up by `email_domain = 'nyu.edu'`)
+  and upserts 15 events on `(university_id, term, kind, start_date)`, all with `source_url`.
+- `src/lib/academic-calendar.ts` (pure, client + server): kinds/labels, `buildAcademicCalendar`
+  (term windows, no-class days with ranges expanded, substitution days), `termLabelOf` (NYU
+  class search ids `1268` → Fall 2026, `1274` → Spring 2027), `sectionTerm`, `sectionWindow`,
+  `classWeekday`, date helpers, `eventFromRow`.
+- `src/lib/next-lecture.ts`: `ScheduledClass` gains optional `term`, `savedAt`, `completedOn`;
+  `findNextLecture(items, now, tz, calendar?)` uses the effective window and `classWeekday`
+  (looks past breaks up to 70 days). Without a calendar the behaviour is unchanged.
+- `src/lib/class-timer.ts`, `src/lib/reminders.ts` (`classStartsSoon(…, calendar)`,
+  `computeDueReminders({ …, calendarFor })`), `src/lib/reminders.server.ts` (tick loads
+  sections' `term`/`updated_at`, profiles' university, `class_completion` and every university's
+  calendar with the service role; a profile without a university uses NYU's calendar).
+- `src/lib/academic-calendar-client.ts`: `useAcademicCalendar` (profile's university, else NYU;
+  React Query, stale/refetch daily), `useMyCompletions`, mark/undo mutations (optimistic).
+  Query roots `academic-calendar` and `class-completion` added to the offline cache
+  (`offline/persist.ts`), so the countdown stays right offline.
+- `src/lib/class-sections.ts`: also reads `updated_at` (the save date places manual times in a
+  term).
+- `src/components/NextLectureCard.tsx`: calendar + completions; "⋯" menu → "This class is over
+  for me"; "Semester's over" state (one class: "Semester's over — no more classes for <subject>";
+  several: "Semester's over" + "No upcoming lectures this term") with an **Add next term's
+  classes** button (opens the subjects/sections form) instead of a countdown.
+- `src/components/ClassDoneDialog.tsx`: date dialog (default today, New York) + toast with Undo;
+  `ClassDoneControl` on the class page ("My final for this class is done" / "Class done for you
+  · Dec 4 · Undo"). `ClassTimer.tsx`: calendar + completion ("Class done for you").
+- Admin: `src/lib/admin-calendar.functions.ts` (`getCalendarAdmin`, `createCalendarEvent`,
+  `updateCalendarEvent`, `deleteCalendarEvent`: admin gate, writes `{ stepUp: true }`, university
+  scope, zod validation, audit `calendar.event.create|update|delete` with before/after),
+  `src/components/admin/AdminCalendarSection.tsx`, nav entry "Academic calendar"
+  (`admin-sections.ts`, `routes/admin.tsx`), audit-log labels.
+- `src/integrations/supabase/types.ts`: entries for both tables (inserted, file not reformatted).
+- Tests: `src/lib/academic-calendar.test.ts` (28 tests). `DEPLOYMENT.md` section 3f.
+
+**Matching a section to a term:** an NYU section uses its term id; manual times / Albert imports /
+unknown ids use the term containing the section's start date, else the day the times were saved
+(`class_sections.updated_at`), else today; saved between terms → the next term. A section whose
+own start date is outside every known term (e.g. a January-term class) keeps its own dates. The
+"class done" date is exclusive: no lectures, timer or reminders from that day on.
+
+**Acceptance criteria**
+
+| AC    | How it is met |
+| ----- | ------------- |
+| AC-1  | Migration as above; tested on a throwaway local PostgreSQL 16 with a stubbed auth schema: all 47 earlier migrations + both new ones applied, new ones run twice (no duplicates), RLS/grants checked (student reads calendar, insert/update/delete refused, anon refused; completions own-rows only, not-enrolled insert refused, unenroll removes it; constraints). 31/31 checks pass — `evidence/dev-sql-test.log`. Never the live DB. |
+| AC-2  | 15 NYU rows (table below), every row with `source_url`; idempotent upsert (re-run keeps 15 rows; an existing `NYU`/nyu.edu row is reused, no second university). Unverified dates omitted (list below). |
+| AC-3  | `NO_CLASS_KINDS` days return no weekday. Unit tests: Labor Day (Mon Sep 7 → Sep 14), Thanksgiving Thu–Fri (→ Tue Dec 1), Spring Break Mon–Fri Mar 15–19 2027 (→ Mon Mar 22). |
+| AC-4  | `classes_follow` → `follows_weekday`. Unit tests: Wed Oct 14 2026 runs Monday classes (Monday class after Fall Break → Oct 14; Wednesday class → Oct 21); Tue Feb 16 2027 after Presidents Day. |
+| AC-5  | Effective end = min(own end, term `classes_end`, done − 1). Unit test with the product owner's case: Mon 4:55–6:55 pm "Your times", no end date, now Tue 2026-12-22 12:54 pm New York → `findNextLecture` null (the old logic gave Mon Dec 28, as in the screenshot), class timer `ended`, also in the break (Jan 10) and for an NYU Fall section (`1268`). Browser: card shows "Semester's over — no more classes for Fundamental algorithm". |
+| AC-6  | Card menu and class page; date input (default today NY); optimistic update; toast Undo and class-page Undo. Unit tests (done date stops lectures, timer `ended`, other class continues, undo). Browser: mark done Dec 7 → countdown moves to Databases → Undo → back; class page timer `before` → `ended` → Undo → `before`; row stored/removed. |
+| AC-7  | `data-status="none"` renders the "Semester's over" state with "Add next term's classes" (opens the subjects form). Browser at 390/1280, light/dark. |
+| AC-8  | Tick uses `computeDueReminders({ calendarFor })` with completions. Unit tests: Labor Day none (1 without calendar), Mondays Dec 21/28 none, done date none, substitution day Wed Oct 14 reminded. |
+| AC-9  | Admin "Academic calendar": university select (super admin, several universities) + term filter, list, add/edit/delete dialogs; writes go through `useStepUp` + server `{ stepUp: true }`; audit entries. Browser: 15 rows, Fall filter 8, add (saved + audit `aal2`), duplicate refused with a message, edit, delete, a 30-min-old code opens "Confirm it's you" and nothing is deleted. |
+| AC-10 | Albert `skip_dates` and section start/end still applied (unit test with both); all existing next-lecture / class-timer / reminder tests pass unchanged. |
+| AC-11 | 390 and 1280, light and dark, no horizontal scroll (checked). `DEPLOYMENT.md` 3f. `bun run typecheck`, `bun test src` (485 pass), `bun run build`, prettier + eslint on changed files pass. |
+
+**Seeded NYU dates** — source for every row: NYU Bulletin, University "2026-2027 Academic
+Calendar", https://bulletins.nyu.edu/nyu/academic-calendar/ (fetched 2026-12-22; copy in
+`evidence/nyu-bulletin-academic-calendar-2026-27.txt`). The page links to the Office of the
+Registrar's academic calendar; `www.nyu.edu` itself was not reachable from the build environment
+(network policy), and a search summary of the registrar page agreed on classes end Dec 14,
+finals Dec 16–22 and Thanksgiving Nov 26–27.
+
+| Term        | Kind           | Date(s)                  | Label (from the source)                                       |
+| ----------- | -------------- | ------------------------ | ------------------------------------------------------------- |
+| Fall 2026   | term_start     | 2026-09-02               | Fall semester classes begin                                   |
+| Fall 2026   | holiday        | 2026-09-07               | Labor Day - No classes scheduled                              |
+| Fall 2026   | no_classes     | 2026-10-12               | Fall Break - No classes scheduled                             |
+| Fall 2026   | classes_follow | 2026-10-14 (Monday = 0)  | Legislative Day - Classes meet according to a Monday schedule |
+| Fall 2026   | holiday        | 2026-11-26 – 2026-11-27  | Thanksgiving Recess - No classes scheduled                    |
+| Fall 2026   | classes_end    | 2026-12-14               | Fall semester classes end                                     |
+| Fall 2026   | finals_start   | 2026-12-16               | Final exam period (December 16-22, 2026)                      |
+| Fall 2026   | finals_end     | 2026-12-22               | Final exam period (December 16-22, 2026)                      |
+| Spring 2027 | term_start     | 2027-01-19               | Spring semester classes begin                                 |
+| Spring 2027 | holiday        | 2027-02-15               | Presidents Day - No classes scheduled                         |
+| Spring 2027 | classes_follow | 2027-02-16 (Monday = 0)  | Legislative Day - Classes meet according to a Monday schedule |
+| Spring 2027 | no_classes     | 2027-03-15 – 2027-03-19  | Spring Break - No classes scheduled                           |
+| Spring 2027 | classes_end    | 2027-05-04               | Spring semester classes end                                   |
+| Spring 2027 | finals_start   | 2027-05-06               | Final exam period (May 6-12, 2027)                            |
+| Spring 2027 | finals_end     | 2027-05-12               | Final exam period (May 6-12, 2027)                            |
+
+**Omitted (not stated by the source; for an admin to enter if wanted):** `term_end` for both terms
+(the source gives no separate term end; the finals end is used as the term's last date),
+reading days (e.g. Tue Dec 15 2026 and Wed May 5 2027 sit between classes end and finals but are
+not labelled in the source; no classes are shown after classes end anyway), January term 2027
+(Jan 4–15) and MLK Day (Jan 18 2027) — outside Fall/Spring scope, and seeding the January term
+would place no-term manual times in it — and Summer 2027. School-specific calendars (Stern,
+Tandon, Langone) that differ from the University calendar are not seeded.
+
+**Developer verification** (no live database): SQL on a local PostgreSQL (31/31,
+`evidence/dev-sql-test.log`); built app with the browser pointed at
+`https://lectureloop-e2e-mock.supabase.co` (intercepted by Playwright and answered by a local
+in-memory Supabase mock, which also served the server functions), every other host blocked:
+**64/64 Playwright checks pass** (`evidence/dev-ui-test.log`). Screenshots: `evidence/dev-*.png`
+(semester over 390/1280 light/dark and one class; countdown, card menu, mark-done dialog, toast
+with Undo; class page done state 390/1280 light/dark; admin calendar 390/1280 light/dark, add,
+substitution day form, delete confirm, step-up prompt). The reminder tick's database loading
+(`reminders.server.ts`) is covered by typecheck; its rules by unit tests.
+
+**Deploy steps:** see `DEPLOYMENT.md` → "3f. University academic calendar": run the two
+migrations in the Supabase SQL editor (in order) before merging into `preprod`, check 15 rows; no
+new env vars. Afterwards admins maintain the calendar in the admin portal.
 
 ## 8. Test summary (tester)
 
@@ -126,3 +241,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-22T17:55:02Z | Requirement analyst | Requirement created | University academic calendar |
 | 2026-12-22T17:55:32Z | Requirement analyst | Requirement written | 11 acceptance criteria |
 | 2026-12-22T17:55:32Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
+| 2026-12-22T18:15:48Z | Developer | Build complete | Calendar table + NYU Fall 2026/Spring 2027 seed (15 rows, bulletins.nyu.edu), calendar-aware countdown/timer/reminders, class done + undo, Semester's over card, admin Academic calendar; SQL 31/31, UI 64/64, 485 unit tests |

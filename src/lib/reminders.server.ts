@@ -15,6 +15,12 @@
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { asMeetings } from "@/lib/meeting-times";
+import {
+  buildAcademicCalendar,
+  eventFromRow,
+  type AcademicCalendar,
+  type CalendarEvent,
+} from "@/lib/academic-calendar";
 import { isPushConfigured, sendPush, type StoredSubscription } from "@/lib/push.server";
 import {
   DEFAULT_REMINDER_SETTINGS,
@@ -161,17 +167,30 @@ async function loadAllSubscriptions(): Promise<SubRow[]> {
 async function loadInputs(userIds: string[], now: Date) {
   const settings = new Map<string, ReminderSettings>();
   const classes: ReminderClass[] = [];
+  const universityOf = new Map<string, string | null>();
   for (const ids of chunks(userIds)) {
-    const [st, sections] = await Promise.all([
+    const [st, sections, profiles, completions] = await Promise.all([
       supabaseAdmin.from("reminder_settings").select("user_id, classes").in("user_id", ids),
       supabaseAdmin
         .from("class_sections")
-        .select("user_id, class_id, meetings, start_date, end_date, skip_dates")
+        .select("user_id, class_id, term, meetings, start_date, end_date, skip_dates, updated_at")
+        .in("user_id", ids),
+      supabaseAdmin.from("profiles").select("id, university_id").in("id", ids),
+      supabaseAdmin
+        .from("class_completion")
+        .select("user_id, class_id, completed_on")
         .in("user_id", ids),
     ]);
     if (st.error) throw new Error(`Could not read reminder settings: ${st.error.message}`);
     if (sections.error) throw new Error(`Could not read class times: ${sections.error.message}`);
+    if (profiles.error) throw new Error(`Could not read profiles: ${profiles.error.message}`);
+    if (completions.error)
+      throw new Error(`Could not read class completions: ${completions.error.message}`);
     for (const s of st.data ?? []) settings.set(s.user_id, { classes: s.classes });
+    for (const p of profiles.data ?? []) universityOf.set(p.id, p.university_id);
+    const doneOn = new Map(
+      (completions.data ?? []).map((c) => [`${c.user_id}|${c.class_id}`, c.completed_on]),
+    );
 
     const withTimes = (sections.data ?? []).filter((s) => asMeetings(s.meetings).length > 0);
     const classIds = [...new Set(withTimes.map((s) => s.class_id))];
@@ -198,10 +217,39 @@ async function loadInputs(userIds: string[], now: Date) {
         startDate: s.start_date,
         endDate: s.end_date,
         skipDates: s.skip_dates ?? [],
+        term: s.term,
+        savedAt: s.updated_at,
+        completedOn: doneOn.get(`${s.user_id}|${s.class_id}`) ?? null,
       });
     }
   }
-  return { settings, classes };
+  const calendars = await loadCalendars();
+  // LectureLoop is NYU-only: a profile without a university uses NYU's calendar.
+  const calendarFor = (userId: string): AcademicCalendar | null => {
+    const id = universityOf.get(userId) ?? calendars.fallbackId;
+    return id ? (calendars.byUniversity.get(id) ?? null) : null;
+  };
+  return { settings, classes, calendarFor };
+}
+
+/** Every university's academic calendar (a small table), plus NYU's id as the fallback. */
+async function loadCalendars() {
+  const [events, nyu] = await Promise.all([
+    supabaseAdmin
+      .from("university_calendar_events")
+      .select("university_id, term, kind, start_date, end_date, follows_weekday, label")
+      .limit(5000),
+    supabaseAdmin.from("universities").select("id").eq("email_domain", "nyu.edu").maybeSingle(),
+  ]);
+  if (events.error) throw new Error(`Could not read academic calendars: ${events.error.message}`);
+  const grouped = new Map<string, CalendarEvent[]>();
+  for (const r of events.data ?? []) {
+    const e = eventFromRow(r);
+    if (e) grouped.set(r.university_id, [...(grouped.get(r.university_id) ?? []), e]);
+  }
+  const byUniversity = new Map<string, AcademicCalendar>();
+  for (const [id, list] of grouped) byUniversity.set(id, buildAcademicCalendar(list));
+  return { byUniversity, fallbackId: nyu.data?.id ?? null };
 }
 
 /** Inserts the reminders into reminder_log; returns the ones this call inserted (claimed). */

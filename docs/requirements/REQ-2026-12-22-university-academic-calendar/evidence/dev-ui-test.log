@@ -1,0 +1,67 @@
+PASS AC-5/AC-7 Dec 22 card has no countdown (1280 light) — data-status=none
+PASS AC-7 "Semester's over" + "Add next term's classes" (1280 light) — NEXT LECTURE Change sections Semester's over No upcoming lectures this term. Add next term's classes when you have them and we'll count down again. Add next ter
+PASS no horizontal scroll (1280 light)
+PASS AC-7 'Add next term's classes' opens the subjects/sections form
+PASS AC-5/AC-7 Dec 22 card has no countdown (1280 dark) — data-status=none
+PASS AC-7 "Semester's over" + "Add next term's classes" (1280 dark) — NEXT LECTURE Change sections Semester's over No upcoming lectures this term. Add next term's classes when you have them and we'll count down again. Add next ter
+PASS no horizontal scroll (1280 dark)
+PASS AC-5/AC-7 Dec 22 card has no countdown (390 light) — data-status=none
+PASS AC-7 "Semester's over" + "Add next term's classes" (390 light) — NEXT LECTURE Change sections Semester's over No upcoming lectures this term. Add next term's classes when you have them and we'll count down again. Add next ter
+PASS no horizontal scroll (390 light)
+PASS AC-5/AC-7 Dec 22 card has no countdown (390 dark) — data-status=none
+PASS AC-7 "Semester's over" + "Add next term's classes" (390 dark) — NEXT LECTURE Change sections Semester's over No upcoming lectures this term. Add next term's classes when you have them and we'll count down again. Add next ter
+PASS no horizontal scroll (390 dark)
+PASS AC-5 product owner's class (Mon 4:55–6:55 pm, Your times) on Dec 22: Semester's over — no more classes for Fundamental algorithm — NEXT LECTURE Change sections Semester's over — no more classes for Fundamental algorithm Enjoy the break. Add next term'
+PASS AC-6 before: Fundamental algorithm counts down (1280 light) — Fundamental algorithm starts in
+PASS AC-6 date defaults to today (New York) (1280 light) — 2026-12-04
+PASS AC-6 after marking done (from Dec 7) the countdown moves to Databases (1280 light) — Databases starts in
+PASS AC-6 completion stored for the student (1280 light) — [{"created_at":"2026-12-22T18:14:02.580Z","updated_at":"2026-12-22T18:14:02.580Z","user_id":"00000000-0000-4000-8000-00000000005a","class_id":"00000000-0000-4000-8000-0000000000c1","completed_on":"2026-12-07"}]
+PASS AC-6 Undo brings Fundamental algorithm back (1280 light) — Fundamental algorithm starts in
+PASS AC-6 completion removed (1280 light)
+PASS no horizontal scroll (1280 light)
+PASS AC-6 before: Fundamental algorithm counts down (390 dark) — Fundamental algorithm starts in
+PASS AC-6 date defaults to today (New York) (390 dark) — 2026-12-04
+PASS AC-6 after marking done (from Dec 7) the countdown moves to Databases (390 dark) — Databases starts in
+PASS AC-6 completion stored for the student (390 dark) — [{"created_at":"2026-12-22T18:14:05.910Z","updated_at":"2026-12-22T18:14:05.910Z","user_id":"00000000-0000-4000-8000-00000000005a","class_id":"00000000-0000-4000-8000-0000000000c1","completed_on":"2026-12-07"}]
+PASS AC-6 Undo brings Fundamental algorithm back (390 dark) — Fundamental algorithm starts in
+PASS AC-6 completion removed (390 dark)
+PASS no horizontal scroll (390 dark)
+PASS AC-6 class page: timer before=before → ended after done (1280 light) — 1 1 1 1 0 0 0 0 : 0 0 0 0 0 0 0 0 : 0 0 0 0 1 1 1 1 AM Class done for you Time 10:00 AM. This class is done for you.
+PASS AC-6 class page shows 'Class done for you · Dec 4' + Undo (1280 light) — Class done for you · Dec 4 Undo
+PASS no horizontal scroll (1280 light)
+PASS AC-6 class page Undo → timer back (1280 light) — before
+PASS AC-6 class page: timer before=before → ended after done (390 light) — 1 1 1 1 0 0 0 0 : 0 0 0 0 0 0 0 0 : 0 0 0 0 1 1 1 1 AM Class done for you Time 10:00 AM. This class is done for you.
+PASS AC-6 class page shows 'Class done for you · Dec 4' + Undo (390 light) — Class done for you · Dec 4 Undo
+PASS no horizontal scroll (390 light)
+PASS AC-6 class page Undo → timer back (390 light) — before
+PASS AC-6 class page: timer before=before → ended after done (1280 dark) — 1 1 1 1 0 0 0 0 : 0 0 0 0 0 0 0 0 : 0 0 0 0 1 1 1 1 AM Class done for you Time 10:00 AM. This class is done for you.
+PASS AC-6 class page shows 'Class done for you · Dec 4' + Undo (1280 dark) — Class done for you · Dec 4 Undo
+PASS no horizontal scroll (1280 dark)
+PASS AC-6 class page Undo → timer back (1280 dark) — before
+PASS AC-6 class page: timer before=before → ended after done (390 dark) — 1 1 1 1 0 0 0 0 : 0 0 0 0 0 0 0 0 : 0 0 0 0 1 1 1 1 AM Class done for you Time 10:00 AM. This class is done for you.
+PASS AC-6 class page shows 'Class done for you · Dec 4' + Undo (390 dark) — Class done for you · Dec 4 Undo
+PASS no horizontal scroll (390 dark)
+PASS AC-6 class page Undo → timer back (390 dark) — before
+PASS AC-9 admin lists NYU events (1280 light) — 15 rows
+PASS AC-9 filter by term Fall 2026 (1280 light) — 8 rows
+PASS no horizontal scroll (1280 light)
+PASS AC-9 add: event saved (service role) — {"created_at":"2026-12-22T18:14:18.876Z","updated_at":"2026-12-22T18:14:18.876Z","university_id":"00000000-0000-4000-8000-0000000000a1","term":"Fall 2026","kind":"reading_day","start_date":"2026-12-15","end_date":null,"follows_weekday":null,"label":"Reading day","source_url":"https://example.test/registrar","updated_by":"00000000-0000-4000-8000-0000000000ad","id":"d6f87527-7d2b-4d17-a908-80820027db46"}
+PASS AC-9 add: audit log entry — calendar.event.create
+PASS AC-9 list shows the new event
+PASS AC-9 duplicate event refused with a message — This term already has that kind of event on that date.
+PASS AC-9 edit saved + audited
+PASS AC-9 delete removed + audited
+PASS AC-9 admin lists NYU events (1280 dark) — 15 rows
+PASS AC-9 filter by term Fall 2026 (1280 dark) — 8 rows
+PASS no horizontal scroll (1280 dark)
+PASS AC-9 admin lists NYU events (390 light) — 15 rows
+PASS AC-9 filter by term Fall 2026 (390 light) — 8 rows
+PASS no horizontal scroll (390 light)
+PASS AC-9 admin lists NYU events (390 dark) — 15 rows
+PASS AC-9 filter by term Fall 2026 (390 dark) — 8 rows
+PASS no horizontal scroll (390 dark)
+PASS AC-9 write asks for a fresh code (step-up) when the last one is old
+PASS AC-9 nothing deleted without step-up
+
+64/64 checks passed
+blocked hosts: fonts.googleapis.com

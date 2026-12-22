@@ -398,6 +398,51 @@ group by u.email, r.role order by r.role, u.email;
 Audit rows can't be edited or deleted (not even by the service role). Rows older than 2 years can
 be removed with `select public.purge_admin_audit_log();` (SQL editor or service role only).
 
+## 3f. University academic calendar (holidays, last day of classes, "class done")
+
+REQ-2026-12-22-university-academic-calendar. The next-lecture countdown, the class timer and the
+push reminder tick follow each university's academic calendar: no classes on holidays, breaks or
+reading days, substitution days ("Legislative Day: classes meet according to a Monday schedule"),
+and nothing after the term's last day of classes. Students can mark a class "done" (their final)
+with a date, and undo it.
+
+### Database (run before merging the PR into `preprod`; pre-prod shares the live database)
+
+1. **SQL editor:** run `supabase/migrations/20261222120000_university_academic_calendar.sql`.
+   Additive only (safe for the live code): creates `university_calendar_events` (signed-in
+   users read it; no client writes, admins change it through server functions with the service
+   role) and `class_completion` (own rows only, insert only for an enrolled class; removed when
+   the student leaves the class). Safe to re-run.
+2. **SQL editor:** run `supabase/migrations/20261222120100_seed_nyu_academic_calendar.sql`.
+   Adds NYU to `universities` if no row uses `nyu.edu` (no change if NYU is already there) and
+   upserts NYU's Fall 2026 and Spring 2027 dates from the NYU Bulletin academic calendar, each
+   row with its `source_url`. Safe to re-run (it restores the seeded rows' labels and dates).
+3. Check: `select term, kind, start_date, end_date, label from public.university_calendar_events order by start_date;`
+   should list 15 rows.
+4. No new environment variables. The reminder tick (`/api/reminders/tick`) reads the calendar
+   with the service role it already uses.
+
+### Maintaining the calendar
+
+Admin portal → **Academic calendar**: list events by university and term; add, edit or delete
+(each write asks for a fresh code and is written to the audit log as `calendar.event.*`). A
+university admin sees only their university; the super admin chooses the university. Before
+each new term, add at least its **Term starts** and **Last day of classes** (plus finals,
+holidays, breaks and substitution days) from the registrar's calendar, with the source link.
+Not seeded (enter them when the registrar confirms them): `term_end`, reading days, January
+term, Summer 2027.
+
+### How sections are matched to a term
+
+- A section picked from NYU class search uses its term id (`1268` → Fall 2026, `1274` → Spring 2027).
+- Times the student entered ("Your times"), Albert imports and unknown ids use the term that
+  contains the section's start date, or else the day the times were saved (else today); saved
+  between terms, the next term. A section whose own dates fall outside every known term (e.g. a
+  January term class) keeps its own dates.
+- A section's classes run from the later of its start date and the term's first day to the
+  earliest of its end date, the term's last day of classes and the day before the student's
+  "class done" date. Albert skip dates still apply.
+
 ## 4. Post-deploy checklist
 
 - Supabase Auth → URL configuration: add your Vercel domain to **Site URL** and
