@@ -375,6 +375,122 @@ export type Database = {
           },
         ]
       }
+      class_shared_slide_reports: {
+        Row: {
+          class_id: string
+          created_at: string
+          details: string
+          id: string
+          reason: string
+          reported_by: string
+          resolved_at: string | null
+          resolved_by: string | null
+          slide_id: string
+          status: string
+        }
+        Insert: {
+          class_id: string
+          created_at?: string
+          details?: string
+          id?: string
+          reason: string
+          reported_by?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          slide_id: string
+          status?: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          details?: string
+          id?: string
+          reason?: string
+          reported_by?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          slide_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_shared_slide_reports_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_shared_slide_reports_slide_id_fkey"
+            columns: ["slide_id"]
+            isOneToOne: false
+            referencedRelation: "class_shared_slides"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      class_shared_slides: {
+        Row: {
+          class_id: string
+          content_sha256: string
+          content_type: string
+          created_at: string
+          file_name: string
+          file_path: string
+          id: string
+          lecture_date: string | null
+          page_count: number | null
+          size_bytes: number
+          text_fingerprint: Json | null
+          title: string
+          uploaded_by: string | null
+          uploader_is_admin: boolean
+          word_count: number
+        }
+        Insert: {
+          class_id: string
+          content_sha256: string
+          content_type: string
+          created_at?: string
+          file_name: string
+          file_path: string
+          id?: string
+          lecture_date?: string | null
+          page_count?: number | null
+          size_bytes: number
+          text_fingerprint?: Json | null
+          title: string
+          uploaded_by?: string | null
+          uploader_is_admin?: boolean
+          word_count?: number
+        }
+        Update: {
+          class_id?: string
+          content_sha256?: string
+          content_type?: string
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          id?: string
+          lecture_date?: string | null
+          page_count?: number | null
+          size_bytes?: number
+          text_fingerprint?: Json | null
+          title?: string
+          uploaded_by?: string | null
+          uploader_is_admin?: boolean
+          word_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_shared_slides_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       classes: {
         Row: {
           code: string
@@ -1018,6 +1134,10 @@ export type Database = {
         Returns: boolean
       }
       purge_admin_audit_log: { Args: never; Returns: number }
+      can_view_class_shared_slides: {
+        Args: { _class_id: string }
+        Returns: boolean
+      }
       can_register: { Args: { _email: string }; Returns: boolean }
       consume_ai_quota: { Args: { _feature: string }; Returns: boolean }
       consume_summary_quota: { Args: never; Returns: string }

@@ -24,6 +24,7 @@ export const PERSISTED_QUERY_ROOTS = new Set([
   "academic-calendar",
   "class-completion",
   "lecture-slides",
+  "shared-slides",
   "slide-bookmarks",
   "handwriting",
   "recordings",
