@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-22-tutor-settings-in-admin-panel            |
-| Status       | Ready for build   |
+| Status       | In build          |
 | Requested by | Product owner     |
 | Created      | 2026-12-22          |
 | Branch       | `claude/tutor-admin-settings` |
