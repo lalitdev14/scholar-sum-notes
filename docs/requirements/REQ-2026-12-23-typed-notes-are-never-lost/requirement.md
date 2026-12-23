@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-23-typed-notes-are-never-lost            |
-| Status       | In test |
+| Status       | PR raised |
 | Requested by | Product owner     |
 | Created      | 2026-12-23          |
 | Branch       | `claude/never-lose-notes` |
@@ -190,3 +190,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-23T04:11:19Z | Product owner | Steps 3-5 waived | Standing instruction to develop and raise the PR; main session reviewed the code |
 | 2026-12-23T04:22:33Z | Requirement analyst | Change requested by user | Copies must sync automatically, no pop-up: AC-3 rewritten, AC-3b to AC-3d added |
 | 2026-12-23T04:52:23Z | Developer | Build complete | Automatic syncing built (AC-3 to AC-3d), notice removed; class page suite, version history suite and 751 unit tests pass; mocks only |
+| 2026-12-23T04:56:23Z | Developer | Review fix (main session) | A long paragraph with repeated text was doubled by a merge, or took 10 s; fallback comparison and tests added |

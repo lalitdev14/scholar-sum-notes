@@ -3,6 +3,8 @@
  * (`weight`) count more, so a long paragraph is matched rather than a blank line.
  */
 const MAX_CELLS = 4_000_000;
+/** The most differences looked for in a stretch too long to compare in full. */
+const MAX_EDITS = 2_000;
 
 /** For each item of `a`, its index in `b`, or -1. */
 export function align(
@@ -40,6 +42,8 @@ function alignRange(
       [x, y] = [i + 1, j + 1];
     }
     if (cuts.length) alignRange(a, b, x, a1, y, b1, weight, out);
+    // Everything occurs more than once (the same text pasted twice).
+    else alignSimilar(a, b, a0, a1, b0, b1, out);
     return;
   }
   // Heaviest common subsequence.
@@ -61,6 +65,53 @@ function alignRange(
       out[a0 + i++] = b0 + j++;
     else if (best[(i + 1) * w + j]! >= best[i * w + j + 1]!) i++;
     else j++;
+  }
+}
+
+/**
+ * Myers' greedy comparison: its cost grows with the number of differences, not with the length,
+ * so it can line up two long, mostly equal stretches. Beyond MAX_EDITS nothing is matched.
+ */
+export function alignSimilar(
+  a: readonly string[],
+  b: readonly string[],
+  a0: number,
+  a1: number,
+  b0: number,
+  b1: number,
+  out: number[],
+) {
+  const n = a1 - a0;
+  const m = b1 - b0;
+  const max = Math.min(MAX_EDITS, n + m);
+  const mid = max + 1;
+  // How far into `a` each diagonal got (x - y = k), and that for every number of edits.
+  const far = new Int32Array(2 * max + 3);
+  const steps: Int32Array[] = [];
+  const goesDown = (v: Int32Array, at: number, k: number, d: number) =>
+    k === -d || (k !== d && v[at + k - 1]! < v[at + k + 1]!);
+  for (let d = 0; d <= max; d++) {
+    steps.push(far.slice(mid - d - 1, mid + d + 2));
+    for (let k = -d; k <= d; k += 2) {
+      let x = goesDown(far, mid, k, d) ? far[mid + k + 1]! : far[mid + k - 1]! + 1;
+      while (x < n && x - k < m && a[a0 + x] === b[b0 + x - k]) x++;
+      far[mid + k] = x;
+      if (x < n || x - k < m) continue;
+      // Reached the end: walk back, noting the equal stretches.
+      let y = m;
+      x = n;
+      for (let e = d; e >= 0; e--) {
+        const was = steps[e]!;
+        const from = x - y;
+        const down = goesDown(was, e + 1, from, e);
+        const before = down ? from + 1 : from - 1;
+        const px = e ? was[e + 1 + before]! : 0;
+        const py = e ? px - before : 0;
+        while (x > px && y > py) out[a0 + --x] = b0 + --y;
+        [x, y] = [px, py];
+      }
+      return;
+    }
   }
 }
 
