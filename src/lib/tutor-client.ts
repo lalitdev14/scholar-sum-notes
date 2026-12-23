@@ -4,6 +4,7 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import {
+  type TutorPlan,
   parseTutorHistory,
   trimHistory,
   tutorHistoryKey,
@@ -36,7 +37,7 @@ export type TutorStatus = {
   configured: boolean;
   /** False when the site owner turned the tutor off (`TUTOR_ENABLED=false`). */
   enabled?: boolean;
-  plan?: "free" | "pro";
+  plan?: TutorPlan;
   /** Messages per day and messages left. */
   limit?: number;
   remaining?: number;

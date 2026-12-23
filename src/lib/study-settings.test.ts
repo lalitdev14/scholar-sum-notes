@@ -19,6 +19,7 @@ import {
 import { loadStudyAccess, missingStudyFile, withStudyCharge } from "./study-settings.server";
 import {
   PLANS_MIGRATION_FILE,
+  PLUS_MIGRATION_FILE,
   STUDY_MIGRATION_FILE,
   TRIAL_MIGRATION_FILE,
 } from "./missing-migration";
@@ -38,7 +39,7 @@ describe("study settings", () => {
   it("defaults: off for students, 3 Free, 10 Pro, 200 for the site", () => {
     expect(studySettingsFromRow(null)).toEqual({
       enabled: false,
-      daily: { free: 3, pro: 10 },
+      daily: { free: 3, pro: 10, pro_plus: 30 },
       siteDaily: 200,
       siteUnlimited: false,
     });
@@ -54,12 +55,38 @@ describe("study settings", () => {
       siteDaily: 10_000,
     });
     // 0 for Free is a choice (AI cards are Pro only); Pro always has at least 1.
-    expect(form({ daily: { free: "0", pro: 0 } }).daily).toEqual({ free: 0, pro: 1 });
-    expect(form({ daily: { free: "", pro: "" } }).daily).toEqual({ free: 3, pro: 10 });
+    expect(form({ daily: { free: "0", pro: 0 } }).daily).toEqual({
+      free: 0,
+      pro: 1,
+      pro_plus: 30,
+    });
+    expect(form({ daily: { free: "", pro: "" } }).daily).toEqual({
+      free: 3,
+      pro: 10,
+      pro_plus: 30,
+    });
   });
   it("survives a round trip through the database row", () => {
     const s = form({ daily: { free: 1, pro: 7 }, siteDaily: 55, siteUnlimited: true });
     expect(studySettingsFromRow(studySettingsToRow(s))).toEqual(s);
+  });
+  it("Pro Plus: kept, clamped, and only written when its column exists", () => {
+    const s = form({ daily: { free: 1, pro: 7, pro_plus: "500" } });
+    expect(s.daily.pro_plus).toBe(100);
+    expect(studySettingsFromRow(studySettingsToRow(s))).toEqual(s);
+    expect("daily_pro_plus" in studySettingsToRow(s, false)).toBe(false);
+    expect(studySettingsFromRow(studySettingsToRow(s, false)).daily.pro_plus).toBe(30);
+    const sql = readFileSync(PLUS_MIGRATION_FILE, "utf8");
+    const { min, max } = STUDY_BOUNDS.dailyProPlus;
+    const d = DEFAULT_STUDY_SETTINGS.daily;
+    for (const part of [
+      `daily_pro_plus integer NOT NULL DEFAULT ${d.pro_plus}\n`,
+      `(daily_pro_plus BETWEEN ${min} AND ${max})`,
+      `COALESCE(v_settings.daily_free, ${d.free})`,
+      `COALESCE(v_settings.daily_pro, ${d.pro})`,
+      `COALESCE(v_settings.daily_pro_plus, ${d.pro_plus})`,
+    ])
+      expect(sql).toContain(part);
   });
   it("the form needs the on/off and no-limit answers", () => {
     expect(StudySettingsInput.safeParse({ daily: {} }).success).toBe(false);
@@ -297,7 +324,9 @@ describe("loading access", () => {
       TRIAL_MIGRATION_FILE,
     );
     const now = fakeDb({ study_access: { ...old, unit: "cards" } });
-    expect(await missingStudyFile("u", now.db)).toBeNull();
+    expect(await missingStudyFile("u", now.db)).toBe(PLUS_MIGRATION_FILE);
+    const newest = fakeDb({ study_access: { ...old, unit: "cards", tier: "free" } });
+    expect(await missingStudyFile("u", newest.db)).toBeNull();
   });
   it("another database error is not mistaken for on", async () => {
     delete process.env["STUDY_ENABLED"];

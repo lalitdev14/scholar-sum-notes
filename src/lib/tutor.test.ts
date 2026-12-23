@@ -144,6 +144,12 @@ describe("tutorLimitDecision", () => {
     expect(tutorLimitDecision("pro", 200)).toMatchObject({ allowed: false, limit: 200 });
   });
 
+  test("Pro Plus: 600 a day", () => {
+    expect(tutorLimitDecision("pro_plus", 599).allowed).toBe(true);
+    expect(tutorLimitDecision("pro_plus", 600)).toMatchObject({ allowed: false, limit: 600 });
+    expect(tutorLimitMessage("pro_plus")).toContain("today's limit of 600 tutor messages");
+  });
+
   test("friendly limit messages", () => {
     expect(tutorLimitMessage("free")).toContain("20 free tutor messages");
     expect(tutorLimitMessage("pro")).toContain("200 tutor messages");

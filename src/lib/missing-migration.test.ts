@@ -5,6 +5,7 @@ import {
   migrationFileFor,
   missingObject,
   PLANS_MIGRATION_FILE,
+  PLUS_MIGRATION_FILE,
   STUDY_MIGRATION_FILE,
   TRIAL_MIGRATION_FILE,
 } from "./missing-migration";
@@ -74,5 +75,17 @@ describe("missing database objects", () => {
     expect(names.indexOf(TRIAL_MIGRATION_FILE.split("/").pop()!)).toBeGreaterThan(
       names.indexOf("20261223130000_note_versions.sql"),
     );
+  });
+  it("the Pro Plus file comes after the files it needs, and asks for them by name", () => {
+    const sql = readFileSync(PLUS_MIGRATION_FILE, "utf8");
+    for (const file of [
+      PLANS_MIGRATION_FILE,
+      "supabase/migrations/20261222190000_tutor_settings.sql",
+      STUDY_MIGRATION_FILE,
+      TRIAL_MIGRATION_FILE,
+    ]) {
+      expect(sql).toContain(`Run ${file} first`);
+      expect(PLUS_MIGRATION_FILE > file).toBe(true);
+    }
   });
 });

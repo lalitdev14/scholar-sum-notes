@@ -35,7 +35,12 @@ async function serviceDb(): Promise<Db> {
   return supabaseAdmin;
 }
 
-type GlobalLoad = { migrated: boolean; settings: TutorGlobalSettingsRecord | null };
+type GlobalLoad = {
+  migrated: boolean;
+  /** The Pro Plus columns exist (their SQL file has run). */
+  plus: boolean;
+  settings: TutorGlobalSettingsRecord | null;
+};
 
 let globalCache: { at: number; value: GlobalLoad } | null = null;
 const classCache = new Map<string, { at: number; value: TutorClassSettings | null }>();
@@ -45,11 +50,16 @@ export async function loadTutorGlobalSettings(db?: Db): Promise<GlobalLoad> {
   const admin = db ?? (await serviceDb());
   const { data, error } = await admin.from("tutor_settings").select("*").limit(1);
   if (error) {
-    if (isMissingTableError(error, "tutor_settings")) return { migrated: false, settings: null };
+    if (isMissingTableError(error, "tutor_settings"))
+      return { migrated: false, plus: false, settings: null };
     throw new Error(error.message);
   }
   const row = (data?.[0] ?? null) as TutorSettingsRow | null;
-  return { migrated: true, settings: row ? globalSettingsFromRow(row) : null };
+  return {
+    migrated: true,
+    plus: !!row && "daily_messages_pro_plus" in row,
+    settings: row ? globalSettingsFromRow(row) : null,
+  };
 }
 
 /** Reads one class's row (uncached); null when there is none or no migration. */
@@ -81,7 +91,7 @@ async function cachedGlobal(now: number): Promise<GlobalLoad> {
   } catch (err) {
     // A database hiccup must not take the tutor down: use the last value, else env/defaults.
     console.error("[tutor-settings]", err instanceof Error ? err.message : err);
-    return globalCache?.value ?? { migrated: false, settings: null };
+    return globalCache?.value ?? { migrated: false, plus: false, settings: null };
   }
 }
 

@@ -3,7 +3,7 @@
  * `/api/tutor/chat` server route. Server-only: it reads the AI keys and the service role.
  *
  *  - Auth: the student's Supabase access token (Bearer), verified like `requireSupabaseAuth`.
- *  - Limits: `ai_usage` rows with feature `tutor` (Free 20 / Pro 200 a day, UTC), written with
+ *  - Limits: `ai_usage` rows with feature `tutor` (Free 20 / Pro 200 / Pro Plus 600 a day, UTC), written with
  *    the service role because students can only read their own usage rows.
  *  - Notes: only when the student turned "Use my notes" on, read with the student's own
  *    session (RLS) and filtered to their user id.
@@ -19,7 +19,7 @@
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { planFromUsage } from "@/lib/plan-usage";
+import { planFromUsage, tierOf } from "@/lib/plan-usage";
 import { noteToPlainText } from "@/lib/note-format";
 import { schoolForCode } from "@/lib/nyu-schools";
 import {
@@ -135,8 +135,8 @@ export async function authenticateTutorRequest(request: Request): Promise<TutorA
 
 async function studentPlan(supabase: Db, userId: string): Promise<TutorPlan> {
   const { data, error } = await supabase.rpc("my_plan");
-  if (!error && data) return (data as Record<string, unknown>)["plan"] === "pro" ? "pro" : "free";
-  return (await planFromUsage(supabase, userId)).plan;
+  if (!error && data) return tierOf(data as Record<string, unknown>);
+  return (await planFromUsage(supabase, userId)).tier;
 }
 
 async function adminDb(): Promise<Db> {
@@ -325,7 +325,7 @@ export type TutorUsageToday = {
   globalBudget: number | null;
   globalUsed: number;
   globalRemaining: number | null;
-  dailyTokens: { free: number; pro: number };
+  dailyTokens: Record<TutorPlan, number>;
 };
 
 /**

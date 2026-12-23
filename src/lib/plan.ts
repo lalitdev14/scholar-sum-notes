@@ -1,14 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { getPlanLimits } from "@/lib/plan-limits.functions";
-import { FREE_SUMMARIES_PER_WEEK, planFromUsage, planNow, type MyPlan } from "@/lib/plan-usage";
+import type { PaidPlan } from "@/lib/plan-constants";
+import {
+  FREE_SUMMARIES_PER_WEEK,
+  planFromUsage,
+  planNow,
+  tierOf,
+  type MyPlan,
+} from "@/lib/plan-usage";
 
-export const PLANS = {
-  free: { name: "Free", price: "$0", period: "forever" },
-  pro: { name: "Pro", price: "$4.99", period: "per month" },
-} as const;
-
-export { PRO_REQUIRED } from "@/lib/plan-constants";
+export { PLANS, PRO_REQUIRED } from "@/lib/plan-constants";
 export { trialDaysLeft, trialLabel, type MyPlan } from "@/lib/plan-usage";
 
 /** The limits of each plan as set in Admin, for the feature lists. */
@@ -30,12 +32,15 @@ export function usePlan(enabled = true) {
       const { data, error } = await supabase.rpc("my_plan");
       if (!error && data) {
         const d = data as Record<string, unknown>;
+        const asked = d["requested_plan"] === "pro_plus" ? "pro_plus" : "pro";
         return {
           plan: d["plan"] === "pro" ? "pro" : "free",
+          tier: tierOf(d),
           summariesUsedThisWeek: Number(d["summaries_used_this_week"] ?? 0),
           freeSummariesPerWeek: Number(d["free_summaries_per_week"] ?? FREE_SUMMARIES_PER_WEEK),
-          proRequested: Boolean(d["pro_requested"]),
+          requestedPlan: d["pro_requested"] ? asked : null,
           canRequestPro: true,
+          canRequestProPlus: "tier" in d,
           trialEndsAt: typeof d["trial_ends_at"] === "string" ? d["trial_ends_at"] : null,
         };
       }
@@ -52,16 +57,24 @@ export function freeSummariesLeft(p: MyPlan | null | undefined) {
   return Math.max(0, p.freeSummariesPerWeek - p.summariesUsedThisWeek);
 }
 
-/** Asks an admin to switch the signed-in student to Pro. */
-export function useRequestPro() {
+/**
+ * Asks an admin to switch the signed-in student to Pro or Pro Plus. False when another request was
+ * already waiting: one at a time.
+ */
+export function useRequestPlan() {
   const queryClient = useQueryClient();
-  return async () => {
+  return async (wanted: PaidPlan) => {
     const { data: userData } = await supabase.auth.getUser();
     const userId = userData.user?.id;
     if (!userId) throw new Error("Sign in first.");
-    const { error } = await supabase.from("pro_requests").insert({ user_id: userId });
-    // 23505 = already have an open request: that's fine.
-    if (error && error.code !== "23505") throw error;
+    const { error } = await supabase.from("pro_requests").insert({
+      user_id: userId,
+      // Pro is the default, and the column doesn't exist before the Pro Plus SQL file has run.
+      ...(wanted === "pro_plus" && { plan: wanted }),
+    });
+    const waiting = error?.code === "23505";
+    if (error && !waiting) throw error;
     await queryClient.invalidateQueries({ queryKey: ["my-plan"] });
+    return !waiting;
   };
 }

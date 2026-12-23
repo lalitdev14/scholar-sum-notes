@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowRight, ChevronDown, GraduationCap } from "lucide-react";
 import { INK_PANEL, VIOLET, grotesk } from "@/lib/bold-theme";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { PLANS } from "@/lib/plan-constants";
 import { FREE_SUMMARIES_PER_WEEK, PRO_SUMMARIES_PER_DAY } from "@/lib/plan-usage";
 import {
   ClassPagePreview,
@@ -185,7 +186,9 @@ const faqs: { q: string; a: ReactNode }[] = [
       <>
         Yes. The Free plan includes notes, handwriting, slides and transcription for every class,
         plus {FREE_SUMMARIES_PER_WEEK} AI note summaries a week (the count resets every Monday).
-        Pro, at $4.99 a month, adds unlimited summaries (up to {PRO_SUMMARIES_PER_DAY} a day). See{" "}
+        Pro, at {PLANS.pro.price} a month, adds unlimited summaries (up to {PRO_SUMMARIES_PER_DAY} a
+        day). Pro Plus, at {PLANS.pro_plus.price} a month, includes Pro and higher daily limits for
+        some AI tools. See{" "}
         <Link
           to="/plans"
           className="font-semibold text-bold-violet-text underline-offset-4 hover:underline"

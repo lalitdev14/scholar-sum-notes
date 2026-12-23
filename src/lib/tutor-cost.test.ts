@@ -32,8 +32,8 @@ describe("env parsing", () => {
       historyMaxChars: 6000,
       historyAnswerMaxChars: 1500,
       notesMaxChars: 4000,
-      dailyTokens: { free: 40_000, pro: 300_000 },
-      dailyMessages: { free: 20, pro: 200 },
+      dailyTokens: { free: 40_000, pro: 300_000, pro_plus: 900_000 },
+      dailyMessages: { free: 20, pro: 200, pro_plus: 600 },
       minTokensLeft: 500,
       perMinute: 5,
       globalDailyTokens: null,
@@ -61,7 +61,7 @@ describe("env parsing", () => {
     expect(c.historyMaxChars).toBe(3000);
     expect(c.historyAnswerMaxChars).toBe(800);
     expect(c.notesMaxChars).toBe(2000);
-    expect(c.dailyTokens).toEqual({ free: 20_000, pro: 100_000 });
+    expect(c.dailyTokens).toEqual({ free: 20_000, pro: 100_000, pro_plus: 900_000 });
     expect(c.minTokensLeft).toBe(250);
     expect(c.perMinute).toBe(3);
     expect(c.globalDailyTokens).toBe(2_000_000);
@@ -236,6 +236,9 @@ describe("budget decisions", () => {
   test("friendly limit messages", () => {
     expect(tutorTokenLimitMessage("free")).toContain("midnight (UTC)");
     expect(tutorTokenLimitMessage("pro")).toContain("midnight (UTC)");
+    expect(tutorTokenLimitMessage("pro_plus")).toBe(tutorTokenLimitMessage("pro"));
+    expect(tutorTokenDecision(defaults, "pro_plus", 899_400).allowed).toBe(true);
+    expect(tutorTokenDecision(defaults, "pro_plus", 899_600).allowed).toBe(false);
   });
 
   test("site-wide budget", () => {

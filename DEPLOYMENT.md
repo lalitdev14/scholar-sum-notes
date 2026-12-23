@@ -121,7 +121,7 @@ OpenAI-compatible chat endpoint (`/chat/completions` with streaming). Server-onl
 
 Without `TUTOR_AI_BASE_URL` the tutor falls back to the AI key above (`TUTOR_AI_MODEL` still
 overrides the model). With nothing configured the panel says "The tutor isn't set up yet".
-Daily limits (Free 20, Pro 200 messages, UTC) are counted in `ai_usage` (feature `tutor`) by the
+Daily limits (Free 20, Pro 200, Pro Plus 600 messages, UTC) are counted in `ai_usage` (feature `tutor`) by the
 server with `SUPABASE_SERVICE_ROLE_KEY`, which must be set. Redeploy after changing these.
 
 #### Tutor token limits (cost guard)
@@ -143,10 +143,12 @@ remove a limit. Redeploy after changing them.
 | `TUTOR_NOTES_MAX_CHARS` | "Use my notes" excerpt | `4000` |
 | `TUTOR_DAILY_TOKENS_FREE` | tokens per Free student per day (UTC) | `40000` |
 | `TUTOR_DAILY_TOKENS_PRO` | tokens per Pro student per day (UTC) | `300000` |
+| `TUTOR_DAILY_TOKENS_PRO_PLUS` | tokens per Pro Plus student per day (UTC); never less than Pro | `900000` |
 | `TUTOR_MIN_TOKENS_LEFT` | a question is refused when fewer tokens than this are left today | `500` |
 | `TUTOR_PER_MINUTE` | questions per student per minute ("Slow down a little…" after that) | `5` |
 | `TUTOR_DAILY_MESSAGES_FREE` | messages per Free student per day (UTC) | `20` |
 | `TUTOR_DAILY_MESSAGES_PRO` | messages per Pro student per day (UTC) | `200` |
+| `TUTOR_DAILY_MESSAGES_PRO_PLUS` | messages per Pro Plus student per day (UTC); never less than Pro | `600` |
 | `TUTOR_GLOBAL_DAILY_TOKENS` | tokens per day for **all** students together; when reached the tutor "is resting for today" | unset = no site-wide cap |
 
 How it works: tokens are the provider's reported input + output usage (estimated at ~4
@@ -162,7 +164,7 @@ in the database. Admins see today's figures in the admin portal → Overview →
 Worst case at the defaults: an In depth answer uses at most about 4,300 tokens (≈ 450 system
 prompt + 1,000 notes + 1,500 history + 1,300 output). So a Free student can use about
 **44,000 tokens a day** (40,000 + one last answer started with ≥ 500 left) and a Pro student
-about **305,000**. Multiply by your active students to size `TUTOR_GLOBAL_DAILY_TOKENS`.
+about **305,000**, and a Pro Plus student about **905,000**. Multiply by your active students to size `TUTOR_GLOBAL_DAILY_TOKENS`.
 
 **Also set a hard monthly spending limit (budget cap) in your LLM provider's dashboard** for the
 key in `TUTOR_AI_API_KEY`. It is the final backstop if anything here is misconfigured, and a
@@ -601,7 +603,7 @@ Admin portal → **Concept tutor** (`/admin?section=tutor`) manages the tutor wi
 or redeploys: global on/off, global instructions (≤ 2,000 characters), blocked topics (≤ 30
 phrases; a matching question is declined without calling the model), integrity strictness
 (Hints only / Guided steps / Full worked examples for practice problems), max output tokens per
-level (100–4,000), daily message and token limits for Free and Pro, the site-wide daily token
+level (100–4,000), daily message and token limits for Free, Pro and Pro Plus, the site-wide daily token
 budget and the per-minute limit; per class: on/off, subject context (≤ 4,000) and extra rules
 (≤ 1,000); and a preview of the exact system prompt with an optional test run (counted toward
 the admin's own usage). Every admin can read the settings and edit classes in their scope; only
@@ -618,7 +620,8 @@ with the class), with CHECK constraints for every bound, RLS on and no access fo
 roles (the server reads and writes them with the service role only). Until it is applied the
 tutor keeps working on env values and defaults, and the admin section shows "Run the tutor
 settings migration to edit these". Deploy order doesn't matter: the code works with or without
-the tables.
+the tables. The two Pro Plus limits need the SQL file in section 3l; until it has run those two
+fields are locked and everything else saves as before.
 
 ### Precedence
 
@@ -655,8 +658,9 @@ change is in the audit log as `study.settings.update` with before and after):
 | Setting | Default | Notes |
 | --- | --- | --- |
 | On for students | off | Admins can always try it. Turning it off deletes nothing. |
-| AI cards a day, Free | 3 | Counted in cards, 0 to 100. 0 = AI cards are Pro only. Practice tests are always Pro only. |
+| AI cards a day, Free | 3 | Counted in cards, 0 to 100. 0 = AI cards are Pro only. Practice tests are for Pro and Pro Plus only. |
 | AI generations a day, Pro | 10 | One set of up to 20 cards or one practice test. Admins get 5x this. |
+| AI generations a day, Pro Plus | 30 | 1 to 100, never less than Pro. Needs the SQL file in section 3l. |
 | Whole site per day | 200 | Everyone together, failed tries and admins included. Empty = 200. "No site-wide limit" is a separate choice. |
 
 - Days are UTC. At the site limit students see "Study mode is resting for today"; reviewing works.
@@ -697,12 +701,39 @@ Run `supabase/migrations/20261223150000_pro_trial_free_cards.sql` in the Supabas
 - It is safe while older code is live. It ends with a check: every row should say `ok = true`.
 - If you ever run the plans or study mode file again, run this one again after it: they bring back
   their older versions of `my_plan()` and `study_access()`. Its check shows whether that happened.
+  Then run the file in section 3l again too, if you have run it before.
 - Until it has run the app works as before, and Admin → Pro plans and → Study mode name the file.
 - An admin's choice always wins: approving Pro has no end date, and Admin → Pro plans → *End trial*
   moves a new account to Free at once.
 - To stop giving trials: `UPDATE public.pro_trial_settings SET starts_at = 'infinity';` (this also
   ends the ones running).
 - No environment variables and no scheduled job.
+
+## 3l. Pro Plus ($9.99)
+
+Run `supabase/migrations/20261223200000_pro_plus.sql` in the Supabase SQL editor.
+
+- It needs, in this order, `20261117090000_plans.sql`, `20261222190000_tutor_settings.sql`,
+  `20261223120000_study_mode.sql` and `20261223150000_pro_trial_free_cards.sql`. If one is missing
+  it stops, changes nothing and names the file to run first.
+- It changes nobody's plan and no saved setting, and can be run twice. It ends with a check: every
+  row should say `ok = true`.
+- **Run order:** if you ever run the plans, study mode or trial file again, run this one again after
+  them (after the trial file, section 3k). Until you do, Pro Plus students have the Pro limits.
+  Nobody drops to Free and nobody's Pro Plus is lost. Running the tutor settings file again is
+  harmless.
+- Until it has run the app works as before: Plans says "Pro Plus is coming soon", nobody can ask for
+  it, and Admin → Pro plans, → Study mode and → Concept tutor name the file.
+- **How it is stored:** a Pro Plus student is still `plan = 'pro'` in `user_plans`, with
+  `tier = 'pro_plus'` next to it. Older code only looks at `plan`, so it treats them as Pro. Moving
+  someone to Free clears the mark, so giving them Pro later gives plain Pro.
+- **Until the live site has this code, approve Pro Plus requests on pre-prod.** The live admin page
+  shows them as ordinary requests, and approving one there gives Pro, not Pro Plus. To correct that:
+  Admin → Pro plans → *Move to Pro Plus* on pre-prod.
+- Limits: 600 tutor messages and 900,000 tokens a day (Admin → Concept tutor), 30 AI generations a
+  day (Admin → Study mode). Everything else is the same as Pro. Admins keep the limits they had.
+- Two optional environment variables, `TUTOR_DAILY_MESSAGES_PRO_PLUS` and
+  `TUTOR_DAILY_TOKENS_PRO_PLUS`. No payment is taken in the app.
 
 ## 4. Post-deploy checklist
 
