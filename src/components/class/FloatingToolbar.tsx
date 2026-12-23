@@ -5,7 +5,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type HTMLAttributes,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
@@ -95,7 +94,7 @@ export function FloatingToolbar({
   slotRef,
   start,
   end,
-  guard,
+  floatRef,
 }: {
   label: string;
   edge: Edge;
@@ -114,9 +113,19 @@ export function FloatingToolbar({
   slotRef: (el: HTMLDivElement | null) => void;
   start: ReactNode;
   end: ReactNode;
-  guard: Pick<HTMLAttributes<HTMLElement>, "onPointerDownCapture" | "onClickCapture">;
+  /** The whole of it, also while collapsed. */
+  floatRef: RefObject<HTMLDivElement | null>;
 }) {
   const vertical = edge === "left" || edge === "right";
+  const slot = useRef<HTMLDivElement | null>(null);
+  const setSlot = useCallback(
+    (el: HTMLDivElement | null) => {
+      slot.current = el;
+      slotRef(el);
+    },
+    [slotRef],
+  );
+  const more = useMoreToScroll(slot, vertical);
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const look = cn(
     "pointer-events-auto border border-border bg-background shadow-lg transition-opacity duration-200 motion-reduce:transition-none",
@@ -126,13 +135,13 @@ export function FloatingToolbar({
 
   return (
     <div
+      ref={floatRef}
       className={cn("pointer-events-none absolute z-20 flex", POSITION[edge])}
       data-testid="floating-toolbar"
       data-edge={edge}
       data-hidden={hidden || undefined}
       data-ghost={ghost || undefined}
       data-collapsed={collapsed || undefined}
-      {...guard}
     >
       {/* Kept while collapsed, so the tools in it aren't rebuilt. */}
       <div
@@ -143,7 +152,10 @@ export function FloatingToolbar({
         className={cn(
           look,
           "flex min-h-0 min-w-0 items-center gap-1 rounded-2xl p-1.5",
-          vertical ? "max-h-full flex-col" : "max-w-full",
+          vertical
+            ? "max-h-full flex-col [&_[data-group]]:flex-col [&_[data-line]]:mx-0 [&_[data-line]]:my-0.5 [&_[data-line]]:h-px [&_[data-line]]:w-6"
+            : // Phones: the whole row scrolls, "Exit" stays in sight.
+              "max-w-full [scrollbar-width:none] max-sm:overflow-x-auto max-sm:overscroll-x-contain",
           touch &&
             "[&_button]:h-11 [&_button]:min-w-11 [&_button]:max-sm:min-w-10 [&_button]:max-sm:px-1",
           !touch && "[&_[data-tool]]:h-8 [&_[data-tool]]:min-w-8",
@@ -159,13 +171,18 @@ export function FloatingToolbar({
         {start}
         <Line />
         <div
-          ref={slotRef}
+          ref={setSlot}
           data-testid="toolbar-tools"
           className={cn(
             "flex min-h-0 min-w-0 shrink items-center gap-0.5 [scrollbar-width:none] [&>*]:shrink-0",
             vertical
-              ? "flex-col overflow-y-auto overscroll-y-contain [&_[data-group]]:flex-col [&_[data-line]]:my-1 [&_[data-line]]:h-px [&_[data-line]]:w-6"
-              : "overflow-x-auto overscroll-x-contain",
+              ? "flex-col overflow-y-auto overscroll-y-contain"
+              : "overflow-x-auto overscroll-x-contain max-sm:shrink-0 max-sm:overflow-visible",
+            // Fades out where there are more tools to scroll to.
+            more &&
+              (vertical
+                ? "[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]"
+                : "sm:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]"),
           )}
         />
         <Line />
@@ -189,6 +206,33 @@ export function FloatingToolbar({
       )}
     </div>
   );
+}
+
+/** Whether tools are out of sight past the end of the box. */
+function useMoreToScroll(box: RefObject<HTMLElement | null>, vertical: boolean) {
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const read = () =>
+      setMore(
+        vertical
+          ? el.scrollHeight - el.clientHeight - el.scrollTop > 4
+          : el.scrollWidth - el.clientWidth - el.scrollLeft > 4,
+      );
+    read();
+    const size = new ResizeObserver(read);
+    size.observe(el);
+    const tools = new MutationObserver(read);
+    tools.observe(el, { childList: true, subtree: true });
+    el.addEventListener("scroll", read, { passive: true });
+    return () => {
+      size.disconnect();
+      tools.disconnect();
+      el.removeEventListener("scroll", read);
+    };
+  }, [box, vertical]);
+  return more;
 }
 
 /** Between the groups of a toolbar; turns with it. */

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 const touchScreen = () =>
   navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches;
@@ -10,6 +10,7 @@ const touchScreen = () =>
  */
 export function useFullScreen(root: RefObject<HTMLElement | null>) {
   const [on, setOn] = useState(false);
+  const leaving = useRef(false);
 
   const enter = useCallback(() => {
     setOn(true);
@@ -23,7 +24,24 @@ export function useFullScreen(root: RefObject<HTMLElement | null>) {
   }, []);
   const exit = useCallback(() => {
     setOn(false);
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (!document.fullscreenElement) return;
+    leaving.current = true;
+    document.exitFullscreen().catch(() => (leaving.current = false));
+  }, []);
+
+  // Leaving the browser's full screen (Esc, gesture) also leaves this one. Not when this one was
+  // left first: it may be open again by the time the browser is done.
+  useEffect(() => {
+    let wasNative = false;
+    const onChange = () => {
+      if (document.fullscreenElement) wasNative = true;
+      else {
+        if (wasNative && !leaving.current) setOn(false);
+        wasNative = leaving.current = false;
+      }
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
   useEffect(() => {
@@ -44,24 +62,26 @@ export function useFullScreen(root: RefObject<HTMLElement | null>) {
         hidden.push(other);
       }
     }
+    // Esc closes an open menu first (it marks the event handled), then full screen. The text
+    // editor marks every Esc as handled, so there the menu itself is looked for, before it closes.
+    let menuOpen = false;
+    const onKeyFirst = (e: KeyboardEvent) => {
+      if (e.key === "Escape")
+        menuOpen = Boolean(document.querySelector("[data-radix-popper-content-wrapper]"));
+    };
     const onKey = (e: KeyboardEvent) => {
-      // Esc closes an open menu first (it marks the event handled), then full screen.
-      if (e.key === "Escape" && !e.defaultPrevented) exit();
+      if (e.key !== "Escape" || e.isComposing || menuOpen) return;
+      const inText = e.target instanceof Element && Boolean(e.target.closest(".ProseMirror"));
+      if (!e.defaultPrevented || inText) exit();
     };
-    // Leaving the browser's full screen (Esc, gesture) also leaves this one.
-    let wasNative = Boolean(document.fullscreenElement);
-    const onChange = () => {
-      if (document.fullscreenElement) wasNative = true;
-      else if (wasNative) setOn(false);
-    };
+    window.addEventListener("keydown", onKeyFirst, true);
     window.addEventListener("keydown", onKey);
-    document.addEventListener("fullscreenchange", onChange);
     return () => {
       html.style.overflow = prevOverflow;
       html.style.overscrollBehavior = prevOverscroll;
       for (const el of hidden) el.removeAttribute("inert");
+      window.removeEventListener("keydown", onKeyFirst, true);
       window.removeEventListener("keydown", onKey);
-      document.removeEventListener("fullscreenchange", onChange);
     };
   }, [on, exit, root]);
 

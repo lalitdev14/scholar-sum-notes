@@ -1506,17 +1506,25 @@ function ClassPage() {
                     fullScreen.on && "hidden",
                   )}
                 >
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1.5 sm:pl-3">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1.5 max-sm:gap-x-1.5 max-sm:px-1.5 sm:pl-3">
                     <TabsList className="shrink-0">
-                      <TabsTrigger value="type" className="max-sm:px-2.5" data-tour="tab-type">
+                      <TabsTrigger
+                        value="type"
+                        className="max-sm:px-1.5 max-sm:text-[0.8125rem]"
+                        data-tour="tab-type"
+                      >
                         Type
                       </TabsTrigger>
-                      <TabsTrigger value="write" className="max-sm:px-2.5" data-tour="tab-write">
+                      <TabsTrigger
+                        value="write"
+                        className="max-sm:px-1.5 max-sm:text-[0.8125rem]"
+                        data-tour="tab-write"
+                      >
                         Handwrite
                       </TabsTrigger>
                       <TabsTrigger
                         value="record"
-                        className="gap-1.5 max-sm:px-2.5"
+                        className="gap-1.5 max-sm:px-1.5 max-sm:text-[0.8125rem]"
                         data-tour="tab-record"
                       >
                         {isRecording && (
@@ -1537,7 +1545,7 @@ function ClassPage() {
                     >
                       <Lock className="h-3.5 w-3.5" />
                     </span>
-                    <div className="ml-auto flex min-w-0 items-center gap-1">
+                    <div className="ml-auto flex min-w-0 items-center gap-1 max-sm:gap-0">
                       <NoteSaveStatus classId={classId} notes={typedNotes} className="px-1" />
                       {/* Typed notes save by themselves; handwriting doesn't. */}
                       {notesTab === "write" ? (
@@ -1560,12 +1568,13 @@ function ClassPage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-8 shrink-0 gap-1.5 px-2 text-muted-foreground max-lg:h-10 max-sm:min-w-10"
+                          className="h-8 shrink-0 gap-1.5 px-2 text-muted-foreground max-lg:h-10 max-sm:w-10"
                           // The cursor stays in the text.
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={fullScreen.enter}
                           aria-label="Full screen"
                           title="Type in full screen"
+                          data-enter-full-screen
                           data-testid="type-fullscreen"
                         >
                           <Expand />
@@ -1791,7 +1800,7 @@ function ClassPage() {
                     )}
                   </div>
 
-                  <div className="mt-6">
+                  <div className={cn("mt-6", fullScreen.on && "hidden")}>
                     <p className="text-xs uppercase tracking-widest text-muted-foreground">
                       Saved lecture transcripts
                     </p>

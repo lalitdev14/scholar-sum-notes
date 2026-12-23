@@ -17,7 +17,8 @@ export function useKeyboardArea(on: boolean): KeyboardArea {
     if (!on || !vv) return;
     const read = () => {
       // Pinched in: the visible part is smaller for another reason.
-      const open = vv.scale < 1.05 && window.innerHeight - vv.height > MIN_KEYBOARD;
+      const full = Math.max(window.innerHeight, document.documentElement.clientHeight);
+      const open = vv.scale < 1.05 && full - vv.height > MIN_KEYBOARD;
       const next = open ? { top: Math.round(vv.offsetTop), height: Math.round(vv.height) } : null;
       setArea((a) => (a?.top === next?.top && a?.height === next?.height ? a : next));
     };

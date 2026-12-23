@@ -17,10 +17,10 @@ export type FullScreenMode = "type" | "write";
 
 /** Room for the toolbar beside the page, so it never covers what is being written. */
 const ROOM: Record<Edge, string> = {
-  top: "pt-[calc(4.75rem+env(safe-area-inset-top))]",
-  bottom: "pb-[calc(4.75rem+env(safe-area-inset-bottom))]",
-  left: "pl-[calc(4.75rem+env(safe-area-inset-left))]",
-  right: "pr-[calc(4.75rem+env(safe-area-inset-right))]",
+  top: "pt-[calc(var(--bar)+env(safe-area-inset-top))]",
+  bottom: "pb-[calc(var(--bar)+env(safe-area-inset-bottom))]",
+  left: "pl-[calc(var(--bar)+env(safe-area-inset-left))]",
+  right: "pr-[calc(var(--bar)+env(safe-area-inset-right))]",
 };
 const CHIP: Record<Edge, string> = {
   top: "bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))]",
@@ -75,7 +75,8 @@ export function FullScreenNotes({
   const [collapsed, setCollapsed] = useState(false);
   const [slidesOpen, setSlidesOpen] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
-  const { drawing, guard } = usePenGuard(rootRef, on && mode === "write");
+  const floatRef = useRef<HTMLDivElement>(null);
+  const drawing = usePenGuard(rootRef, floatRef, on, on && mode === "write");
   const faded = useTypingFade(typing && !touch, barRef, rootRef);
 
   // A finger after the pen is the hand that holds it: still a pen user. A mouse isn't.
@@ -89,17 +90,36 @@ export function FullScreenNotes({
     setSlidesOpen(false);
   }
 
-  const beside = !collapsed && (touch || mode === "write" || slidesOpen);
+  // Keyboard users: into the text on the way in, back to the button on the way out.
+  const wasOn = useRef(on);
+  useEffect(() => {
+    if (wasOn.current === on) return;
+    wasOn.current = on;
+    const frame = requestAnimationFrame(() => {
+      const root = rootRef.current;
+      const now = document.activeElement;
+      if (!root || (now instanceof HTMLElement && now !== document.body && now.offsetParent))
+        return;
+      const visible = (selector: string) =>
+        [...root.querySelectorAll<HTMLElement>(selector)].find((el) => el.offsetParent);
+      // Not into the text on a tablet: that would open the on-screen keyboard.
+      const target = !on
+        ? visible("[data-enter-full-screen]")
+        : (!touch && visible(".ProseMirror")) || root;
+      target?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [on, touch, rootRef]);
+
   return (
     <section
       ref={rootRef}
       className={
         on
-          ? "fixed inset-0 z-50 flex min-w-0 flex-col overflow-hidden bg-background"
+          ? "fixed inset-0 z-50 min-w-0 overflow-hidden bg-background outline-none"
           : "surface-paper flex min-w-0 flex-col overflow-hidden rounded-xl lg:h-full"
       }
-      // The visible part only: behind the on-screen keyboard nothing could be reached.
-      style={on && area ? { top: area.top, height: area.height, bottom: "auto" } : undefined}
+      tabIndex={on ? -1 : undefined}
       data-tour="notes"
       data-fullscreen-shell={on ? mode : undefined}
       data-input={on ? kind : undefined}
@@ -110,131 +130,149 @@ export function FullScreenNotes({
       }
     >
       <ToolbarEdgeProvider edge={edge}>
-        {on && (
-          <FloatingToolbar
-            label={mode === "type" ? "Formatting" : "Handwriting tools"}
-            edge={edge}
-            onEdge={setEdge}
-            movable={!keyboard}
-            touch={touch}
-            hidden={faded}
-            ghost={drawing}
-            collapsed={collapsed}
-            onExpand={() => setCollapsed(false)}
-            barRef={barRef}
-            slotRef={slotRef}
-            guard={guard}
-            start={
-              <div
-                data-group
-                role="group"
-                aria-label="Type or handwrite"
-                className="flex shrink-0 items-center gap-0.5 rounded-xl bg-muted p-0.5"
-              >
-                {(
-                  [
-                    ["type", "Type", Keyboard],
-                    ["write", "Handwrite", PenLine],
-                  ] as const
-                ).map(([value, name, Icon]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={mode === value}
-                    aria-label={name}
-                    title={name}
-                    onClick={() => onMode(value)}
-                    className={cn(
-                      BAR_BUTTON,
-                      !touch && "h-7",
-                      mode === value && "bg-background text-foreground shadow-sm",
-                    )}
-                    data-testid={`fullscreen-${value}`}
-                  >
-                    <Icon />
-                  </button>
-                ))}
-              </div>
-            }
-            end={
-              <div data-group className="flex shrink-0 items-center gap-0.5">
-                <button
-                  type="button"
-                  onClick={() => setSlidesOpen((o) => !o)}
-                  onMouseDown={(e) => e.preventDefault()}
-                  aria-expanded={slidesOpen}
-                  aria-controls="notebook-slides"
-                  aria-label={slidesOpen ? "Hide slides" : "Show slides"}
-                  title={slidesOpen ? "Hide slides" : "Show slides"}
-                  className={cn(BAR_BUTTON, slidesOpen && "bg-primary/10 text-primary")}
-                >
-                  <Presentation />
-                </button>
-                {touch && !keyboard && (
-                  <button
-                    type="button"
-                    onClick={() => setCollapsed(true)}
-                    className={cn(BAR_BUTTON, "max-sm:hidden")}
-                    aria-label="Hide toolbar"
-                    title="Hide toolbar"
-                    data-testid="toolbar-collapse"
-                  >
-                    <ChevronsDownUp
-                      className={cn((edge === "left" || edge === "right") && "rotate-90")}
-                    />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onExit}
-                  className={BAR_BUTTON}
-                  aria-label="Exit full screen"
-                  title="Exit full screen (Esc)"
-                  data-testid="fullscreen-exit"
-                >
-                  <Shrink />
-                  {!touch && "Exit"}
-                </button>
-              </div>
-            }
-          />
-        )}
         <div
           className={
             on
-              ? cn(
-                  "relative flex min-h-0 flex-1 gap-3 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]",
-                  (mode === "write" || slidesOpen) && "p-3",
-                  beside && ROOM[edge],
-                )
+              ? "absolute inset-0 flex flex-col [--bar:4rem] data-touch:[--bar:4.75rem]"
               : "contents"
           }
+          data-touch={touch || undefined}
+          // The visible part only: behind the on-screen keyboard nothing could be reached.
+          style={on && area ? { top: area.top, height: area.height, bottom: "auto" } : undefined}
         >
-          <div className={on ? "flex min-w-0 flex-1 flex-col" : "contents"}>{children}</div>
-          {on && slidesOpen && (
-            <FullScreenSlides onClose={() => setSlidesOpen(false)}>{slides}</FullScreenSlides>
+          {on && (
+            <FloatingToolbar
+              label={mode === "type" ? "Formatting" : "Handwriting tools"}
+              edge={edge}
+              onEdge={setEdge}
+              movable={!keyboard}
+              touch={touch}
+              hidden={faded}
+              ghost={drawing}
+              collapsed={collapsed}
+              onExpand={() => setCollapsed(false)}
+              barRef={barRef}
+              slotRef={slotRef}
+              floatRef={floatRef}
+              start={
+                <div
+                  data-group
+                  role="group"
+                  aria-label="Type or handwrite"
+                  className="flex shrink-0 items-center gap-0.5 rounded-xl bg-muted p-0.5"
+                >
+                  {(
+                    [
+                      ["type", "Type", Keyboard],
+                      ["write", "Handwrite", PenLine],
+                    ] as const
+                  ).map(([value, name, Icon]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={mode === value}
+                      aria-label={name}
+                      title={name}
+                      onClick={() => onMode(value)}
+                      className={cn(
+                        BAR_BUTTON,
+                        !touch && "h-7",
+                        // Phones have room for one: the mode to go to.
+                        "max-sm:aria-pressed:hidden",
+                        mode === value && "bg-background text-foreground shadow-sm",
+                      )}
+                      data-testid={`fullscreen-${value}`}
+                    >
+                      <Icon />
+                    </button>
+                  ))}
+                </div>
+              }
+              end={
+                <div data-group className="flex shrink-0 items-center gap-0.5 max-sm:contents">
+                  <button
+                    type="button"
+                    onClick={() => setSlidesOpen((o) => !o)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    aria-expanded={slidesOpen}
+                    aria-controls="notebook-slides"
+                    aria-label={slidesOpen ? "Hide slides" : "Show slides"}
+                    title={slidesOpen ? "Hide slides" : "Show slides"}
+                    className={cn(BAR_BUTTON, slidesOpen && "bg-primary/10 text-primary")}
+                  >
+                    <Presentation />
+                  </button>
+                  {touch && !keyboard && (
+                    <button
+                      type="button"
+                      onClick={() => setCollapsed(true)}
+                      className={cn(BAR_BUTTON, "max-sm:hidden")}
+                      aria-label="Hide toolbar"
+                      title="Hide toolbar"
+                      data-testid="toolbar-collapse"
+                    >
+                      <ChevronsDownUp
+                        className={cn((edge === "left" || edge === "right") && "rotate-90")}
+                      />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onExit}
+                    className={cn(
+                      BAR_BUTTON,
+                      "max-sm:sticky max-sm:right-0 max-sm:rounded-none max-sm:bg-background max-sm:shadow-[0.375rem_0_0_0_var(--background)]",
+                    )}
+                    aria-label="Exit full screen"
+                    title="Exit full screen (Esc)"
+                    data-testid="fullscreen-exit"
+                  >
+                    <Shrink />
+                    {!touch && "Exit"}
+                  </button>
+                </div>
+              }
+            />
+          )}
+          <div
+            className={
+              on
+                ? cn(
+                    "relative flex min-h-0 flex-1 gap-3 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]",
+                    (mode === "write" || slidesOpen) && "p-3",
+                    !collapsed && ROOM[edge],
+                    // The status is above the text then.
+                    edge === "bottom" && typing && "[--note-top:2.75rem]",
+                  )
+                : "contents"
+            }
+          >
+            <div className={on ? "flex min-w-0 flex-1 flex-col" : "contents"}>{children}</div>
+            {on && slidesOpen && (
+              <FullScreenSlides onClose={() => setSlidesOpen(false)}>{slides}</FullScreenSlides>
+            )}
+          </div>
+          {on && (typing || recording) && (
+            <div
+              className={cn(
+                "pointer-events-none absolute z-10 flex max-w-[60%] items-center gap-3 rounded-full bg-background/85 px-2 py-1 text-xs",
+                CHIP[edge],
+              )}
+              data-testid="fullscreen-status"
+            >
+              {recording && (
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <span
+                    className="h-2 w-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none"
+                    aria-hidden
+                  />
+                  Recording
+                </span>
+              )}
+              {typing && status}
+            </div>
           )}
         </div>
-        {on && (typing || recording) && (
-          <div
-            className={cn(
-              "pointer-events-none absolute z-10 flex max-w-[60%] items-center gap-3 rounded-full bg-background/85 px-2 py-1 text-xs",
-              CHIP[edge],
-            )}
-            data-testid="fullscreen-status"
-          >
-            {recording && (
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <span
-                  className="h-2 w-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none"
-                  aria-hidden
-                />
-                Recording
-              </span>
-            )}
-            {typing && status}
-          </div>
-        )}
       </ToolbarEdgeProvider>
     </section>
   );

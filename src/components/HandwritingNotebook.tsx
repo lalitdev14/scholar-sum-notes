@@ -1524,30 +1524,34 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
       </div>
       <Line />
       <div data-group className="flex shrink-0 items-center gap-0.5">
-        <button
-          type="button"
-          className={BAR_BUTTON}
-          onClick={() => turnPage(-1)}
-          disabled={index === 0}
-          aria-label="Previous page"
-          title="Previous page"
-        >
-          <ChevronLeft />
-        </button>
-        <span className="shrink-0 px-0.5 text-center text-sm tabular-nums text-muted-foreground">
-          <span className="sr-only">Page </span>
-          {index + 1}/{pages.length}
-        </span>
-        <button
-          type="button"
-          className={BAR_BUTTON}
-          onClick={() => turnPage(1)}
-          disabled={index >= pages.length - 1}
-          aria-label="Next page"
-          title="Next page"
-        >
-          <ChevronRight />
-        </button>
+        {pages.length > 1 && (
+          <>
+            <button
+              type="button"
+              className={BAR_BUTTON}
+              onClick={() => turnPage(-1)}
+              disabled={index === 0}
+              aria-label="Previous page"
+              title="Previous page"
+            >
+              <ChevronLeft />
+            </button>
+            <span className="shrink-0 px-0.5 text-center text-sm tabular-nums text-muted-foreground">
+              <span className="sr-only">Page </span>
+              {index + 1}/{pages.length}
+            </span>
+            <button
+              type="button"
+              className={BAR_BUTTON}
+              onClick={() => turnPage(1)}
+              disabled={index >= pages.length - 1}
+              aria-label="Next page"
+              title="Next page"
+            >
+              <ChevronRight />
+            </button>
+          </>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -1584,7 +1588,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
           <Save />
           {unsaved && (
             <span
-              className="absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-500"
+              className="absolute left-[calc(50%+0.25rem)] top-[calc(50%-0.75rem)] h-2 w-2 rounded-full bg-amber-500"
               aria-hidden
             />
           )}
@@ -1841,6 +1845,7 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
                 size="sm"
                 variant="outline"
                 onClick={onEnterFullscreen}
+                data-enter-full-screen
                 aria-label="Full screen"
                 title="Write in full screen"
                 className="h-8 gap-1.5 px-2 max-sm:min-w-10"

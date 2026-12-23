@@ -195,6 +195,23 @@ export function NoteEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
 
+  // Full screen: when the room changes (on-screen keyboard, turning the tablet), keep the line
+  // that is being written in sight.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = scroller.current;
+    if (!fullScreen || !editor || !box) return;
+    const watch = new ResizeObserver(() => {
+      if (editor.isDestroyed || !editor.isFocused) return;
+      const caret = editor.view.coordsAtPos(editor.state.selection.head);
+      const { top, bottom } = box.getBoundingClientRect();
+      if (caret.bottom > bottom - 16) box.scrollTop += caret.bottom - bottom + 32;
+      else if (caret.top < top + 16) box.scrollTop -= top - caret.top + 32;
+    });
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, [fullScreen, editor]);
+
   return (
     // Fixed-height document: the toolbar and word count stay put, only the text scrolls.
     <div
@@ -218,6 +235,7 @@ export function NoteEditor({
           "min-h-0 flex-1 cursor-text overflow-y-auto overscroll-contain [overflow-anchor:none]",
           fullScreen && "note-full-screen",
         )}
+        ref={scroller}
         data-testid="note-scroll"
         onMouseDown={(e) => {
           // Clicking the empty area below the text puts the caret at the end.
