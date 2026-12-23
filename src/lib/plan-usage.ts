@@ -3,6 +3,10 @@ import type { Database } from "@/integrations/supabase/types";
 
 /** Free plan: AI note summaries per week (Monday to Sunday, UTC). */
 export const FREE_SUMMARIES_PER_WEEK = 3;
+/** Pro plan: AI note summaries per day (UTC), the fair-use limit in `consume_summary_quota()`. */
+export const PRO_SUMMARIES_PER_DAY = 20;
+/** New accounts have Pro for this many days (of 24 hours), see `plan_info()`. */
+export const TRIAL_DAYS = 7;
 
 export type MyPlan = {
   plan: "free" | "pro";
@@ -11,7 +15,27 @@ export type MyPlan = {
   proRequested: boolean;
   /** Pro can be requested (the plans are set up in the database). Otherwise "coming soon". */
   canRequestPro: boolean;
+  /** While Pro comes from the new-account trial: when it ends. */
+  trialEndsAt: string | null;
 };
+
+/** Days left of the Pro trial, counting the one that has begun, or null when not on it. */
+export function trialDaysLeft(plan: MyPlan | null | undefined, now = Date.now()): number | null {
+  const ms = plan?.trialEndsAt ? Date.parse(plan.trialEndsAt) - now : 0;
+  return ms > 0 ? Math.min(TRIAL_DAYS, Math.ceil(ms / 86_400_000)) : null;
+}
+
+/** The plan now: an answer read (or kept on this device) before the trial ended is Free after it. */
+export function planNow<P extends MyPlan | null | undefined>(plan: P, now = Date.now()): P {
+  if (!plan?.trialEndsAt || trialDaysLeft(plan, now) !== null) return plan;
+  return { ...plan, plan: "free", trialEndsAt: null };
+}
+
+/** "Pro trial: 3 days left", or null when not on the trial. */
+export function trialLabel(plan: MyPlan | null | undefined, now = Date.now()): string | null {
+  const days = trialDaysLeft(plan, now);
+  return days === null ? null : `Pro trial: ${days} ${days === 1 ? "day" : "days"} left`;
+}
 
 /** Monday of this week (UTC), as YYYY-MM-DD. Free summaries reset then. */
 export function weekStartUtc(now = new Date()) {
@@ -24,7 +48,7 @@ type Db = SupabaseClient<Database>;
 
 /**
  * Plan and this week's summary count without the plans tables: admins count as Pro,
- * everyone else is Free, and usage comes from the daily AI usage records.
+ * everyone else is Free (nobody is on a trial), and usage comes from the daily AI usage records.
  * Used by the app and by the server until the plans migration is applied.
  */
 export async function planFromUsage(db: Db, userId: string): Promise<MyPlan> {
@@ -44,5 +68,6 @@ export async function planFromUsage(db: Db, userId: string): Promise<MyPlan> {
     freeSummariesPerWeek: FREE_SUMMARIES_PER_WEEK,
     proRequested: false,
     canRequestPro: false,
+    trialEndsAt: null,
   };
 }

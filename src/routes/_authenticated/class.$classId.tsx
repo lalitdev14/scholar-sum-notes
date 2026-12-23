@@ -3,6 +3,7 @@ import { ClassSectionButton } from "@/components/SectionPicker";
 import { ClassTimer } from "@/components/ClassTimer";
 import { ClassDoneControl } from "@/components/ClassDoneDialog";
 import { NewsBanner, NewsBannerShowButton } from "@/components/NewsBanner";
+import { useStudyAccess } from "@/hooks/useStudyAccess";
 import { AskTutorButton } from "@/components/tutor/AskTutorButton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -15,12 +16,19 @@ import {
   organizeTranscriptPart,
   transcribeHandwriting,
 } from "@/lib/notes.functions";
-import { AudioTranscriber } from "@/components/AudioTranscriber";
 import {
+  AudioTranscriber,
+  HandwritingNotebook,
+  LectureSlideViewer,
+  NotebookViewer,
   RecordingsList,
-  type Recording,
-  type RecordingExportFormat,
-} from "@/components/RecordingsList";
+  ReportSlidesDialog,
+  ShareSlidesDialog,
+  UpgradeDialog,
+  notebookHandle,
+  pptxToPdf,
+} from "@/components/class-parts";
+import type { Recording, RecordingExportFormat } from "@/components/RecordingsList";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { NoteEditor, noteContentExtensions } from "@/components/NoteEditor";
@@ -36,25 +44,19 @@ import {
 } from "@/lib/note-format";
 import { refineTranscript, type RefineProgress } from "@/lib/refine-transcript";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { NotebookViewer } from "@/components/NotebookViewer";
 import { AUDIO_BUCKET, audioPath, listAudioIds } from "@/lib/lecture-audio";
-import { UpgradeDialog } from "@/components/UpgradeDialog";
 import { PRO_REQUIRED, freeSummariesLeft, usePlan } from "@/lib/plan";
-import { LAST_CLASS_KEY } from "@/components/WelcomeHome";
-import {
-  HandwritingNotebook,
-  type NotebookHandle,
-  type OpenPage,
-  type Paper,
-  type RenderedPage,
-  type SavedPageResult,
-  type Stroke,
+import { FREE_SUMMARIES_PER_WEEK } from "@/lib/plan-usage";
+import { LAST_CLASS_KEY } from "@/lib/last-class";
+import type {
+  NotebookHandle,
+  OpenPage,
+  Paper,
+  RenderedPage,
+  SavedPageResult,
+  Stroke,
 } from "@/components/HandwritingNotebook";
-import { LectureSlideViewer } from "@/components/LectureSlideViewer";
-import { ShareSlidesDialog } from "@/components/ShareSlidesDialog";
-import { ReportSlidesDialog } from "@/components/ReportSlidesDialog";
 import { deleteMySharedSlide, listSharedSlides } from "@/lib/shared-slides.functions";
-import { ensurePdfCopy, forgetDeck } from "@/lib/pptx-to-pdf";
 import { slideStorageFiles } from "@/lib/slide-copy-path";
 import { AdjustableClassWorkspace } from "@/components/AdjustableClassWorkspace";
 import { UploadProgressIcon, useUploadProgress } from "@/components/UploadProgress";
@@ -81,6 +83,8 @@ import {
 } from "@/lib/offline/engine";
 import { isNetworkError } from "@/lib/offline/outbox";
 import { isOffline, readLocalSession } from "@/lib/offline/session";
+import { parseClassTab, type ClassTab } from "@/lib/class-tab";
+import { useOpenClassTab } from "@/hooks/useOpenClassTab";
 import { ALL_SAVED, NOTHING_TO_SAVE, planSave, type NotesTab } from "@/lib/save-plan";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -90,6 +94,7 @@ import {
   FileText,
   Flag,
   Info,
+  Layers,
   Users,
   FileType,
   FileUp,
@@ -128,6 +133,14 @@ const MAX_SLIDE_BYTES = 50 * 1024 * 1024;
 
 export const Route = createFileRoute("/_authenticated/class/$classId")({
   staticData: { sitemap: false },
+  // ?tab=type|write|record|summary opens that tab (links from search).
+  validateSearch: (s: Record<string, unknown>): { tab?: ClassTab } => {
+    const tab = parseClassTab(s["tab"]);
+    return tab ? { tab } : {};
+  },
+  // Going straight from one class to another starts afresh, so one class's unsaved notes can
+  // never show up in (or be saved to) the other.
+  remountDeps: ({ params }) => params,
   head: () => ({
     meta: [
       { title: "Class notes — LectureLoop" },
@@ -158,6 +171,7 @@ export const Route = createFileRoute("/_authenticated/class/$classId")({
 });
 
 function ClassPage() {
+  const study = useStudyAccess();
   const viewTransitions = useViewTransitions();
   const { classId } = Route.useParams();
   // Remember the last class opened, for "Continue where you left off" on the home page.
@@ -190,6 +204,11 @@ function ClassPage() {
   const [saving, setSaving] = useState(false);
   // Which notes tab is open: the top Save button saves what belongs to it.
   const [notesTab, setNotesTab] = useState<NotesTab>("type");
+  useOpenClassTab(Route.useSearch().tab, Route.useNavigate(), (tab) => {
+    if (tab !== "summary") return setNotesTab(tab);
+    rightViewChosen.current = true;
+    setRightView("summary");
+  });
   const [notebookUnsaved, setNotebookUnsaved] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -395,7 +414,7 @@ function ClassPage() {
       }
       // Start the exact PDF copy of a PowerPoint right away; the viewer shows the deck meanwhile
       // and joins this conversion.
-      if (contentType === PPTX_TYPE) void ensurePdfCopy(filePath, file);
+      if (contentType === PPTX_TYPE) pptxToPdf((m) => void m.ensurePdfCopy(filePath, file));
       setSelectedSlideId(row.id);
       await queryClient.invalidateQueries({ queryKey: ["lecture-slides", classId] });
       uploaded = true;
@@ -449,7 +468,7 @@ function ClassPage() {
     }
     setRemovingSlideId(activeSlides.id);
     try {
-      forgetDeck(activeSlides.file_path);
+      pptxToPdf((m) => m.forgetDeck(activeSlides.file_path));
       const { error } = await supabase.storage
         .from("lecture-slides")
         // A PowerPoint's exact PDF copy goes with it.
@@ -686,7 +705,7 @@ function ClassPage() {
         });
       }
     }
-    notebookRef.current?.openSaved({
+    (await notebookHandle(notebookRef))?.openSaved({
       id: row.id,
       imagePath: row.image_path,
       strokes: (Array.isArray(row.strokes) ? row.strokes : []) as Stroke[],
@@ -786,7 +805,7 @@ function ClassPage() {
     if (!group.id) return;
     const loaded = await Promise.all(group.pages.map(toOpenPage));
     setNotesTab("write");
-    notebookRef.current?.openNotebook({
+    (await notebookHandle(notebookRef))?.openNotebook({
       id: group.id,
       title: group.title,
       pages: loaded,
@@ -1353,12 +1372,12 @@ function ClassPage() {
       <main className="mx-auto max-w-[100rem] px-4 pt-4 pb-6 sm:px-6 lg:pb-4 lg:px-10 xl:px-16">
         {/* Compact one-line class header so the editor and slides get the height. It shares
             a View Transition name with the class card, so opening a class morphs the card. */}
-        {/* md+: a 3-column grid (title | timer | actions). The side columns share the free
+        {/* lg+: a 3-column grid (title | timer | actions). The side columns share the free
             space equally so the timer sits on the header's centre line; the actions column never
             shrinks below its button and the title column keeps 15rem, so on tight widths the timer
-            shifts off-centre (and wraps) instead of overlapping, and the title truncates. Phones stack: title, timer (centred), actions. */}
+            shifts off-centre (and wraps) instead of overlapping, and the title truncates. Narrower screens stack: title, timer (centred), actions. */}
         <div
-          className="flex flex-col gap-y-2 md:grid md:grid-cols-[minmax(15rem,1fr)_auto_minmax(max-content,1fr)] md:items-center md:gap-x-4"
+          className="flex flex-col gap-y-2 lg:grid lg:grid-cols-[minmax(15rem,1fr)_auto_minmax(max-content,1fr)] lg:items-center lg:gap-x-4"
           style={classTransitionStyle(classId)}
           data-class-morph="header"
           data-testid="class-header"
@@ -1443,12 +1462,24 @@ function ClassPage() {
               />
             </div>
           )}
-          <div className="flex shrink-0 items-center gap-2 md:col-start-3 md:justify-end">
+          <div className="flex shrink-0 items-center gap-2 max-sm:flex-wrap lg:col-start-3 lg:justify-end">
             {klass && <NewsBannerShowButton classId={klass.id} />}
+            {klass && (study.open || study.likely) && (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className={cn("gap-2 max-sm:h-11 max-sm:flex-1", study.likely && "invisible")}
+              >
+                <Link to="/study/$classId" params={{ classId: klass.id }} data-testid="class-study">
+                  <Layers className="h-4 w-4" /> Study
+                </Link>
+              </Button>
+            )}
             {klass && (
               <AskTutorButton
                 subject={{ classId: klass.id, subject: klass.subject, code: klass.code }}
-                className="max-sm:h-11"
+                className="max-sm:h-11 max-sm:flex-1"
               />
             )}
             <Button
@@ -1461,7 +1492,7 @@ function ClassPage() {
                   ? "Needs internet — your request is queued and the summary is made when you're back online"
                   : summariesLeft === null
                     ? undefined
-                    : `${summariesLeft} of ${myPlan?.freeSummariesPerWeek ?? 3} free AI summaries left this week`
+                    : `${summariesLeft} of ${myPlan?.freeSummariesPerWeek ?? FREE_SUMMARIES_PER_WEEK} free AI summaries left this week`
               }
               data-testid="summarize-button"
               data-tour="summarize"
@@ -2021,6 +2052,7 @@ function ClassPage() {
                           rightViewChosen.current = true;
                           setRightView(view);
                         }}
+                        data-class-tab={view}
                         className={cn(
                           "relative inline-flex items-center gap-1.5 pb-1 transition-colors max-sm:min-h-10 after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:rounded-full after:transition-colors",
                           active

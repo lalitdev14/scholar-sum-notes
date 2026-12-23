@@ -109,7 +109,7 @@ export function transcriptToHtml(text: string): string {
     .join("");
 }
 
-function decodeEntities(text: string): string {
+export function decodeEntities(text: string): string {
   return text
     .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")

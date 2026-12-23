@@ -8,7 +8,6 @@ import {
   cleanBlockedTopics,
   globalSettingsFromRow,
   globalSettingsToRow,
-  isMissingTableError,
   normalizeGlobalSettings,
   resolveTutorConfigFrom,
   truncateForAudit,
@@ -208,13 +207,5 @@ describe("audit helpers", () => {
     expect(String(d["t"]!.after)).toContain("… (1000 chars)");
     expect(String(d["t"]!.after).length).toBeLessThan(330);
     expect(truncateForAudit({ x: [long] })).toEqual({ x: [`${"x".repeat(300)}… (1000 chars)`] });
-  });
-  test("missing-table errors are recognised", () => {
-    expect(isMissingTableError({ code: "42P01", message: "relation does not exist" })).toBe(true);
-    expect(isMissingTableError({ code: "PGRST205", message: "Could not find the table" })).toBe(
-      true,
-    );
-    expect(isMissingTableError({ code: "23505", message: "duplicate" })).toBe(false);
-    expect(isMissingTableError(null)).toBe(false);
   });
 });

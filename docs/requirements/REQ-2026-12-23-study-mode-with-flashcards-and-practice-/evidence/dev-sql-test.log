@@ -1,0 +1,167 @@
+PostgreSQL: PostgreSQL 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+Date: 2026-12-23T04:01:05Z
+Database: throwaway local cluster (unix socket only) with a minimal stub of Supabase's auth/storage schemas and roles. Never the live DB.
+stub: OK
+
+=== Apply all migrations in filename order
+applied 54 migrations (last: 20261223130000_note_versions.sql)
+PASS new migration run a second time
+=== Seed: students A and B enrolled in class 1, student N enrolled nowhere
+=== Study mode starts off; nothing can be written while it is off
+ PASS one settings row: off, 3 Free, 10 Pro, 200 site-wide
+ PASS closed to a student
+--- EXPECT ERROR: student adds a card while off
+ERROR:  new row violates row-level security policy for table "study_cards"
+--- EXPECT ERROR: student edits a card while off
+ERROR:  new row violates row-level security policy for table "study_cards"
+--- EXPECT ERROR: student rates while off (function)
+ERROR:  Study mode isn't available right now.
+--- EXPECT ERROR: student rates while off (table)
+ERROR:  new row violates row-level security policy for table "study_reviews"
+ PASS the card from before is still there
+=== Settings, counters and limit functions: nothing for students
+--- EXPECT ERROR: student reads the settings
+ERROR:  permission denied for table study_settings
+--- EXPECT ERROR: student turns study mode on
+ERROR:  permission denied for table study_settings
+--- EXPECT ERROR: student adds a settings row
+ERROR:  permission denied for table study_settings
+--- EXPECT ERROR: student reads the usage per student
+ERROR:  permission denied for table study_usage
+--- EXPECT ERROR: student resets own usage
+ERROR:  permission denied for table study_usage
+--- EXPECT ERROR: student reads the site total
+ERROR:  permission denied for table study_usage_days
+--- EXPECT ERROR: student changes the site total
+ERROR:  permission denied for table study_usage_days
+--- EXPECT ERROR: student calls study_charge
+ERROR:  permission denied for function study_charge
+--- EXPECT ERROR: student calls study_refund
+ERROR:  permission denied for function study_refund
+--- EXPECT ERROR: student calls study_access for someone else
+ERROR:  permission denied for function study_access
+--- EXPECT ERROR: anon calls study_open
+ERROR:  permission denied for function study_open
+--- EXPECT ERROR: anon calls study_charge
+ERROR:  permission denied for function study_charge
+--- EXPECT ERROR: site limit 0
+ERROR:  new row for relation "study_settings" violates check constraint "study_settings_site_daily"
+--- EXPECT ERROR: site limit empty
+ERROR:  null value in column "site_daily" of relation "study_settings" violates not-null constraint
+--- EXPECT ERROR: a second settings row
+ERROR:  new row for relation "study_settings" violates check constraint "study_settings_single_row"
+ PASS server: no generation for a student while off
+=== Owner (A), study mode on
+ PASS owner adds and reads own cards
+ PASS owner edits own card
+--- EXPECT ERROR: owner writes the schedule directly
+ERROR:  permission denied for table study_cards
+--- EXPECT ERROR: owner sets the schedule on insert
+ERROR:  permission denied for table study_cards
+--- EXPECT ERROR: owner moves a card to another class
+ERROR:  permission denied for table study_cards
+--- EXPECT ERROR: card for another student
+ERROR:  new row violates row-level security policy for table "study_cards"
+=== Reviews: counted once, order-independent
+ PASS first Good -> due 2 days later
+ PASS the same review sent again changes nothing
+ PASS stored once
+--- EXPECT ERROR: same review id inserted directly (unique)
+ERROR:  duplicate key value violates unique constraint "study_reviews_pkey"
+ PASS Good when due -> 5 days
+ PASS an earlier Again from another device arriving late is replayed in its place
+ PASS a device clock a year ahead is corrected
+--- EXPECT ERROR: rating 5
+ERROR:  new row for relation "study_reviews" violates check constraint "study_reviews_rating_check"
+--- EXPECT ERROR: reviews are never changed
+ERROR:  permission denied for table study_reviews
+--- EXPECT ERROR: reviews are not deleted on their own
+ERROR:  permission denied for table study_reviews
+=== Other student in the same class (B)
+ PASS sees none of A's cards
+ PASS sees none of A's reviews
+ PASS cannot edit A's card
+ PASS cannot delete A's card
+ PASS cannot rate A's card (function returns nothing)
+--- EXPECT ERROR: B inserts a review for A's card
+ERROR:  new row violates row-level security policy for table "study_reviews"
+=== Not enrolled (N)
+--- EXPECT ERROR: not enrolled adds a card
+ERROR:  new row violates row-level security policy for table "study_cards"
+=== CHECK limits (A)
+ PASS 500 / 2,000 characters accepted
+--- EXPECT ERROR: question 501 characters
+ERROR:  new row for relation "study_cards" violates check constraint "study_cards_front_len"
+--- EXPECT ERROR: answer 2001 characters
+ERROR:  new row for relation "study_cards" violates check constraint "study_cards_back_len"
+--- EXPECT ERROR: blank question
+ERROR:  new row for relation "study_cards" violates check constraint "study_cards_front_len"
+--- EXPECT ERROR: blank answer
+ERROR:  new row for relation "study_cards" violates check constraint "study_cards_back_len"
+--- EXPECT ERROR: unknown source
+ERROR:  new row for relation "study_cards" violates check constraint "study_cards_source_check"
+=== anon
+--- EXPECT ERROR: anon reads cards
+ERROR:  permission denied for table study_cards
+--- EXPECT ERROR: anon reads reviews
+ERROR:  permission denied for table study_reviews
+--- EXPECT ERROR: anon adds a card
+ERROR:  permission denied for table study_cards
+--- EXPECT ERROR: anon rates
+ERROR:  permission denied for function record_study_review
+--- EXPECT ERROR: anon consumes quota
+ERROR:  permission denied for function consume_ai_quota
+=== consume_ai_quota: unchanged; calls allowed out of (limit + 3), student and admin
+ PASS student summary = 20
+ PASS student handwriting = 80
+ PASS student slide_overview = 150
+ PASS student audio = 1500
+ PASS student unknown = 0
+ PASS admin summary = 100
+ PASS admin handwriting = 400
+ PASS admin slide_overview = 750
+ PASS admin audio = 7500
+ PASS admin unknown = 0
+ PASS study is not a feature of consume_ai_quota
+=== study_charge / study_refund (server only)
+ PASS Free student: 3 a day
+ PASS Pro student: 10 a day
+ PASS admin: 50 a day
+ PASS site total counts everyone (63), refused ones not
+ PASS Free student whose every try fails: 6 AI calls at most (3 given back + 3)
+ PASS failed ones stay in the site total
+ PASS a fourth refund is refused
+ PASS a refund without a charge does nothing
+ PASS one failure leaves all 3 tries
+ PASS site limit 5: stops everyone, admins too
+ PASS refused tries cost the student nothing
+ PASS "no limit": only the student limits hold
+ PASS off: students refused, admin can try
+ PASS off: open to an admin
+ PASS off: admin adds a card in own class
+--- EXPECT ERROR: admin adds a card in a class they are not in
+ERROR:  new row violates row-level security policy for table "study_cards"
+--- EXPECT ERROR: even an admin cannot change the settings from the browser
+ERROR:  permission denied for table study_settings
+=== Turned off and on again: nothing lost
+--- EXPECT ERROR: a rating queued on the device is refused while off
+ERROR:  Study mode isn't available right now.
+ PASS the same rating is stored when it is on again
+ PASS all cards still there
+ PASS a student can still delete own cards while off (removing a class)
+=== Parallel requests
+PASS 30 requests of one Pro student at once: 10 allowed, 20 refused
+PASS 40 requests of two people at once at a site limit of 12: exactly 12 allowed, counters agree
+PASS 35 failing tries of one Free student, 30 at once: 6 AI calls, 3 given back
+PASS 10 reviews of one card at once: all counted, state as if in order (reps 4, interval 33)
+=== Database and TypeScript schedulers agree
+PASS database schedule = TypeScript schedule for 300 of 300 random histories, reviews inserted in random order (2069 reviews)
+PASS new migration run again with data: OK
+PASS running it again keeps the saved settings
+=== Cascades
+ PASS cards of a deleted class are gone
+ PASS and their reviews
+ PASS cards of the other class stay
+ PASS deleting the account removes its cards and reviews
+ PASS its daily counts too, while the site total stays
+PASS 60  FAIL 0  EXPECT-ERROR 42  ERROR 42

@@ -3,6 +3,7 @@
  * retry backoff and error classification. Unit-tested in outbox.test.ts.
  */
 import { mergeWithServer } from "@/lib/note-merge";
+import { STUDY_OFF } from "@/lib/study-settings";
 import type { NewOp, NotePayload, Op, OpResult } from "./types";
 
 export const BACKOFF_BASE_MS = 2_000;
@@ -157,6 +158,15 @@ export function markFailed(op: Op, error: unknown, now: number, random?: () => n
     nextAttemptAt: now + backoffMs(attempts, random),
     lastError: errorMessage(error).slice(0, 300),
   };
+}
+
+/**
+ * A flashcard rating the server refused because study mode is off. It stays on the device and is
+ * sent again until study mode is back; the student can do nothing about it, so it isn't counted
+ * as unsynced, and signing out keeps it.
+ */
+export function isParked(op: { kind: Op["kind"]; lastError?: string | undefined }): boolean {
+  return op.kind === "review" && op.lastError === STUDY_OFF;
 }
 
 export function errorMessage(error: unknown): string {

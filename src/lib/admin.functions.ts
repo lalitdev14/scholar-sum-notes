@@ -15,11 +15,22 @@ import {
   auditDiff,
   classSettingsFromRow,
   globalSettingsToRow,
-  isMissingTableError,
   normalizeGlobalSettings,
   resolveTutorConfigFrom,
   type TutorClassSettings,
 } from "@/lib/tutor-settings";
+import {
+  STUDY_MIGRATION_FILE,
+  TRIAL_MIGRATION_FILE,
+  isMissingTableError,
+  migrationFileFor,
+} from "@/lib/missing-migration";
+import {
+  STUDY_MIGRATION_NOTICE,
+  StudySettingsInput,
+  normalizeStudySettings,
+  studySettingsToRow,
+} from "@/lib/study-settings";
 
 /**
  * Every admin server function goes through one gate (src/lib/admin-gate.server.ts): an admin
@@ -763,13 +774,20 @@ export const updateRegistrationSettings = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Pro plan: open upgrade requests and current Pro members (within the admin's university). */
+/** Trials listed by name in the portal; the count covers all of them. */
+const TRIALS_SHOWN = 50;
+
+/**
+ * Pro plan (within the admin's university): open upgrade requests, the members an admin gave Pro
+ * and, apart from them, the accounts on the new-account trial. `missingFile`: the SQL file that
+ * still has to be run for all of it to work.
+ */
 export const getProPlans = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin, memberIds } = await adminScope(context);
     const members = await memberIds();
-    const [{ data: requests, error: reqError }, { data: plans, error: planError }] =
+    const [{ data: requests, error: reqError }, { data: plans, error: planError }, trialRes] =
       await Promise.all([
         supabaseAdmin
           .from("pro_requests")
@@ -783,12 +801,23 @@ export const getProPlans = createServerFn({ method: "POST" })
           .eq("plan", "pro")
           .order("updated_at", { ascending: false })
           .limit(500),
+        supabaseAdmin.rpc("running_trials"),
       ]);
-    if (reqError) throw new Error(reqError.message);
-    if (planError) throw new Error(planError.message);
+    const failed = reqError ?? planError ?? trialRes.error;
+    const missingFile = migrationFileFor(failed);
+    if (failed && missingFile !== TRIAL_MIGRATION_FILE) {
+      if (!missingFile) throw new Error(failed.message);
+      return { requests: [], pro: [], trials: null, missingFile };
+    }
     const inScope = (id: string) => !members || members.has(id);
+    const running = ((trialRes.data ?? []) as { user_id: string; ends_at: string }[]).filter((t) =>
+      inScope(t.user_id),
+    );
+    const trials = running.slice(0, TRIALS_SHOWN);
     const ids = [
-      ...new Set([...(requests ?? []), ...(plans ?? [])].map((r) => r.user_id).filter(inScope)),
+      ...new Set(
+        [...(requests ?? []), ...(plans ?? []), ...trials].map((r) => r.user_id).filter(inScope),
+      ),
     ];
     const { data: profiles } = ids.length
       ? await supabaseAdmin.from("profiles").select("id, full_name").in("id", ids)
@@ -814,6 +843,18 @@ export const getProPlans = createServerFn({ method: "POST" })
       pro: (plans ?? [])
         .filter((r) => inScope(r.user_id))
         .map((r) => ({ userId: r.user_id, since: r.updated_at, ...person(r.user_id) })),
+      /** Null until the trial's SQL file has run. */
+      trials: missingFile
+        ? null
+        : {
+            count: running.length,
+            shown: trials.map((t) => ({
+              userId: t.user_id,
+              endsAt: t.ends_at,
+              ...person(t.user_id),
+            })),
+          },
+      missingFile,
     };
   });
 
@@ -1159,6 +1200,57 @@ export const updateTutorSettings = createServerFn({ method: "POST" })
     return { ok: true, settings: normalized.value, changed: Object.keys(changes) };
   });
 
+/* ---------- Study mode (REQ-2026-12-23-study-mode…) ---------- */
+
+/** The study mode settings and today's use. Every admin can read; only the super admin saves. */
+export const getStudySettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const scope = await adminScope(context);
+    const server = await import("@/lib/study-settings.server");
+    const loaded = await server.loadStudySettings(scope.supabaseAdmin);
+    return {
+      ...loaded,
+      missingFile: loaded.migrated
+        ? await server.missingStudyFile(context.userId, scope.supabaseAdmin)
+        : STUDY_MIGRATION_FILE,
+      updatedBy: loaded.updatedBy ? await scope.emailOf(loaded.updatedBy) : null,
+      usage: loaded.migrated ? await server.loadStudyUsage(scope.supabaseAdmin) : null,
+      canEdit: scope.isSuper,
+      envDisabled: !server.studyEnvEnabled(),
+    };
+  });
+
+export const updateStudySettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => StudySettingsInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await adminScope(context, SENSITIVE);
+    assertSuper(scope);
+    const { loadStudySettings, missingStudyFile } = await import("@/lib/study-settings.server");
+    const before = await loadStudySettings(scope.supabaseAdmin);
+    if (!before.migrated) throw new Error(STUDY_MIGRATION_NOTICE);
+    const settings = normalizeStudySettings(data);
+    if (settings.daily.free === 0) {
+      // The database refuses 0 until the Free number counts cards.
+      const file = await missingStudyFile(context.userId, scope.supabaseAdmin);
+      if (file) throw new Error(`To use 0 for Free, run ${file.split("/").pop()} first.`);
+    }
+    const { error } = await scope.supabaseAdmin.from("study_settings").upsert({
+      id: true,
+      ...studySettingsToRow(settings),
+      updated_at: new Date().toISOString(),
+      updated_by: context.userId,
+    });
+    if (error) throw new Error(error.message);
+    const changes = auditDiff(before.settings, settings);
+    await scope.audit("study.settings.update", "Study mode", {
+      changed: Object.keys(changes),
+      changes,
+    });
+    return { ok: true, settings, changed: Object.keys(changes) };
+  });
+
 /** Classes in the admin's scope with their tutor settings, filtered by a search text. */
 export const listTutorClassSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -1197,7 +1289,8 @@ export const listTutorClassSettings = createServerFn({ method: "POST" })
           shown.map((c) => c.id),
         );
       if (rowsError) {
-        if (!isMissingTableError(rowsError)) throw new Error(rowsError.message);
+        if (!isMissingTableError(rowsError, "tutor_class_settings"))
+          throw new Error(rowsError.message);
         migrated = false;
       }
       for (const r of rows ?? []) {

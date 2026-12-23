@@ -29,6 +29,8 @@ export const PERSISTED_QUERY_ROOTS = new Set([
   "handwriting",
   "recordings",
   "transcript-text",
+  "study-cards",
+  "study-access",
 ]);
 
 /** Cached reads older than this are not restored. */

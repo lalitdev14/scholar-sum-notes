@@ -2,6 +2,8 @@
  * Offline notes and slides (REQ-2026-12-01-offline-notes-and-slides): the shapes of queued
  * writes ("ops") kept in the device outbox until they reach the server.
  */
+import type { StudyCard } from "@/lib/study-cards";
+import type { Rating } from "@/lib/study-schedule";
 
 export type NotePayload = {
   classId: string;
@@ -56,13 +58,24 @@ export type HandwritingPayload = {
 
 export type SummaryPayload = { classId: string };
 
-export type OpKind = "note" | "slide" | "handwriting" | "summary";
+/** One flashcard rating. `reviewId` makes a retried rating count once (unique in the database). */
+export type ReviewPayload = {
+  reviewId: string;
+  cardId: string;
+  rating: Rating;
+  reviewedAt: string;
+  /** The student's local date when they rated the card. */
+  reviewDay: string;
+};
+
+export type OpKind = "note" | "slide" | "handwriting" | "summary" | "review";
 
 type PayloadOf = {
   note: NotePayload;
   slide: SlidePayload;
   handwriting: HandwritingPayload;
   summary: SummaryPayload;
+  review: ReviewPayload;
 };
 
 export type Op<K extends OpKind = OpKind> = K extends OpKind
@@ -93,6 +106,8 @@ export type NewOp<K extends OpKind = OpKind> = K extends OpKind
 export type OpResult = {
   /** Note ops: the server copy after the write (used to rebase later ops of the same note). */
   note?: { id: string; content: string; updatedAt: string };
+  /** Review ops: the card with its new schedule, or null when the card no longer exists. */
+  card?: StudyCard | null;
   /** Something the student should hear about (e.g. a queued summary that could not run). */
   notice?: string;
 };

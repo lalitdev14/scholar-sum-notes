@@ -44,8 +44,8 @@ feature branch ──PR──▶ preprod ──release PR──▶ main
         lectureloop-preprod.vercel.app      lectureloop.org
 ```
 
-1. **Open each PR against `preprod`** (not `main`). The "Checks" workflow runs typecheck and
-   build on it.
+1. **Open each PR against `preprod`** (not `main`). The "Checks" workflow runs typecheck,
+   tests, lint and build on it, side by side.
 2. **Merge it into `preprod`.** Vercel deploys the branch to
    **https://lectureloop-preprod.vercel.app** within a couple of minutes.
 3. **Test there.** The address asks you to sign in to Vercel (Vercel Authentication is on for
@@ -634,6 +634,42 @@ Settings are cached per server instance for up to 60 seconds (the instance where
 saved applies them at once). `TUTOR_SETTINGS_CACHE_MS` can only lower that cache time (tests
 use `0`).
 
+## 3i. Study mode (flashcards and practice tests)
+
+Study mode is **off for students** until a super admin turns it on.
+
+1. In Supabase → SQL Editor, run `supabase/migrations/20261223120000_study_mode.sql` (this one
+   file is everything). It only adds tables and functions, changes no existing limit, and can be
+   run twice; running it again keeps the saved settings.
+2. Try it: as an admin, open **Study** on pre-prod, make cards from your own notes in a class you
+   are enrolled in, and judge them. Students see nothing yet.
+3. When the cards are good enough: Admin → **Study mode** → *On for students* → Save.
+
+**Pre-prod and live share one database, so they share this switch.** Turning it on while testing
+pre-prod also opens it on the live site as soon as the live site has this code. To open it on
+pre-prod only, set `STUDY_ENABLED=false` for Production in Vercel first (and redeploy).
+
+Admin → Study mode (every admin can look, only the super admin saves, with password or code; each
+change is in the audit log as `study.settings.update` with before and after):
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| On for students | off | Admins can always try it. Turning it off deletes nothing. |
+| AI cards a day, Free | 3 | Counted in cards, 0 to 100. 0 = AI cards are Pro only. Practice tests are always Pro only. |
+| AI generations a day, Pro | 10 | One set of up to 20 cards or one practice test. Admins get 5x this. |
+| Whole site per day | 200 | Everyone together, failed tries and admins included. Empty = 200. "No site-wide limit" is a separate choice. |
+
+- Days are UTC. At the site limit students see "Study mode is resting for today"; reviewing works.
+- A try that gives no usable cards is given back to the student, at most 3 a day, so a student can
+  cause at most their limit + 3 AI calls. A Free student also gets back cards the AI didn't deliver. The site-wide count never goes down: if the AI provider
+  is down for hours, failures can use it up; raise it in Admin for that day if needed.
+- **Kill switch:** `STUDY_ENABLED=false` in Vercel (redeploy to apply) turns it off for everyone,
+  admins too, whatever Admin says. No other environment variables; it uses the same AI key as
+  summaries and needs `SUPABASE_SERVICE_ROLE_KEY`, like the admin portal.
+- Until the SQL file has run, study mode is off and Admin → Study mode says which file to run.
+- The Free card limit needs the SQL file in section 3k. Until it has run, the Free number counts
+  sets of cards and practice tests, as it did before.
+
 ## 3j. Note version history
 
 Run `supabase/migrations/20261223130000_note_versions.sql` in the Supabase SQL editor (safe while
@@ -648,6 +684,25 @@ says it isn't available yet. No environment variables.
 - A failure in the trigger never stops a note from saving. It logs
   `keep_note_version: version not kept (SQLSTATE …)` in the Postgres logs.
 - To switch it off: `DROP TRIGGER notes_keep_version ON public.notes;` (kept versions stay).
+
+## 3k. Pro trial for new accounts and the Free card limit
+
+Run `supabase/migrations/20261223150000_pro_trial_free_cards.sql` in the Supabase SQL editor.
+
+- It needs `20261117090000_plans.sql` and `20261223120000_study_mode.sql`. If one is missing it
+  stops, changes nothing and names the file to run first.
+- **The trial starts at the moment it first runs**, on pre-prod and live together (one database).
+  Accounts created from then on have Pro for 7 days (168 hours) and then move to Free by
+  themselves; accounts from before never get a trial. Running it again doesn't move that moment.
+- It is safe while older code is live. It ends with a check: every row should say `ok = true`.
+- If you ever run the plans or study mode file again, run this one again after it: they bring back
+  their older versions of `my_plan()` and `study_access()`. Its check shows whether that happened.
+- Until it has run the app works as before, and Admin → Pro plans and → Study mode name the file.
+- An admin's choice always wins: approving Pro has no end date, and Admin → Pro plans → *End trial*
+  moves a new account to Free at once.
+- To stop giving trials: `UPDATE public.pro_trial_settings SET starts_at = 'infinity';` (this also
+  ends the ones running).
+- No environment variables and no scheduled job.
 
 ## 4. Post-deploy checklist
 
@@ -667,7 +722,9 @@ bun run dev            # http://localhost:8080
 
 - **AI limits (per user, per day, UTC):** 20 summaries, 80 handwriting conversions, 150 slide
   overviews, 1500 audio chunks (about 5 hours). Admins get 5x. Change them in the
-  `consume_ai_quota` function (`supabase/migrations/20261115120000_security_hardening.sql`).
+  `consume_ai_quota` function (newest version:
+  `supabase/migrations/20261115120000_security_hardening.sql`). Study mode has its own limits in
+  Admin → Study mode (section 3i).
 - **Browser security headers** (CSP, no framing, nosniff, referrer and permissions policies) are
   set in `vite.config.ts` and emitted into the Vercel routing config at build time. If you add
   a new third-party script, font, image or API host, add it to `CONTENT_SECURITY_POLICY`.

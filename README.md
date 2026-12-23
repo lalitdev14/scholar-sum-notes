@@ -15,7 +15,7 @@ cp .env.example .env   # fill in Supabase + AI keys
 bun run dev            # http://localhost:8080
 ```
 
-Other scripts: `bun run build`, `bun run preview`, `bun run typecheck`, `bun run lint`.
+Other scripts: `bun run build`, `bun run preview`, `bun run typecheck`, `bun run test`, `bun run lint`.
 
 ## Deploying
 

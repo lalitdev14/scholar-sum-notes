@@ -1055,6 +1055,193 @@ export type Database = {
           },
         ]
       }
+      study_cards: {
+        Row: {
+          back: string
+          class_id: string
+          created_at: string
+          deleted_at: string | null
+          due_on: string | null
+          ease: number
+          front: string
+          id: string
+          interval_days: number
+          lapses: number
+          last_reviewed_at: string | null
+          reps: number
+          source: string
+          user_id: string
+        }
+        Insert: {
+          back: string
+          class_id: string
+          created_at?: string
+          deleted_at?: string | null
+          due_on?: string | null
+          ease?: number
+          front: string
+          id?: string
+          interval_days?: number
+          lapses?: number
+          last_reviewed_at?: string | null
+          reps?: number
+          source?: string
+          user_id?: string
+        }
+        Update: {
+          back?: string
+          class_id?: string
+          created_at?: string
+          deleted_at?: string | null
+          due_on?: string | null
+          ease?: number
+          front?: string
+          id?: string
+          interval_days?: number
+          lapses?: number
+          last_reviewed_at?: string | null
+          reps?: number
+          source?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_cards_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      study_reviews: {
+        Row: {
+          card_id: string
+          created_at: string
+          id: string
+          rating: number
+          review_day: string
+          reviewed_at: string
+          user_id: string
+        }
+        Insert: {
+          card_id: string
+          created_at?: string
+          id: string
+          rating: number
+          review_day: string
+          reviewed_at: string
+          user_id?: string
+        }
+        Update: {
+          card_id?: string
+          created_at?: string
+          id?: string
+          rating?: number
+          review_day?: string
+          reviewed_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_reviews_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "study_cards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      study_settings: {
+        Row: {
+          daily_free: number
+          daily_pro: number
+          enabled: boolean
+          id: boolean
+          site_daily: number
+          site_unlimited: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          daily_free?: number
+          daily_pro?: number
+          enabled?: boolean
+          id?: boolean
+          site_daily?: number
+          site_unlimited?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          daily_free?: number
+          daily_pro?: number
+          enabled?: boolean
+          id?: boolean
+          site_daily?: number
+          site_unlimited?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      pro_trial_settings: {
+        Row: {
+          id: boolean
+          starts_at: string
+        }
+        Insert: {
+          id?: boolean
+          starts_at?: string
+        }
+        Update: {
+          id?: boolean
+          starts_at?: string
+        }
+        Relationships: []
+      }
+      study_usage: {
+        Row: {
+          cards: number
+          day: string
+          refunded: number
+          used: number
+          user_id: string
+        }
+        Insert: {
+          cards?: number
+          day: string
+          refunded?: number
+          used?: number
+          user_id: string
+        }
+        Update: {
+          cards?: number
+          day?: string
+          refunded?: number
+          used?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      study_usage_days: {
+        Row: {
+          calls: number
+          day: string
+          failed: number
+        }
+        Insert: {
+          calls?: number
+          day: string
+          failed?: number
+        }
+        Update: {
+          calls?: number
+          day?: string
+          failed?: number
+        }
+        Relationships: []
+      }
       tutor_class_settings: {
         Row: {
           class_id: string
@@ -1271,6 +1458,33 @@ export type Database = {
       can_register: { Args: { _email: string }; Returns: boolean }
       consume_ai_quota: { Args: { _feature: string }; Returns: boolean }
       consume_summary_quota: { Args: never; Returns: string }
+      record_study_review: {
+        Args: {
+          _id: string
+          _card_id: string
+          _rating: number
+          _reviewed_at: string
+          _review_day: string
+        }
+        Returns: Database["public"]["Tables"]["study_cards"]["Row"][]
+      }
+      study_access: { Args: { _user_id: string }; Returns: Json }
+      study_charge: { Args: { _user_id: string }; Returns: Json }
+      study_open: { Args: never; Returns: boolean }
+      study_refund: { Args: { _day: string; _user_id: string }; Returns: boolean }
+      study_reserve: { Args: { _kind: string; _user_id: string }; Returns: Json }
+      study_settle: {
+        Args: {
+          _user_id: string
+          _day: string
+          _unit: string
+          _reserved: number
+          _delivered: number
+        }
+        Returns: boolean
+      }
+      plan_info: { Args: { _user_id: string }; Returns: Json }
+      running_trials: { Args: never; Returns: Json }
       my_plan: { Args: never; Returns: Json }
       current_university_id: { Args: never; Returns: string }
       has_role: {

@@ -6,13 +6,18 @@ import type { ReactNode } from "react";
 import { CloudOff, Check, Loader2, AlertTriangle, HardDriveDownload } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useItemSyncState, useOfflineState } from "@/lib/offline/engine";
+import { isParked } from "@/lib/offline/outbox";
 import type { ItemSyncState } from "@/lib/offline/types";
 import { cn } from "@/lib/utils";
 
 /** Header pill: "Offline" while offline (with unsynced changes), nothing when online. */
 export function OfflineIndicator({ className }: { className?: string }) {
   const s = useOfflineState();
-  const pending = s.ops.length;
+  // A flashcard rating on its way the first time is not worth a flashing pill per card.
+  // One waiting for study mode to be turned on again isn't shown at all.
+  const pending = s.ops.filter(
+    (o) => !isParked(o) && (!s.online || o.kind !== "review" || o.attempts > 0),
+  ).length;
   if (s.online) {
     if (!pending) return null;
     return (

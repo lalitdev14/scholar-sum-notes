@@ -8,17 +8,29 @@ import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { waitAtMost } from "@/lib/wait-at-most";
 import { supabaseHandlers, type StoredFile } from "./handlers";
+import { putServerCard, type StudyCard } from "@/lib/study-cards";
 import { dropDraft, dropDrafts, orphanDrafts } from "./drafts";
-import { persistQueries, restoreQueries } from "./persist";
+import {
+  PERSIST_MAX_AGE_MS,
+  persistKey,
+  persistQueries,
+  restoreQueries,
+  shouldPersist,
+  type PersistedQuery,
+} from "./persist";
 import { isOffline, readLocalSession } from "./session";
 import { idbStoreFactory, type KV, type StoreFactory } from "./store";
+import { errorMessage, isParked } from "./outbox";
 import { SyncQueue, type SyncEvent } from "./sync";
+import { STUDY_ACCESS_KEY } from "@/lib/study-access";
+import { STUDY_OFF } from "@/lib/study-settings";
 import type {
   HandwritingPayload,
   ItemSyncState,
   NotePayload,
   Op,
   OpKind,
+  ReviewPayload,
   SlidePayload,
 } from "./types";
 
@@ -47,6 +59,7 @@ export type OpView = {
   nextAttemptAt: number;
   note?: { classId: string; content: string; editedAt: number };
   slide?: SlidePayload;
+  review?: ReviewPayload;
 };
 
 export type OfflineState = {
@@ -92,6 +105,7 @@ let session: Session | null = null;
 let starting: Promise<Session | null> | null = null;
 /** Changes synced since the connection came back (for the "Back online" toast). */
 let announce: { count: number } | null = null;
+let lastStudyOff: unknown = null;
 
 function toView(op: Op): OpView {
   const view: OpView = {
@@ -109,6 +123,7 @@ function toView(op: Op): OpView {
       editedAt: op.payload.editedAt,
     };
   if (op.kind === "slide") view.slide = op.payload;
+  if (op.kind === "review") view.review = op.payload;
   return view;
 }
 
@@ -132,6 +147,12 @@ function onSyncEvent(e: SyncEvent) {
       announce ??= { count: 0 };
       setState({ lastNetworkFailure: true, online: false });
     }
+    // Turned off while this page was open: the study pages and links close.
+    // One answer can fail many ratings at once; it is one reason to ask, not many.
+    if (errorMessage(e.error) === STUDY_OFF && e.error !== lastStudyOff) {
+      lastStudyOff = e.error;
+      void session?.client.invalidateQueries({ queryKey: STUDY_ACCESS_KEY });
+    }
     void refreshOps();
     return;
   }
@@ -150,6 +171,7 @@ function afterSync(
   op: Op,
   result: {
     note?: { id: string; content: string; updatedAt: string };
+    card?: StudyCard | null;
     notice?: string;
   },
 ) {
@@ -188,6 +210,9 @@ function afterSync(
       void client.invalidateQueries({ queryKey: ["my-note", op.payload.classId] });
       void client.invalidateQueries({ queryKey: ["classes"] });
       void client.invalidateQueries({ queryKey: ["my-plan"] });
+      break;
+    case "review":
+      void putServerCard(client, op.payload.cardId, result.card ?? null);
       break;
   }
 }
@@ -426,6 +451,20 @@ export async function queueSummary(classId: string): Promise<void> {
   kick();
 }
 
+/** Keeps a flashcard rating on the device and queues it for the server. */
+export async function queueReview(payload: ReviewPayload): Promise<void> {
+  const s = await ready();
+  await s.queue.enqueue({
+    kind: "review",
+    key: `review:${payload.reviewId}`,
+    // Ratings of one card are sent in order; one card never holds back another.
+    group: `study-card:${payload.cardId}`,
+    payload,
+  });
+  await refreshOps();
+  kick();
+}
+
 /** Drops queued writes for an item (e.g. slides removed before they were uploaded). */
 export async function removeQueued(key: string): Promise<void> {
   const s = await ready();
@@ -505,14 +544,15 @@ export function setNoteKeeper(k: NoteKeeper) {
   noteKeeper = k;
 }
 
-/** Number of changes saved only on this device. */
+/** Number of changes saved only on this device (not ratings waiting for study mode's return). */
 export function unsyncedCount(): number {
-  return state.ops.length;
+  return state.ops.filter((o) => !isParked(o)).length;
 }
 
 /**
  * Before signing out: warns when changes haven't reached the server yet (returns false if the
- * student cancels), then deletes this student's offline data from the device.
+ * student cancels), then deletes this student's offline data from the device. Only ratings that
+ * wait for study mode to come back stay (random card ids, no text), for their next sign-in here.
  */
 export async function prepareSignOut(opts: { confirm?: (msg: string) => boolean } = {}) {
   const ask = opts.confirm ?? ((m: string) => window.confirm(m));
@@ -536,17 +576,56 @@ export async function prepareSignOut(opts: { confirm?: (msg: string) => boolean 
 export async function clearOfflineData(userId?: string): Promise<void> {
   const id = userId ?? session?.userId ?? readLocalSession()?.userId;
   const client = session?.client;
+  const parked =
+    session && session.userId === id
+      ? (await session.queue.list().catch(() => [])).filter(isParked)
+      : [];
   noteKeeper?.abandon();
   stopSession();
   announce = null;
   client?.clear();
   if (id) dropDrafts(id);
   if (id) await factory.destroy(id);
+  if (id && parked.length) {
+    try {
+      const kv = await factory.open(id);
+      for (const op of parked) await kv.put("outbox", op.id, op);
+      kv.close();
+    } catch {
+      /* no device storage */
+    }
+  }
   try {
     if (typeof caches !== "undefined") await caches.delete(FILES_CACHE);
   } catch {
     /* ignore */
   }
+}
+
+/**
+ * Everything readable on this device for the signed-in student: cached reads (saved ones and
+ * those in memory, the newer of the two) and typed notes that haven't synced yet.
+ */
+export async function readDeviceCopies(): Promise<{
+  reads: PersistedQuery[];
+  unsyncedNotes: { classId: string; content: string }[];
+}> {
+  const s = session ?? (await starting);
+  if (!s) return { reads: [], unsyncedNotes: [] };
+  const reads = new Map<string, PersistedQuery>();
+  for (const [key, row] of await s.kv.entries<PersistedQuery>("queries"))
+    if (row && Date.now() - row.updatedAt <= PERSIST_MAX_AGE_MS) reads.set(key, row);
+  for (const q of s.client.getQueryCache().getAll()) {
+    if (!shouldPersist(q.queryKey) || q.state.data === undefined) continue;
+    const key = persistKey(q.queryKey);
+    if ((reads.get(key)?.updatedAt ?? 0) <= q.state.dataUpdatedAt)
+      reads.set(key, {
+        queryKey: q.queryKey,
+        data: q.state.data,
+        updatedAt: q.state.dataUpdatedAt,
+      });
+  }
+  return { reads: [...reads.values()], unsyncedNotes: state.ops.flatMap((o) => o.note ?? []) };
 }
 
 /* ------------------------------------------------------------------ React */

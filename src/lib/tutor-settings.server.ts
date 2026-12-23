@@ -6,10 +6,10 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { isMissingTableError } from "@/lib/missing-migration";
 import {
   classSettingsFromRow,
   globalSettingsFromRow,
-  isMissingTableError,
   resolveTutorConfigFrom,
   type ResolvedTutorConfig,
   type TutorClassSettings,
@@ -24,7 +24,7 @@ type Db = SupabaseClient<Database>;
 export const TUTOR_SETTINGS_CACHE_MS = 60_000;
 
 /** The cache time: `TUTOR_SETTINGS_CACHE_MS` may lower it (e.g. 0 in tests), never raise it. */
-function cacheMs(): number {
+export function settingsCacheMs(): number {
   const raw = process.env["TUTOR_SETTINGS_CACHE_MS"]?.trim();
   if (!raw || !/^\d+$/.test(raw)) return TUTOR_SETTINGS_CACHE_MS;
   return Math.min(TUTOR_SETTINGS_CACHE_MS, Number(raw));
@@ -45,7 +45,7 @@ export async function loadTutorGlobalSettings(db?: Db): Promise<GlobalLoad> {
   const admin = db ?? (await serviceDb());
   const { data, error } = await admin.from("tutor_settings").select("*").limit(1);
   if (error) {
-    if (isMissingTableError(error)) return { migrated: false, settings: null };
+    if (isMissingTableError(error, "tutor_settings")) return { migrated: false, settings: null };
     throw new Error(error.message);
   }
   const row = (data?.[0] ?? null) as TutorSettingsRow | null;
@@ -64,7 +64,8 @@ export async function loadTutorClassSettings(
     .eq("class_id", classId)
     .limit(1);
   if (error) {
-    if (isMissingTableError(error)) return { migrated: false, settings: null };
+    if (isMissingTableError(error, "tutor_class_settings"))
+      return { migrated: false, settings: null };
     throw new Error(error.message);
   }
   const row = (data?.[0] ?? null) as TutorClassSettingsRow | null;
@@ -72,7 +73,7 @@ export async function loadTutorClassSettings(
 }
 
 async function cachedGlobal(now: number): Promise<GlobalLoad> {
-  if (globalCache && now - globalCache.at < cacheMs()) return globalCache.value;
+  if (globalCache && now - globalCache.at < settingsCacheMs()) return globalCache.value;
   try {
     const value = await loadTutorGlobalSettings();
     globalCache = { at: now, value };
@@ -86,7 +87,7 @@ async function cachedGlobal(now: number): Promise<GlobalLoad> {
 
 async function cachedClass(classId: string, now: number): Promise<TutorClassSettings | null> {
   const hit = classCache.get(classId);
-  if (hit && now - hit.at < cacheMs()) return hit.value;
+  if (hit && now - hit.at < settingsCacheMs()) return hit.value;
   try {
     const { settings } = await loadTutorClassSettings(classId);
     classCache.set(classId, { at: now, value: settings });
