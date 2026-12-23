@@ -15,8 +15,24 @@ export function isStaleDeployError(error: unknown): boolean {
   return CHUNK_ERROR.test(text);
 }
 
+let loadsWithoutReload = 0;
+
+/**
+ * Loads code on demand on a page that may hold unsaved work: if it fails, the error goes to the
+ * caller instead of reloading the page.
+ */
+export async function loadWithoutReload<T>(load: () => Promise<T>): Promise<T> {
+  loadsWithoutReload++;
+  try {
+    return await load();
+  } finally {
+    loadsWithoutReload--;
+  }
+}
+
 /** Reloads the page (once per 15 s). Returns false when it just reloaded and gave up. */
 export function reloadForNewVersion(): boolean {
+  if (loadsWithoutReload > 0) return false;
   try {
     const last = Number(sessionStorage.getItem(KEY) ?? 0);
     if (Date.now() - last < GUARD_MS) return false;

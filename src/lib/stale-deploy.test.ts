@@ -6,12 +6,24 @@ import {
   isNewVersionMessage,
   isStaleDeployError,
   loadInPlace,
+  loadWithoutReload,
   missingAssetUrls,
+  reloadForNewVersion,
   safeReloadTarget,
   shouldCheckForUpdate,
 } from "./stale-deploy";
 
 describe("stale-deploy", () => {
+  test("a load on a page with unsaved work never reloads it", async () => {
+    let reloaded: boolean | null = null;
+    const failed = loadWithoutReload(async () => {
+      reloaded = reloadForNewVersion();
+      throw new Error("missing file");
+    });
+    await expect(failed).rejects.toThrow("missing file");
+    expect(reloaded).toBe(false);
+  });
+
   test("recognises a failed lazy page load", () => {
     expect(
       isStaleDeployError(

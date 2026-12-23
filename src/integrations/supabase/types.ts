@@ -804,6 +804,44 @@ export type Database = {
           },
         ]
       }
+      note_versions: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          note_id: string
+          saved_at: string
+          user_id: string
+          words: number
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          note_id: string
+          saved_at: string
+          user_id: string
+          words?: number
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          note_id?: string
+          saved_at?: string
+          user_id?: string
+          words?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "note_versions_note_id_fkey"
+            columns: ["note_id"]
+            isOneToOne: false
+            referencedRelation: "notes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notes: {
         Row: {
           class_id: string
