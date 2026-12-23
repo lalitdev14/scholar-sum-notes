@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-23-calmer-class-page            |
-| Status       | In test |
+| Status       | PR raised |
 | Requested by | Product owner     |
 | Created      | 2026-12-23          |
 | Branch       | `claude/calmer-class-page` |
@@ -271,3 +271,6 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-23T21:27:43Z | Developer | Built AC-21 | Shared page edges, field size, page height and safe areas on every page; before and after table in 7.4 |
 | 2026-12-23T21:27:43Z | Developer | Merged preprod | One conflict in the class page, resolved; free card limit and Pro trial kept |
 | 2026-12-23T21:27:43Z | Developer | Checked the build | 161 + 119 + 93 + 393 browser checks pass, 0 fail; real iPad and Apple Pencil not tested; ready for test |
+| 2026-12-23T21:31:12Z | Requirement analyst | Code and screenshots reviewed | Read the full-screen, layout and sync-related code; typecheck, lint, 852 unit tests and build rerun: pass |
+| 2026-12-23T21:31:12Z | Requirement analyst | AC-9 deviation accepted | 29 controls instead of 28: the extra one is the Full screen button the owner asked for afterwards |
+| 2026-12-23T21:31:12Z | Product owner | Steps 3-5 waived | Standing instruction: develop it and raise the PR |
