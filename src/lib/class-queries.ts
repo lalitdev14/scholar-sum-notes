@@ -51,6 +51,22 @@ export const myNoteQueryOptions = (classId: string) =>
     },
   });
 
+/** When the note was last changed on the server (null: no note), without loading its text. */
+export async function myNoteChangedAt(classId: string): Promise<string | null> {
+  const userId = await currentUserId();
+  if (!userId) throw new Error("Not signed in");
+  const { data, error } = await supabase
+    .from("notes")
+    .select("updated_at")
+    .eq("class_id", classId)
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.updated_at ?? null;
+}
+
 export const dashboardProfileQueryOptions = () =>
   queryOptions({
     queryKey: ["dashboard-profile"],

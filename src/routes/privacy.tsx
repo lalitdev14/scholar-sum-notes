@@ -31,7 +31,7 @@ const sections: LegalSection[] = [
       'Lecture audio: when you use the Transcribe tab we store the resulting text. The audio itself is saved only if you turn on "Save the audio recording too" for that recording; it is kept in your private storage, and deleting the transcript deletes the audio.',
       "Class activity: the classes you join or create, and your role (student or admin).",
       "Plan and usage: whether you are on the Free or Pro plan, and how many AI features you used each day, so we can apply the plan limits.",
-      "On your device: your browser keeps small preferences (such as the notes/slides split) and an unsaved transcript draft, so a reload doesn't lose a lecture. Your concept tutor chats are also kept there, not in our database. These stay in your browser.",
+      "On your device: your browser keeps small preferences (such as the notes/slides split), an unsaved transcript draft and typed notes that aren't saved yet, so a reload doesn't lose your work. Your concept tutor chats are also kept there, not in our database. These stay in your browser.",
     ],
   },
   {
@@ -49,6 +49,7 @@ const sections: LegalSection[] = [
     title: "Who can see your content",
     body: [
       "Your notes, handwriting, transcripts and summaries are private: other students cannot see them.",
+      "We keep up to 50 earlier versions of your typed notes for each class, so you can bring one back. Text you removed can stay in those versions until newer ones replace them. Only you can open them in the app, and they are deleted when you delete the notes.",
       'Slides you add are private unless you choose "Share with class". Shared slides can be opened by the students in that class and by admins. Classmates see "Shared by a classmate", not your name; admins can see who shared them. You can delete slides you shared at any time.',
       "LectureLoop admins can manage accounts and classes. To do this they can see account details, class lists, and a short preview (the first line or so) of notes, for moderation and support. Admins cannot edit your notes.",
     ],

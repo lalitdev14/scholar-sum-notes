@@ -18,7 +18,6 @@ import type { Handlers, NewOp, Op, OpResult } from "./types";
 export type RunSummary = {
   synced: number;
   failed: number;
-  conflicts: number;
   /** The run stopped because there was no connection. */
   offline: boolean;
   /** Ops still waiting afterwards. */
@@ -36,6 +35,8 @@ type Options = {
   random?: () => number;
   newId?: () => string;
   onEvent?: (e: SyncEvent) => void;
+  /** Runs `fn` while no other tab changes the same outbox. */
+  exclusive?: <T>(fn: () => Promise<T>) => Promise<T>;
 };
 
 export class SyncQueue {
@@ -43,6 +44,7 @@ export class SyncQueue {
   private random: () => number;
   private newId: () => string;
   private onEvent: (e: SyncEvent) => void;
+  private exclusive: <T>(fn: () => Promise<T>) => Promise<T>;
   private seq = 0;
   private running: Promise<RunSummary> | null = null;
   private again = false;
@@ -60,10 +62,12 @@ export class SyncQueue {
     this.random = opts.random ?? Math.random;
     this.newId = opts.newId ?? (() => crypto.randomUUID());
     this.onEvent = opts.onEvent ?? (() => {});
+    this.exclusive = opts.exclusive ?? ((fn) => fn());
   }
 
   private locked<T>(fn: () => Promise<T>): Promise<T> {
-    const next = this.lock.then(fn, fn);
+    const run = () => this.exclusive(fn);
+    const next = this.lock.then(run, run);
     this.lock = next.catch(() => {});
     return next;
   }
@@ -119,7 +123,6 @@ export class SyncQueue {
       const total: RunSummary = {
         synced: 0,
         failed: 0,
-        conflicts: 0,
         offline: false,
         remaining: 0,
       };
@@ -129,7 +132,6 @@ export class SyncQueue {
           const r = await this.runOnce();
           total.synced += r.synced;
           total.failed += r.failed;
-          total.conflicts += r.conflicts;
           total.offline = r.offline;
           total.remaining = r.remaining;
           if (r.offline) break;
@@ -146,7 +148,6 @@ export class SyncQueue {
     const summary: RunSummary = {
       synced: 0,
       failed: 0,
-      conflicts: 0,
       offline: false,
       remaining: 0,
     };
@@ -162,7 +163,17 @@ export class SyncQueue {
         const handler = this.handlers[op.kind] as (op: Op) => Promise<OpResult | void>;
         const result = await handler(op);
         await this.locked(async () => {
+          const current = await this.kv.get<Op>("outbox", op.id);
           await this.kv.delete("outbox", op.id);
+          // Another tab added newer text to it while it was sent: that is still to be sent.
+          if (
+            current?.kind === "note" &&
+            op.kind === "note" &&
+            current.payload.content !== op.payload.content
+          ) {
+            const id = this.newId();
+            await this.kv.put("outbox", id, { ...current, id });
+          }
           const rest = await this.list();
           for (const o of rebaseAfter(rest, op, result)) {
             const before = rest.find((r) => r.id === o.id);
@@ -171,7 +182,6 @@ export class SyncQueue {
         });
         this.inflightId = null;
         summary.synced++;
-        if (result?.conflict) summary.conflicts++;
         this.onEvent({ type: "done", op, result });
       } catch (error) {
         const network = isNetworkError(error);
