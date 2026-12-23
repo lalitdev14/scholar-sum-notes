@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { CloudOff, Eye, Layers, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowLeft, CloudOff, Eye, Layers, Wrench, type LucideIcon } from "lucide-react";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TutorMarkdown } from "@/components/tutor/TutorMarkdown";
@@ -43,6 +43,21 @@ export function StudyPage({ children }: { children: ReactNode }) {
       </main>
       <SiteFooter />
     </div>
+  );
+}
+
+/** The quiet link at the top of a study page. */
+export const studyNavLink =
+  "h-11 gap-1.5 text-bold-text hover:bg-bold-hover hover:text-bold-ink sm:h-9";
+
+/** Back to the class page, where the notes and slides are. */
+export function BackToNotes({ classId, className }: { classId: string; className?: string }) {
+  return (
+    <Button asChild variant="ghost" size="sm" className={cn(studyNavLink, className)}>
+      <Link to="/class/$classId" params={{ classId }} data-testid="back-to-notes">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to notes
+      </Link>
+    </Button>
   );
 }
 
