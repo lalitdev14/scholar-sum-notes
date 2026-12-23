@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-23-typed-notes-are-never-lost            |
-| Status       | PR raised |
+| Status       | In build |
 | Requested by | Product owner     |
 | Created      | 2026-12-23          |
 | Branch       | `claude/never-lose-notes` |
@@ -42,8 +42,16 @@ Out of scope:
 - **AC-1** Text typed while a save, a summary or any refresh is running stays in the editor, with
   the cursor where it was. First written as a failing browser test that shows the bug.
 - **AC-2** With no unsaved edits, a newer copy from the server (another device) still appears.
-- **AC-3** With unsaved edits and a different newer server copy, the student's text stays and a
-  short notice offers the other copy; neither is dropped silently.
+- **AC-3 Copies sync by themselves** (changed after the user saw the first version: "it should be
+  synced , no need to show this pop up"). When the server has another copy, the two are merged
+  automatically: no notice, no choice, no toast, no "Conflict copy" heading. Edits in different
+  places are combined; if the same passage was changed on both sides, both versions of that
+  passage stay, one after the other. No text either side typed is dropped, nothing is duplicated.
+- **AC-3b Open pages stay in step.** Another tab in the same browser shows a saved change within
+  about 2 seconds, another device within about 20 seconds while the page is visible, and at once
+  when the page is looked at again. The cursor, selection and scroll position stay put.
+- **AC-3c** Two open copies always settle on the same text and then stop saving.
+- **AC-3d** Notes synced after being offline are merged in the same way.
 - **AC-4 Autosave.** Online edits save by themselves about 3 seconds after typing stops, and at
   least every 30 seconds while typing. No toast; the status shows Saving / Saved / not saved. The
   Save button and Ctrl/Cmd+S work as before.
@@ -154,3 +162,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-23T04:09:25Z | Developer | Bug reproduced | Text typed during a slow save and a slow summary was lost on the code before the fix (evidence/dev-ui-test.log) |
 | 2026-12-23T04:09:25Z | Developer | Build complete | AC-1 to AC-9 built; 78 + 9 browser checks, 54 version history checks and the unit tests pass; mocks only |
 | 2026-12-23T04:11:19Z | Product owner | Steps 3-5 waived | Standing instruction to develop and raise the PR; main session reviewed the code |
+| 2026-12-23T04:22:33Z | Requirement analyst | Change requested by user | Copies must sync automatically, no pop-up: AC-3 rewritten, AC-3b to AC-3d added |
