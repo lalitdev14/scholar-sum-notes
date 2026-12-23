@@ -18,6 +18,18 @@ Status values: Draft → Ready for build → In build → In test → In PM revi
 
 The owner sent a screenshot of the class page at 1440 x 900 (Type tab open beside a PDF deck).
 
+Added while it was being built (AC-14 to AC-20):
+
+> add the full screen mode to text notes as well, based on the device respective control pop up and
+> other should hide, can be called by a button, floating controls for ipad, if i am using a hand
+> written mode using stylus it should show me only control of that
+
+And (AC-21):
+
+> also i have noticed in ipad chrome and safari have alignment issue, fix that also
+
+Asked on which page: "On every page".
+
 ## 2. Problem / goal
 
 The page shows more than 40 controls at once: three lines of class details, a clock, four header
@@ -27,15 +39,20 @@ write, see the slide, and reach the AI help. Everything else should be one click
 
 ## 3. Scope
 
-**In scope:** the class page layout: header, notes panel, formatting toolbar, slides panel.
+**In scope:** the class page layout: header, notes panel, formatting toolbar, slides panel. Full
+screen for typed and handwritten notes, with its floating toolbar. The iPad layout of every page.
 
-**Out of scope:** removing any feature; changing what any action does; the site header; the
-handwriting and transcribe tools inside their tabs; colours, fonts and brand.
+**Out of scope:** removing any feature; changing what any action does; what the
+site header holds; the transcribe tools; the handwriting tools outside full screen; drawing, saving
+and palm rejection; colours, fonts and brand.
 
 ## 4. User stories
 
 - As a student in a lecture, I see my notes and the slide, with as much room as possible.
 - As a student, I still find export, history, sharing and delete quickly, with words, not only icons.
+- As a student, I type or handwrite over the whole screen and see only the tools I am using.
+- As a student with an iPad, I put the tools where my hand isn't, and my palm never presses them.
+- As a student with an iPad, every page lines up, in both orientations and in split view.
 
 ## 5. Acceptance criteria
 
@@ -54,6 +71,14 @@ handwriting and transcribe tools inside their tabs; colours, fonts and brand.
 | AC-11 | The guided tour, the class card transition, keyboard shortcuts, deep links from search and the version history, sync, offline and recording features keep working. Tour steps that point to a moved item point to the menu that holds it. |
 | AC-12 | Menus are real menus: labelled, usable by keyboard, focus returns to the button when closed. Recording in progress stays visible from any tab. |
 | AC-13 | Light and dark, reduced motion, 390 / 768 / 1024 / 1280 / 1440 / 1920 px. Typecheck, lint, tests and build pass. No database change. |
+| AC-14 | **Full screen for typed notes.** A visible, labelled "Full screen" button on the notes panel (Type tab) opens the typed notes over the whole window, like full-screen handwriting (the overlay alone on touch devices, the browser's full screen on computers when allowed). Handwrite keeps its button in the matching place. Esc or "Exit full screen" leaves. It is the same editor and saver: cursor, undo history, unsaved text, autosave, sync and a running recording are kept. Comfortable line length and text size. The save status and recording indicator stay visible, small. |
+| AC-15 | **Only the current mode's controls.** In full screen the site header, class header and the other mode's tools are hidden. Typing shows formatting only; handwriting shows pen tools only (pen, highlighter, eraser, colour, thickness, undo, redo, page, save, and what is needed to leave). A small Type / Handwrite switch moves between modes without leaving, and the controls change with it. "Show slides" is available in both modes and off by default for typing. |
+| AC-16 | **Computer.** One slim floating bar. It fades out while typing and returns when the mouse moves, on focus, or when text is selected. All its actions work by keyboard, and it is never hidden while it has focus, a menu is open, or a screen reader or keyboard user needs it. |
+| AC-17 | **iPad and other touch devices.** A floating rounded toolbar, targets of at least 44 px, dragged to the top, bottom, left or right edge, where it snaps; the place is remembered on the device. With the on-screen keyboard open the typing toolbar sits just above it and never covers the line being written. A collapse button shrinks it to one small button. Safe areas and rotation are respected. A "Move toolbar" menu does the same by keyboard. |
+| AC-18 | **Stylus.** In full-screen handwriting, a pen shows only the pen toolbar. It fades to nearly clear and lets strokes pass while the pen draws, and comes back when the pen lifts for a moment. Palm rejection, pen-only drawing after a stylus was used, finger pan and pinch, and the laser stay as they are; the palm can't press or drag the toolbar while the pen is down. |
+| AC-19 | **What is being used decides, not the device's name:** the type of the last pointer, and (pointer: coarse) at the start. An iPad with a trackpad and a touch laptop get sensible controls and can switch while in use. |
+| AC-20 | **Phones:** full-screen typing works with a one-row scrolling toolbar above the keyboard. Reduced motion: show and hide only. Light and dark, portrait and landscape at 820 x 1180, 1180 x 820, 1024 x 1366, 390 x 844 and 1440 x 900. |
+| AC-21 | **iPad layout, every page.** At 744 x 1133, 820 x 1180 and 1024 x 1366, each also rotated, and in split view about 507 and 678 px wide: no sideways page scroll, nothing overlapping, cut off or wrapped awkwardly, and header, titles and panels share one left and right edge. Pages: site header, home, dashboard, class page (Type, Handwrite, Transcribe, Slides, Summary), My notes with PDF Studio, Study, Plans, Profile, sign-in. Focusing a field doesn't zoom or shift the page, and the layout is right again after rotating and after the keyboard closes. Pinch zoom stays possible. |
 
 ## 6. Design / technical notes
 
@@ -157,3 +182,5 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-23T19:37:10Z | Requirement analyst | Requirement written | Keep every feature, show only what a lecture needs |
 | 2026-12-23T20:26:16Z | Developer | Measured today's page | 52 controls, writing area 492 px, slide 560 px at 1440 x 900; before screenshots in evidence/ |
 | 2026-12-23T20:26:16Z | Developer | Built AC-1 to AC-13 | 28 controls, writing area 623 px (+27%), slide 645 px (+15%); every action clicked through with made-up data |
+| 2026-12-23T20:42:15Z | Requirement analyst | Scope added: AC-14 to AC-20 | Full screen for typed notes and one floating toolbar per mode, in the owner's words |
+| 2026-12-23T20:42:15Z | Requirement analyst | Scope added: AC-21 | iPad layout on every page, in the owner's words |
