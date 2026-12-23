@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-23-typed-notes-are-never-lost            |
-| Status       | In test           |
+| Status       | PR raised |
 | Requested by | Product owner     |
 | Created      | 2026-12-23          |
 | Branch       | `claude/never-lose-notes` |
@@ -153,3 +153,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-23T01:35:41Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
 | 2026-12-23T04:09:25Z | Developer | Bug reproduced | Text typed during a slow save and a slow summary was lost on the code before the fix (evidence/dev-ui-test.log) |
 | 2026-12-23T04:09:25Z | Developer | Build complete | AC-1 to AC-9 built; 78 + 9 browser checks, 54 version history checks and the unit tests pass; mocks only |
+| 2026-12-23T04:11:19Z | Product owner | Steps 3-5 waived | Standing instruction to develop and raise the PR; main session reviewed the code |
