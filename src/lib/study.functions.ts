@@ -8,7 +8,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-/** Whether study mode is open to the signed-in person, and how often they can use its AI. */
+/** Whether study mode is open to the signed-in person, and what is left of its AI today. */
 export const getStudyAccess = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

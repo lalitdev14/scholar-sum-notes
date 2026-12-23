@@ -46,6 +46,7 @@ import { refineTranscript, type RefineProgress } from "@/lib/refine-transcript";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AUDIO_BUCKET, audioPath, listAudioIds } from "@/lib/lecture-audio";
 import { PRO_REQUIRED, freeSummariesLeft, usePlan } from "@/lib/plan";
+import { FREE_SUMMARIES_PER_WEEK } from "@/lib/plan-usage";
 import { LAST_CLASS_KEY } from "@/lib/last-class";
 import type {
   NotebookHandle,
@@ -1491,7 +1492,7 @@ function ClassPage() {
                   ? "Needs internet — your request is queued and the summary is made when you're back online"
                   : summariesLeft === null
                     ? undefined
-                    : `${summariesLeft} of ${myPlan?.freeSummariesPerWeek ?? 3} free AI summaries left this week`
+                    : `${summariesLeft} of ${myPlan?.freeSummariesPerWeek ?? FREE_SUMMARIES_PER_WEEK} free AI summaries left this week`
               }
               data-testid="summarize-button"
               data-tour="summarize"

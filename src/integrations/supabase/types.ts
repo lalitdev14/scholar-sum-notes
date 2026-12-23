@@ -1185,20 +1185,38 @@ export type Database = {
         }
         Relationships: []
       }
+      pro_trial_settings: {
+        Row: {
+          id: boolean
+          starts_at: string
+        }
+        Insert: {
+          id?: boolean
+          starts_at?: string
+        }
+        Update: {
+          id?: boolean
+          starts_at?: string
+        }
+        Relationships: []
+      }
       study_usage: {
         Row: {
+          cards: number
           day: string
           refunded: number
           used: number
           user_id: string
         }
         Insert: {
+          cards?: number
           day: string
           refunded?: number
           used?: number
           user_id: string
         }
         Update: {
+          cards?: number
           day?: string
           refunded?: number
           used?: number
@@ -1454,6 +1472,19 @@ export type Database = {
       study_charge: { Args: { _user_id: string }; Returns: Json }
       study_open: { Args: never; Returns: boolean }
       study_refund: { Args: { _day: string; _user_id: string }; Returns: boolean }
+      study_reserve: { Args: { _kind: string; _user_id: string }; Returns: Json }
+      study_settle: {
+        Args: {
+          _user_id: string
+          _day: string
+          _unit: string
+          _reserved: number
+          _delivered: number
+        }
+        Returns: boolean
+      }
+      plan_info: { Args: { _user_id: string }; Returns: Json }
+      running_trials: { Args: never; Returns: Json }
       my_plan: { Args: never; Returns: Json }
       current_university_id: { Args: never; Returns: string }
       has_role: {

@@ -2,7 +2,7 @@
  * Study mode's AI calls. Order matters: check that study mode is on, read the notes, make sure a
  * model is configured, count the use in the database (atomic, so parallel requests can't pass a
  * limit), and only then call the model. The answer is untrusted: it is checked item by item in
- * study-content.ts, and when nothing usable is left the try is given back.
+ * study-content.ts, and what a student didn't get is given back.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -76,14 +76,18 @@ async function loadNotes(supabase: Db, userId: string, classId: string) {
 }
 
 /** Counts one generation and runs it. Nothing is counted when no AI is configured. */
-async function charged<T>(userId: string, generate: () => Promise<T>): Promise<T> {
+async function charged<T>(
+  userId: string,
+  kind: "cards" | "test",
+  generate: (maxCards: number) => Promise<T[]>,
+): Promise<T[]> {
   try {
     resolveTextModel();
   } catch (err) {
     console.error("[study]", err);
     throw new Error("AI isn't set up yet. Please try again later.");
   }
-  return withStudyCharge(userId, generate);
+  return withStudyCharge(userId, kind, generate);
 }
 
 const NOTES_RULES =
@@ -164,11 +168,14 @@ export async function generateCards(
     .slice(0, 100)
     .map((c) => `- ${c.front.replace(/\s+/g, " ").slice(0, 120)}`)
     .join("\n");
-  return charged(userId, async () => {
+  const cards = await charged(userId, "cards", async (max) => {
     const output = await askForJson(
       CARDS_SCHEMA,
       "You turn one student's class notes into flashcards for spaced review. " +
-        `Make 5 to ${MAX_NEW_CARDS} cards, fewer for short notes, covering the most important ideas. ` +
+        (max < MAX_NEW_CARDS
+          ? `Make at most ${max} ${max === 1 ? "card" : "cards"}`
+          : `Make 5 to ${max} cards`) +
+        ", fewer for short notes, covering the most important ideas. " +
         "Each card asks one specific question that makes sense on its own (under 200 characters) " +
         `and has a short answer (1-3 sentences, never over ${BACK_MAX} characters). ` +
         "Don't repeat a question the student already has. " +
@@ -180,11 +187,12 @@ export async function generateCards(
     const usable = parseAiCards(output);
     if (!usable.length)
       throw new Error("The AI didn't return any usable cards. Please try again in a moment.");
-    const cards = dropNearDuplicates(usable, existing).slice(0, MAX_NEW_CARDS);
-    if (!cards.length)
+    const fresh = dropNearDuplicates(usable, existing).slice(0, max);
+    if (!fresh.length)
       throw new Error("You already have cards for these notes. Add more notes to make new ones.");
-    return { cards, cut };
+    return fresh;
   });
+  return { cards, cut };
 }
 
 export async function generateTest(
@@ -195,7 +203,7 @@ export async function generateTest(
 ): Promise<{ questions: TestQuestion[]; cut: boolean }> {
   await assertStudyOpen(userId);
   const { klass, text, cut } = await loadNotes(supabase, userId, classId);
-  return charged(userId, async () => {
+  const questions = await charged(userId, "test", async () => {
     const output = await askForJson(
       TEST_SCHEMA,
       // Two spare questions make up for any that have to be dropped.
@@ -209,9 +217,10 @@ export async function generateTest(
       notesBlock(klass, text),
       "The AI could not make a practice test. Please try again.",
     );
-    const questions = parseAiQuestions(output, count).map((q) => shuffleOptions(q));
-    if (!questions.length)
+    const usable = parseAiQuestions(output, count).map((q) => shuffleOptions(q));
+    if (!usable.length)
       throw new Error("The AI didn't return any usable questions. Please try again in a moment.");
-    return { questions, cut };
+    return usable;
   });
+  return { questions, cut };
 }

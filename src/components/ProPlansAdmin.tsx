@@ -1,14 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Check, Crown, X } from "lucide-react";
+import { AlertTriangle, Check, Crown, X } from "lucide-react";
 import { getProPlans, handleProRequest, setUserPlan } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { TRIAL_MIGRATION_FILE } from "@/lib/missing-migration";
+import { FREE_SUMMARIES_PER_WEEK, TRIAL_DAYS } from "@/lib/plan-usage";
 import { friendlyError } from "@/lib/utils";
 import { adminErrorToast, useStepUp } from "@/components/admin/AdminStepUp";
 
-/** Admin: students asking for Pro (approve / decline) and current Pro members (remove). */
+/**
+ * Admin: students asking for Pro (approve / decline), the members given Pro (remove) and, apart
+ * from them, the new accounts on the free trial (end it).
+ */
 export function ProPlansAdmin() {
   const queryClient = useQueryClient();
   const fetchPlans = useServerFn(getProPlans);
@@ -38,7 +43,7 @@ export function ProPlansAdmin() {
   const remove = useMutation({
     mutationFn: (userId: string) => stepUp(() => setPlan({ data: { userId, plan: "free" } })),
     onSuccess: () => {
-      toast.success("Moved back to Free");
+      toast.success("Moved to Free");
       refresh();
     },
     onError: (e: Error) => adminErrorToast(e, "Could not change the plan."),
@@ -60,14 +65,30 @@ export function ProPlansAdmin() {
         {!!data?.requests.length && <Badge>{data.requests.length} waiting</Badge>}
       </div>
       <p className="mt-1 text-sm text-muted-foreground">
-        Free includes 3 AI summaries a week. Students ask for Pro from the app; approve them here.
+        Free includes {FREE_SUMMARIES_PER_WEEK} AI summaries a week. Students ask for Pro from the
+        app; approve them here. Pro you give has no end date.
       </p>
+      {data?.missingFile && (
+        <div
+          role="status"
+          className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 text-sm"
+          data-testid="plans-migration-notice"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p>
+            Run <code className="break-all">{data.missingFile}</code> in the Supabase SQL editor.{" "}
+            {data.missingFile === TRIAL_MIGRATION_FILE
+              ? "Until then new accounts don't get the Pro trial. Everything else works as before."
+              : "Until then every student is on Free and nobody can ask for Pro."}
+          </p>
+        </div>
+      )}
 
       {error ? (
         <p className="mt-4 text-sm text-destructive">
-          Plans aren't set up in the database yet (apply the plans migration).
+          {friendlyError(error, "Couldn't load the plans. Please try again.")}
         </p>
-      ) : isPending ? (
+      ) : data?.missingFile && data.missingFile !== TRIAL_MIGRATION_FILE ? null : isPending ? (
         <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
       ) : (
         <div className="mt-5 grid gap-6 md:grid-cols-2">
@@ -139,6 +160,43 @@ export function ProPlansAdmin() {
               <p className="mt-2 text-sm text-muted-foreground">No Pro members yet.</p>
             )}
           </div>
+          {data?.trials && (
+            <div className="md:col-span-2" data-testid="pro-trials">
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                Free trials running ({data.trials.count})
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                New accounts have Pro for their first {TRIAL_DAYS} days, then move to Free by
+                themselves. They aren't counted as Pro members.
+              </p>
+              {data.trials.shown.length > 0 && (
+                <ul className="mt-2 divide-y divide-border rounded-lg border">
+                  {data.trials.shown.map((t) => (
+                    <li key={t.userId} className="flex items-center gap-2 p-3">
+                      {who(t)}
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        Ends {new Date(t.endsAt).toLocaleDateString()}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => remove.mutate(t.userId)}
+                        disabled={remove.isPending}
+                        aria-label={`End the trial of ${t.name || t.email}`}
+                      >
+                        End trial
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {data.trials.count > data.trials.shown.length && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Showing the {data.trials.shown.length} that end first.
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
     </section>

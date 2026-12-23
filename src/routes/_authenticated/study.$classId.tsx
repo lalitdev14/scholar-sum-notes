@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { NeedsInternet, OfflineNotice } from "@/components/OfflineStatus";
+import { AiCardsLeft } from "@/components/study/AiCardsLeft";
 import { CardDialog } from "@/components/study/CardDialog";
 import { DraftCards, type Drafts } from "@/components/study/DraftCards";
 import { PracticeTest } from "@/components/study/PracticeTest";
@@ -27,6 +28,7 @@ import {
   studyBlocker,
 } from "@/components/study/StudyPage";
 import { Button } from "@/components/ui/button";
+import { useStudyAccess } from "@/hooks/useStudyAccess";
 import { useStudyCards, useToday } from "@/hooks/useStudyCards";
 import { boldBlock, boldOutline, boldPrimary, grotesk } from "@/lib/bold-theme";
 import {
@@ -37,6 +39,7 @@ import {
 import { useOnline } from "@/lib/offline/engine";
 import { STUDY_ACCESS_KEY } from "@/lib/study-access";
 import { deleteCard, restoreCard, type StudyCard } from "@/lib/study-cards";
+import { aiCardsLeft } from "@/lib/study-settings";
 import { daysUntilDue, dueLabel, isDue } from "@/lib/study-schedule";
 import { makeStudyCards } from "@/lib/study.functions";
 import { cn, friendlyError } from "@/lib/utils";
@@ -141,6 +144,8 @@ function Deck({
   const client = useQueryClient();
   const today = useToday();
   const offline = !useOnline();
+  const { access } = useStudyAccess();
+  const noneLeft = aiCardsLeft(access) === 0;
   const make = useServerFn(makeStudyCards);
   // Kept in memory while the app is open, so leaving the page doesn't throw suggestions away.
   const draftsKey = ["study-drafts", classId];
@@ -169,9 +174,9 @@ function Deck({
       });
     } catch (err) {
       setError(friendlyError(err, "Could not make cards. Please try again."));
-      // It may just have been turned off.
-      void client.invalidateQueries({ queryKey: STUDY_ACCESS_KEY });
     } finally {
+      // What is left today changed, or study mode was just turned off.
+      void client.invalidateQueries({ queryKey: STUDY_ACCESS_KEY });
       setMaking(false);
     }
   }
@@ -210,7 +215,7 @@ function Deck({
     <NeedsInternet offline={offline}>
       <Button
         className={cn("h-11 px-5", style)}
-        disabled={making || offline}
+        disabled={making || offline || noneLeft}
         onClick={() => void makeCards()}
         data-testid="make-cards"
       >
@@ -237,6 +242,7 @@ function Deck({
   );
   const messages = (
     <>
+      <AiCardsLeft className="mt-4" />
       {offline && (
         <OfflineNotice className="mt-4 max-w-2xl">
           You can review your cards offline. Making and changing cards has to wait.
@@ -298,6 +304,9 @@ function Deck({
               data-testid="practice-test"
             >
               <ClipboardCheck className="h-4 w-4" aria-hidden="true" /> Practice test
+              {access?.unit === "cards" && (
+                <span className="rounded-full bg-bold-hover px-2 py-0.5 text-xs">Pro</span>
+              )}
             </Button>
             {makeButton(boldOutline)}
             {addButton}
