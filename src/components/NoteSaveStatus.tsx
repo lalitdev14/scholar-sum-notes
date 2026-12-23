@@ -29,7 +29,7 @@ export function NoteSaveStatus({
   const { status } = notes;
   const quiet = status === "idle" || status === "saved";
   if (sync && (sync !== "synced" || quiet))
-    return <SyncStateLabel itemKey={noteKey(classId)} className={className} />;
+    return <SyncStateLabel itemKey={noteKey(classId)} className={cn(className)} />;
   if (status === "idle") return null;
   const Icon =
     status === "saving"

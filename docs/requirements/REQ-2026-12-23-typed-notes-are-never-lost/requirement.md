@@ -3,10 +3,10 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-23-typed-notes-are-never-lost            |
-| Status       | Ready for build   |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-23          |
-| Branch       | `claude/typed-notes-are-never-lost` |
+| Branch       | `claude/never-lose-notes` |
 | PR           | (added in step 6) |
 
 Status values: Draft → Ready for build → In build → In test → In PM review → Changes requested
@@ -59,11 +59,68 @@ Out of scope:
 
 ## 6. Design / technical notes
 
-Pages and files affected, data or database changes (migrations), environment settings, risks.
+No migration and no new settings. Built on `claude/note-history` (PR #132).
+
+- `src/lib/typed-notes.ts`: the decisions, pure: what to do with a copy from the server (ignore,
+  build on it, show it, offer it) and when to autosave.
+- `src/lib/typed-notes-saver.ts` (`NoteSaver`): holds one class's text and saves it, one save at a
+  time. There is one per student and class, outside the page, so it works the same whether
+  changing class remounts the page or not.
+- `src/lib/typed-notes-client.ts`, `src/hooks/use-typed-notes.ts`: connect it to the server, the
+  offline queue, closing the tab and signing out. `src/components/NoteSaveStatus.tsx`: the status
+  and the notice.
+- `saveNote` writes only over the copy the text is based on (`updated_at`). Otherwise it writes
+  nothing and returns the server's copy. Pages opened before this release keep the old behaviour.
+- `src/lib/note-id.ts`: a class's first note always gets the same id for a student, so two first
+  saves can't make two notes.
+- `src/lib/offline/drafts.ts`: text not saved yet is also in local storage (within 0.4 s, and when
+  the tab closes). The next time the app opens it joins the offline queue. Sign-out deletes it.
+- Offline queue: recognises its own earlier text after a lost answer, and no longer overwrites a
+  "Conflict copy" when the student kept typing during the sync.
+- `NoteEditor`: outside text goes in at once and changes only the part that differs, so the cursor
+  stays. Notes that are only written differently (old format) don't count as edited.
+
+Decisions:
+
+- The Save button and Ctrl/Cmd+S don't wait for a choice when another copy exists: both are kept,
+  the other one below under "Conflict copy", as the offline queue already did. Leaving the page
+  without choosing does the same.
+- "Summarize my notes" stops when the notes could not be saved, instead of using a summary on the
+  older text.
+- Undo can no longer turn a just opened note into an empty one.
+
+Known limits:
+
+- Text typed in the last 0.4 seconds before the browser or device crashes.
+- A tab still open from a student who signed out in another tab: text typed there and not saved
+  yet is dropped, because it must not be saved for whoever signs in next.
+- "Sign out anyway" after the warning that changes aren't synced deletes them, as before.
+- "Keep mine" and "Use the other copy" drop the copy not chosen, with 15 seconds to undo; version
+  history keeps it only under its own rules.
+- If the browser refuses both local storage and IndexedDB, only autosave protects the text.
 
 ## 7. Build summary (developer)
 
-What was changed and how each acceptance criterion is met.
+- **AC-1** A refresh with text we already know never touches the editor. The browser test failed
+  for a slow save and a slow summary before the fix and passes now (`evidence/dev-ui-test.log`).
+- **AC-2** With nothing unsaved, a newer copy is shown.
+- **AC-3** A notice offers Keep both, Keep mine and Use the other copy. Nothing is written until
+  the student chooses, saves or leaves.
+- **AC-4** 3 seconds after typing stops, at most 30 seconds while typing; no toast; the status
+  next to "Your notes" says Saving, Saved, Not saved yet or Not saved · will retry.
+- **AC-5** Saves wait for each other, the server refuses a late one, and first saves share an id.
+- **AC-6** Cleared notes aren't autosaved or saved on leaving; the saved text is there next time.
+- **AC-7** Leaving saves at once. A closed, reloaded or crashed tab leaves a draft.
+- **AC-8** A failed autosave joins the offline queue. Each class has its own saver and editor, and
+  nothing is saved once another student is signed in.
+- **AC-9** The version history suite passes on this build. Transcripts, handwriting and own slides
+  were checked, also at 390 px. Export was not run: its code didn't change.
+
+Developer checks (mock Supabase and mock AI only): 80 browser checks, 9 more on a build that
+remounts the page on a class change, 54 version history checks, and 55 new unit tests, one of
+which runs 400 random orders of typing, failures, going offline and edits on another device and
+looks for lost text. One version history check now waits for the running save to end before it
+looks at the Save button; what it checks is unchanged.
 
 ## 8. Test summary (tester)
 
@@ -94,3 +151,5 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-23T01:35:40Z | Requirement analyst | Requirement created | Typed notes are never lost |
 | 2026-12-23T01:35:41Z | Requirement analyst | Requirement written | From the 2026-12-23 project audit |
 | 2026-12-23T01:35:41Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
+| 2026-12-23T04:09:25Z | Developer | Bug reproduced | Text typed during a slow save and a slow summary was lost on the code before the fix (evidence/dev-ui-test.log) |
+| 2026-12-23T04:09:25Z | Developer | Build complete | AC-1 to AC-9 built; 78 + 9 browser checks, 54 version history checks and the unit tests pass; mocks only |

@@ -4,6 +4,7 @@
  * the app opens, drafts whose tab is gone move to the offline queue, which sends them.
  *
  * Each tab holds a Web Lock while it has drafts, so another tab never takes a live tab's draft.
+ * A tab that closes or reloads normally marks its drafts `closed`; the lock covers crashes.
  */
 import { conflictLabel, withConflictCopy } from "./conflict";
 import type { NotePayload } from "./types";
@@ -25,7 +26,10 @@ function holdLock() {
 
 const keyFor = (userId: string, classId: string) => `${userPrefix(userId)}${classId}:${tabId}`;
 
-export function keepDraft(userId: string, draft: NoteDraft) {
+type StoredDraft = NoteDraft & { closed?: boolean };
+
+export function keepDraft(userId: string, note: NoteDraft, closed: boolean) {
+  const draft: StoredDraft = { ...note, closed };
   holdLock();
   const key = keyFor(userId, draft.classId);
   try {
@@ -33,7 +37,7 @@ export function keepDraft(userId: string, draft: NoteDraft) {
   } catch {
     // Storage nearly full: the text matters most.
     try {
-      const small: NoteDraft = { ...draft, baseContent: null, sent: [] };
+      const small: StoredDraft = { ...draft, baseContent: null, sent: [] };
       localStorage.setItem(key, JSON.stringify(small));
     } catch {
       /* no storage: autosave is all there is */
@@ -79,11 +83,13 @@ export async function orphanDrafts(userId: string): Promise<{ key: string; draft
   const found: { key: string; draft: NoteDraft }[] = [];
   for (const key of keys) {
     const tab = key.slice(key.lastIndexOf(":") + 1);
-    if (tab === tabId || held.has(lockName(tab))) continue;
+    if (tab === tabId) continue;
     try {
-      const draft = JSON.parse(localStorage.getItem(key) ?? "null") as NoteDraft | null;
-      if (draft?.classId && typeof draft.content === "string" && draft.content)
-        found.push({ key, draft });
+      const stored = JSON.parse(localStorage.getItem(key) ?? "null") as StoredDraft | null;
+      if (stored && !stored.closed && held.has(lockName(tab))) continue;
+      const { closed: _closed, ...draft } = stored ?? ({} as Partial<StoredDraft>);
+      if (draft.classId && typeof draft.content === "string" && draft.content)
+        found.push({ key, draft: draft as NoteDraft });
       else dropDraft(key);
     } catch {
       dropDraft(key);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { conflictLabel, resolveNoteSync, withConflictCopy } from "./conflict";
+import { carryEdits, conflictLabel, resolveNoteSync, withConflictCopy } from "./conflict";
 
 const fmt = (ms: number) => new Date(ms).toISOString();
 const T0 = "2026-12-01T09:00:00.000Z";
@@ -130,5 +130,40 @@ describe("note conflict resolution", () => {
 
   test("the conflict heading is escaped", () => {
     expect(withConflictCopy("a", "b", "<x>")).toBe("a<hr><p><strong>&lt;x&gt;</strong></p>b");
+  });
+});
+
+describe("a save whose answer was lost", () => {
+  const later = "2026-12-01T10:00:00.000Z";
+  const sent = (content: string, ...texts: string[]) => ({
+    ...device(content, Date.parse(later) + 1),
+    sent: texts,
+  });
+
+  test("the server has this device's earlier text: plain update, no conflict copy", () => {
+    const r = resolveNoteSync(
+      sent("<p>v2</p>", "<p>v1</p>"),
+      { content: "<p>v1</p>", updated_at: later },
+      fmt,
+    );
+    expect(r).toEqual({ action: "update", content: "<p>v2</p>", conflict: null });
+  });
+
+  test("the server merged the earlier text with another device's: the other text stays", () => {
+    const label = conflictLabel("server", 5, fmt);
+    const merged = withConflictCopy("<p>v1</p>", "<p>phone</p>", label);
+    const r = resolveNoteSync(
+      sent("<p>v2</p>", "<p>v1</p>"),
+      { content: merged, updated_at: later },
+      fmt,
+    );
+    expect(r.content).toBe(withConflictCopy("<p>v2</p>", "<p>phone</p>", label));
+  });
+
+  test("carryEdits only accepts a merge of that text", () => {
+    expect(carryEdits("<p>v1</p><p>more</p>", "<p>v1</p>", "<p>v2</p>")).toBeNull();
+    expect(carryEdits("<p>a</p>", "", "<p>v2</p>")).toBeNull();
+    const both = withConflictCopy("<p>phone</p>", "<p>v1</p>", conflictLabel("device", 5, fmt));
+    expect(carryEdits(both, "<p>v1</p>", "<p>v2</p>")).toBe(both.replace("v1", "v2"));
   });
 });

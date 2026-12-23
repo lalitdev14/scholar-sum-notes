@@ -63,7 +63,7 @@ import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
 import { classQueryOptions, myNoteQueryOptions, preloadClass } from "@/lib/class-queries";
 import { toast } from "sonner";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
-import { NeedsInternet } from "@/components/OfflineStatus";
+import { NeedsInternet, SyncStateLabel } from "@/components/OfflineStatus";
 import { NoteSaveStatus, OtherCopyNotice } from "@/components/NoteSaveStatus";
 import { useTypedNotes } from "@/hooks/use-typed-notes";
 import {
@@ -75,6 +75,7 @@ import {
   queueSlide,
   queueSummary,
   removeQueued,
+  removeQueuedNote,
   slideKey,
   useOfflineState,
 } from "@/lib/offline/engine";
@@ -1178,13 +1179,13 @@ function ClassPage() {
       if (!userId) throw new Error("Not signed in");
       const queryKey = ["my-note", classId];
       await typedNotes.saver.remove(async () => {
+        await removeQueuedNote(classId);
         const { error } = await supabase
           .from("notes")
           .delete()
           .eq("class_id", classId)
           .eq("user_id", userId);
         if (error) throw error;
-        await removeQueued(noteKey(classId));
         // A refresh already on its way must not bring the deleted text back.
         await queryClient.cancelQueries({ queryKey });
         queryClient.setQueryData(queryKey, null);

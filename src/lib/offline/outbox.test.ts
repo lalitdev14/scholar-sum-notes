@@ -118,6 +118,23 @@ describe("outbox ordering and coalescing", () => {
   });
 });
 
+describe("an op merged with another device's text", () => {
+  test("a newer edit behind it keeps its base, so the other text isn't overwritten", () => {
+    let ops = add([], note("A", "v1"), 1);
+    ops = add(ops, note("A", "v2"), 2, "op1");
+    const [, later] = rebaseAfter(ops, ops[0]!, {
+      note: { id: "n1", content: "v1 + phone", updatedAt: "T2" },
+      conflict: true,
+    });
+    expect((later as Op<"note">).payload).toMatchObject({
+      noteId: "n1",
+      baseUpdatedAt: "2026-12-01T00:00:00Z",
+      baseContent: "base",
+      sent: ["v1"],
+    });
+  });
+});
+
 describe("retry backoff", () => {
   test("doubles each attempt within ±20 % and is capped", () => {
     expect(backoffMs(1, () => 0.5)).toBe(BACKOFF_BASE_MS);

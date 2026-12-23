@@ -39,8 +39,8 @@ export type SaverDeps = {
   /** The student these notes belong to is still the one signed in. */
   allowed: () => boolean;
   onSaved: (classId: string, note: ServerCopy) => void;
-  /** Remembers unsaved text in case the tab closes; null forgets it. */
-  keepDraft: (classId: string, draft: DeviceCopy | null) => void;
+  /** Remembers unsaved text in case the tab closes (`closing`: it is); null forgets it. */
+  keepDraft: (classId: string, draft: DeviceCopy | null, closing: boolean) => void;
   isNetworkError: (err: unknown) => boolean;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -188,6 +188,8 @@ export class NoteSaver {
   private replace(text: string, undoable: boolean) {
     this.text = text;
     this.editor.current?.apply(text, undoable);
+    // At once: an editor opening now (another tab of the page) must start from this text.
+    this.emit();
   }
 
   /* ---------------------------------------------------------------- the server's copy */
@@ -407,6 +409,8 @@ export class NoteSaver {
   }
 
   private async saveOnDevice() {
+    // Someone else may have signed in on this browser meanwhile.
+    if (!this.deps.allowed()) throw new Error("Sign in again to save your notes.");
     const copy = this.copy();
     this.noteSent(copy.content);
     await this.deps.queue(copy);
@@ -461,10 +465,13 @@ export class NoteSaver {
   }
 
   /** Keeps unsaved text where a closed or crashed tab leaves it for the next visit. */
-  writeDraft() {
+  writeDraft({ closing = false } = {}) {
     if (this.draftTimer !== null) this.clearTimer(this.draftTimer);
     this.draftTimer = null;
-    this.deps.keepDraft(this.classId, this.unsaved && !this.held ? this.copy() : null);
+    const draft = this.unsaved && !this.held ? this.copy() : null;
+    // From here another tab may send it: should this page come back, it's our own text.
+    if (draft && closing) this.noteSent(draft.content);
+    this.deps.keepDraft(this.classId, draft, closing);
   }
 
   hasUnsaved(): boolean {
@@ -510,6 +517,10 @@ export class NoteSaver {
       this.firstUnsavedAt = null;
       this.savedHere = false;
       this.replace("", false);
+    } catch (err) {
+      // Not deleted. The queued copy may be gone though, so save the text again if it differs.
+      this.deviceText = null;
+      throw err;
     } finally {
       this.held = false;
       this.schedule();

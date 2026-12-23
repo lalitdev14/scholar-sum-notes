@@ -66,9 +66,9 @@ export function getNoteSaver(client: QueryClient, classId: string): NoteSaver {
     offline: () => isOffline() || !currentOfflineState().online,
     allowed,
     onSaved: (id, note) => rememberSaved(client, id, note),
-    keepDraft: (id, draft) => {
+    keepDraft: (id, draft, closing) => {
       if (!draft) forgetDraft(userId, id);
-      else if (allowed()) keepDraft(userId, draft);
+      else if (allowed()) keepDraft(userId, draft, closing);
     },
     isNetworkError,
   });
@@ -90,7 +90,15 @@ function listen() {
     }
   });
   window.addEventListener("pagehide", () => {
-    for (const s of all()) s.writeDraft();
+    for (const s of all()) s.writeDraft({ closing: true });
+  });
+  // Back from the browser's page cache: this tab looks after its drafts again.
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    for (const s of all()) {
+      s.writeDraft();
+      s.poke();
+    }
   });
   setNoteKeeper({
     flush: async () => {

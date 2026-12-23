@@ -113,9 +113,12 @@ function toView(op: Op): OpView {
 }
 
 async function refreshOps() {
-  if (!session) return;
-  const ops = await session.queue.list();
-  setState({ ops: ops.map(toView), inflightId: session.queue.inflightId });
+  const s = session;
+  if (!s) return;
+  const ops = await s.queue.list();
+  // Signed out meanwhile.
+  if (session !== s) return;
+  setState({ ops: ops.map(toView), inflightId: s.queue.inflightId });
 }
 
 function onSyncEvent(e: SyncEvent) {
@@ -415,6 +418,20 @@ export async function removeQueued(key: string): Promise<void> {
     if (op.key === key && op.id !== s.queue.inflightId) await s.queue.remove(op.id);
   }
   await refreshOps();
+}
+
+/**
+ * Drops a class's queued notes before they are deleted, waiting for one being sent right now.
+ * Throws when that takes too long: it would create the notes again.
+ */
+export async function removeQueuedNote(classId: string): Promise<void> {
+  const s = await ready();
+  for (let waited = 0; waited < 10_000; waited += 100) {
+    await removeQueued(noteKey(classId));
+    if (!(await s.queue.list()).some((o) => o.key === noteKey(classId))) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error("Your notes are still syncing. Please try again in a moment.");
 }
 
 /* ------------------------------------------------------------------ files */
