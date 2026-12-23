@@ -81,6 +81,8 @@ import {
 } from "@/lib/offline/engine";
 import { isNetworkError } from "@/lib/offline/outbox";
 import { isOffline, readLocalSession } from "@/lib/offline/session";
+import { parseClassTab, type ClassTab } from "@/lib/class-tab";
+import { useOpenClassTab } from "@/hooks/useOpenClassTab";
 import { ALL_SAVED, NOTHING_TO_SAVE, planSave, type NotesTab } from "@/lib/save-plan";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -128,6 +130,14 @@ const MAX_SLIDE_BYTES = 50 * 1024 * 1024;
 
 export const Route = createFileRoute("/_authenticated/class/$classId")({
   staticData: { sitemap: false },
+  // ?tab=type|write|record|summary opens that tab (links from search).
+  validateSearch: (s: Record<string, unknown>): { tab?: ClassTab } => {
+    const tab = parseClassTab(s["tab"]);
+    return tab ? { tab } : {};
+  },
+  // Going straight from one class to another starts afresh, so one class's unsaved notes can
+  // never show up in (or be saved to) the other.
+  remountDeps: ({ params }) => params,
   head: () => ({
     meta: [
       { title: "Class notes — LectureLoop" },
@@ -190,6 +200,11 @@ function ClassPage() {
   const [saving, setSaving] = useState(false);
   // Which notes tab is open: the top Save button saves what belongs to it.
   const [notesTab, setNotesTab] = useState<NotesTab>("type");
+  useOpenClassTab(Route.useSearch().tab, Route.useNavigate(), (tab) => {
+    if (tab !== "summary") return setNotesTab(tab);
+    rightViewChosen.current = true;
+    setRightView("summary");
+  });
   const [notebookUnsaved, setNotebookUnsaved] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -2021,6 +2036,7 @@ function ClassPage() {
                           rightViewChosen.current = true;
                           setRightView(view);
                         }}
+                        data-class-tab={view}
                         className={cn(
                           "relative inline-flex items-center gap-1.5 pb-1 transition-colors max-sm:min-h-10 after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:rounded-full after:transition-colors",
                           active

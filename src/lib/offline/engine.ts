@@ -9,7 +9,14 @@ import { toast } from "sonner";
 import { waitAtMost } from "@/lib/wait-at-most";
 import { supabaseHandlers, type StoredFile } from "./handlers";
 import { dropDraft, dropDrafts, orphanDrafts } from "./drafts";
-import { persistQueries, restoreQueries } from "./persist";
+import {
+  PERSIST_MAX_AGE_MS,
+  persistKey,
+  persistQueries,
+  restoreQueries,
+  shouldPersist,
+  type PersistedQuery,
+} from "./persist";
 import { isOffline, readLocalSession } from "./session";
 import { idbStoreFactory, type KV, type StoreFactory } from "./store";
 import { SyncQueue, type SyncEvent } from "./sync";
@@ -547,6 +554,32 @@ export async function clearOfflineData(userId?: string): Promise<void> {
   } catch {
     /* ignore */
   }
+}
+
+/**
+ * Everything readable on this device for the signed-in student: cached reads (saved ones and
+ * those in memory, the newer of the two) and typed notes that haven't synced yet.
+ */
+export async function readDeviceCopies(): Promise<{
+  reads: PersistedQuery[];
+  unsyncedNotes: { classId: string; content: string }[];
+}> {
+  const s = session ?? (await starting);
+  if (!s) return { reads: [], unsyncedNotes: [] };
+  const reads = new Map<string, PersistedQuery>();
+  for (const [key, row] of await s.kv.entries<PersistedQuery>("queries"))
+    if (row && Date.now() - row.updatedAt <= PERSIST_MAX_AGE_MS) reads.set(key, row);
+  for (const q of s.client.getQueryCache().getAll()) {
+    if (!shouldPersist(q.queryKey) || q.state.data === undefined) continue;
+    const key = persistKey(q.queryKey);
+    if ((reads.get(key)?.updatedAt ?? 0) <= q.state.dataUpdatedAt)
+      reads.set(key, {
+        queryKey: q.queryKey,
+        data: q.state.data,
+        updatedAt: q.state.dataUpdatedAt,
+      });
+  }
+  return { reads: [...reads.values()], unsyncedNotes: state.ops.flatMap((o) => o.note ?? []) };
 }
 
 /* ------------------------------------------------------------------ React */
