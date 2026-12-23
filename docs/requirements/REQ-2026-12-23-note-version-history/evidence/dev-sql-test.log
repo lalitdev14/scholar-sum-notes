@@ -1,0 +1,89 @@
+PostgreSQL 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+Date: 2026-12-23T01:25:34Z
+Throwaway local cluster (unix socket only, deleted afterwards) with a stub of Supabase's auth/storage schemas and roles; default privileges grant ALL to anon/authenticated/service_role, as on Supabase. Never the live database.
+
+=== All migrations in filename order, then the new one twice more
+PASS applied 53 migrations (last: 20261223130000_note_versions.sql)
+PASS run 2 of 20261223130000_note_versions.sql
+PASS run 3 of 20261223130000_note_versions.sql
+
+=== SQL and JS agree on visible text and word counts
+PASS same text and words in SQL and JS (0): 
+PASS same text and words in SQL and JS (0): 
+PASS same text and words in SQL and JS (0): 
+PASS same text and words in SQL and JS (3): plain old note
+PASS same text and words in SQL and JS (3): spaced out text
+PASS same text and words in SQL and JS (9): if a < b and c > d then
+PASS same text and words in SQL and JS (3): One two three
+PASS same text and words in SQL and JS (2): halfbold word
+PASS same text and words in SQL and JS (4): Title a b c
+PASS same text and words in SQL and JS (2): line break
+PASS same text and words in SQL and JS (3): no break space
+PASS same text and words in SQL and JS (2): Upper case
+PASS same text and words in SQL and JS (3): naïve 微積分 ∫x²dx
+PASS same text and words in SQL and JS (2): do it
+PASS same text and words in SQL and JS (7): link &amp; red x = 1 y
+PASS same text and words in SQL and JS (5): **bold** note - item [color=red]x[/color
+
+=== Seed: students A and B (enrolled), super admin S, one class, one note each
+=== AC-1 saving as student A (RLS on, role authenticated) keeps the previous text
+PASS a new note has no versions
+PASS previous text kept with owner, word count and time
+PASS the note itself saved unchanged
+=== AC-1 summary-only and same-text updates keep nothing (even after 10 minutes)
+PASS summary-only and same-text updates make no version
+=== AC-2 spacing: 10 minutes
+PASS last version 11 minutes ago: kept
+PASS second save straight after: not kept
+PASS after 9:50 minutes: not kept
+PASS after 10 minutes: kept
+=== AC-2 large loss inside the 10 minutes
+PASS 201 -> 101 characters (just over half): not kept
+PASS 201 -> 100 characters (under half): kept
+PASS 200 -> 1 characters (old not over 200): not kept
+PASS pasting short but heavily styled text over long notes counts as a loss
+PASS clearing the note: kept
+PASS an empty note is not kept as a version
+=== AC-5 a restore inside the 10 minutes keeps the text it replaces, both ways
+PASS setup: newest version is seconds old
+PASS restore keeps the replaced text
+PASS undoing the restore works and is itself kept
+=== AC-3 newest 50 per note
+PASS after 60 more versions: exactly the newest 50 (text 10 to 59)
+PASS another note's versions are not pruned
+=== AC-6 who can read
+PASS owner reads their own 50 only
+PASS another student reads only their own
+PASS a super admin reads none
+PASS no user id reads none
+PASS anon select: permission denied
+PASS service role (admin portal) select: permission denied
+PASS owner insert: permission denied
+PASS owner update: permission denied
+PASS owner delete: permission denied
+PASS owner truncate: permission denied
+PASS calling the helper function: permission denied
+=== AC-6 deleted with the note (as its owner) and with the class (as the service role)
+PASS versions deleted with the note, others stay
+PASS versions deleted with the class
+=== AC-7 saving survives a broken history (each as student B; WARNING lines expected)
+WARNING:  keep_note_version: version not kept (SQLSTATE 23514)
+PASS saved: insert refused by a constraint
+WARNING:  keep_note_version: version not kept (SQLSTATE 42703)
+PASS saved: column missing
+WARNING:  keep_note_version: version not kept (SQLSTATE 42883)
+PASS saved: helper function missing
+WARNING:  keep_note_version: version not kept (SQLSTATE 57014)
+PASS saved: history hangs until the statement timeout
+PASS no half-written versions, note has the last text
+PASS saved: repaired table
+PASS history works again once repaired
+WARNING:  keep_note_version: version not kept (SQLSTATE 55P03)
+PASS saved: versions table locked by someone else
+PASS waited about 1 second, not for the lock
+=== Speed: a 480,000-character note
+INFO  replaced and kept in 111 ms, words 36000
+=== AC-7 / AC-8 versions table dropped altogether
+WARNING:  keep_note_version: version not kept (SQLSTATE 42P01)
+PASS saved: versions table dropped
+PASS 61  FAIL 0  ERROR 0
