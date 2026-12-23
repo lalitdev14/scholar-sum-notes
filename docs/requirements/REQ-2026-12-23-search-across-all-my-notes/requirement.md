@@ -3,7 +3,7 @@
 | Field        | Value                                     |
 | ------------ | ----------------------------------------- |
 | ID           | REQ-2026-12-23-search-across-all-my-notes |
-| Status       | In test                                   |
+| Status       | PR raised |
 | Requested by | Product owner                             |
 | Created      | 2026-12-23                                |
 | Branch       | `claude/search-everything`                |
