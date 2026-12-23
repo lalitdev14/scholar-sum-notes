@@ -80,8 +80,8 @@ export const EMPTY_TUTOR_GLOBAL_SETTINGS: TutorGlobalSettings = {
   blockedTopics: [],
   strictness: DEFAULT_TUTOR_STRICTNESS,
   maxOutputTokens: { simple: null, standard: null, deep: null },
-  dailyMessages: { free: null, pro: null },
-  dailyTokens: { free: null, pro: null },
+  dailyMessages: { free: null, pro: null, pro_plus: null },
+  dailyTokens: { free: null, pro: null, pro_plus: null },
   globalDailyTokens: null,
   perMinute: null,
 };
@@ -117,8 +117,8 @@ export const TutorGlobalSettingsInput = z.object({
     .max(TUTOR_BLOCKED_TOPICS_MAX * 2),
   strictness: z.enum(TUTOR_STRICTNESS),
   maxOutputTokens: z.object({ simple: optionalInt, standard: optionalInt, deep: optionalInt }),
-  dailyMessages: z.object({ free: optionalInt, pro: optionalInt }),
-  dailyTokens: z.object({ free: optionalInt, pro: optionalInt }),
+  dailyMessages: z.object({ free: optionalInt, pro: optionalInt, pro_plus: optionalInt }),
+  dailyTokens: z.object({ free: optionalInt, pro: optionalInt, pro_plus: optionalInt }),
   globalDailyTokens: optionalInt,
   perMinute: optionalInt,
 });
@@ -169,10 +169,12 @@ export function normalizeGlobalSettings(
       dailyMessages: {
         free: clampSetting(input.dailyMessages.free, B.dailyMessages),
         pro: clampSetting(input.dailyMessages.pro, B.dailyMessages),
+        pro_plus: clampSetting(input.dailyMessages.pro_plus, B.dailyMessages),
       },
       dailyTokens: {
         free: clampSetting(input.dailyTokens.free, B.dailyTokens),
         pro: clampSetting(input.dailyTokens.pro, B.dailyTokens),
+        pro_plus: clampSetting(input.dailyTokens.pro_plus, B.dailyTokens),
       },
       globalDailyTokens: clampSetting(input.globalDailyTokens, B.globalDailyTokens),
       perMinute: clampSetting(input.perMinute, B.perMinute),
@@ -192,8 +194,11 @@ export type TutorSettingsRow = {
   max_output_tokens_deep: number | null;
   daily_messages_free: number | null;
   daily_messages_pro: number | null;
+  /** The Pro Plus columns are absent until their SQL file has run. */
+  daily_messages_pro_plus?: number | null;
   daily_tokens_free: number | null;
   daily_tokens_pro: number | null;
+  daily_tokens_pro_plus?: number | null;
   global_daily_tokens: number | null;
   per_minute: number | null;
   updated_at?: string | null;
@@ -230,10 +235,12 @@ export function globalSettingsFromRow(row: TutorSettingsRow): TutorGlobalSetting
     dailyMessages: {
       free: clampSetting(row.daily_messages_free, B.dailyMessages),
       pro: clampSetting(row.daily_messages_pro, B.dailyMessages),
+      pro_plus: clampSetting(row.daily_messages_pro_plus, B.dailyMessages),
     },
     dailyTokens: {
       free: clampSetting(row.daily_tokens_free, B.dailyTokens),
       pro: clampSetting(row.daily_tokens_pro, B.dailyTokens),
+      pro_plus: clampSetting(row.daily_tokens_pro_plus, B.dailyTokens),
     },
     globalDailyTokens: clampSetting(row.global_daily_tokens, B.globalDailyTokens),
     perMinute: clampSetting(row.per_minute, B.perMinute),
@@ -242,7 +249,8 @@ export function globalSettingsFromRow(row: TutorSettingsRow): TutorGlobalSetting
   };
 }
 
-export function globalSettingsToRow(s: TutorGlobalSettings): TutorSettingsRow {
+/** `plus`: the Pro Plus columns exist. Without them they are left out, so saving still works. */
+export function globalSettingsToRow(s: TutorGlobalSettings, plus = true): TutorSettingsRow {
   return {
     enabled: s.enabled,
     global_instructions: s.globalInstructions,
@@ -255,6 +263,10 @@ export function globalSettingsToRow(s: TutorGlobalSettings): TutorSettingsRow {
     daily_messages_pro: s.dailyMessages.pro,
     daily_tokens_free: s.dailyTokens.free,
     daily_tokens_pro: s.dailyTokens.pro,
+    ...(plus && {
+      daily_messages_pro_plus: s.dailyMessages.pro_plus,
+      daily_tokens_pro_plus: s.dailyTokens.pro_plus,
+    }),
     global_daily_tokens: s.globalDailyTokens,
     per_minute: s.perMinute,
   };
@@ -291,6 +303,10 @@ function pick(setting: number | null, envValue: number, envSet: boolean): Source
   if (setting !== null) return { value: setting, source: "setting" };
   return { value: envValue, source: envSet ? "env" : "default" };
 }
+
+/** Pro Plus includes everything in Pro, so it never gets less, also when only Pro is raised. */
+const atLeast = (value: Sourced<number>, floor: Sourced<number>) =>
+  value.value < floor.value ? floor : value;
 
 export type TutorEffectiveSources = {
   enabled: Sourced<boolean>;
@@ -342,16 +358,30 @@ export function resolveTutorConfigFrom(
       ];
     }),
   ) as Record<TutorLevel, Sourced<number>>;
+  const proMessages = pick(
+    s.dailyMessages.pro,
+    base.dailyMessages.pro,
+    envHas(env, "TUTOR_DAILY_MESSAGES_PRO", 100_000),
+  );
+  const proTokens = pick(
+    s.dailyTokens.pro,
+    base.dailyTokens.pro,
+    envHas(env, "TUTOR_DAILY_TOKENS_PRO", 1e9),
+  );
   const dailyMessages = {
     free: pick(
       s.dailyMessages.free,
       base.dailyMessages.free,
       envHas(env, "TUTOR_DAILY_MESSAGES_FREE", 100_000),
     ),
-    pro: pick(
-      s.dailyMessages.pro,
-      base.dailyMessages.pro,
-      envHas(env, "TUTOR_DAILY_MESSAGES_PRO", 100_000),
+    pro: proMessages,
+    pro_plus: atLeast(
+      pick(
+        s.dailyMessages.pro_plus,
+        base.dailyMessages.pro_plus,
+        envHas(env, "TUTOR_DAILY_MESSAGES_PRO_PLUS", 100_000),
+      ),
+      proMessages,
     ),
   };
   const dailyTokens = {
@@ -360,7 +390,15 @@ export function resolveTutorConfigFrom(
       base.dailyTokens.free,
       envHas(env, "TUTOR_DAILY_TOKENS_FREE", 1e9),
     ),
-    pro: pick(s.dailyTokens.pro, base.dailyTokens.pro, envHas(env, "TUTOR_DAILY_TOKENS_PRO", 1e9)),
+    pro: proTokens,
+    pro_plus: atLeast(
+      pick(
+        s.dailyTokens.pro_plus,
+        base.dailyTokens.pro_plus,
+        envHas(env, "TUTOR_DAILY_TOKENS_PRO_PLUS", 1e9),
+      ),
+      proTokens,
+    ),
   };
   const globalDailyTokens: Sourced<number | null> =
     s.globalDailyTokens !== null
@@ -379,8 +417,16 @@ export function resolveTutorConfigFrom(
       standard: maxOut.standard.value,
       deep: maxOut.deep.value,
     },
-    dailyMessages: { free: dailyMessages.free.value, pro: dailyMessages.pro.value },
-    dailyTokens: { free: dailyTokens.free.value, pro: dailyTokens.pro.value },
+    dailyMessages: {
+      free: dailyMessages.free.value,
+      pro: dailyMessages.pro.value,
+      pro_plus: dailyMessages.pro_plus.value,
+    },
+    dailyTokens: {
+      free: dailyTokens.free.value,
+      pro: dailyTokens.pro.value,
+      pro_plus: dailyTokens.pro_plus.value,
+    },
     globalDailyTokens: globalDailyTokens.value,
     perMinute: perMinute.value,
   };

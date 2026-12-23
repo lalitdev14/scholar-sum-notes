@@ -8,13 +8,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { JoinPro } from "@/components/JoinPro";
+import { JoinPlan } from "@/components/JoinPlan";
 import { PlanCards } from "@/components/PlanCards";
 import { freeSummariesLeft, usePlan } from "@/lib/plan";
 import { FREE_SUMMARIES_PER_WEEK } from "@/lib/plan-usage";
 
 /**
- * The Pro upgrade page, shown when a Free student asks for an AI summary.
+ * The Pro upgrade page, shown when a Free student asks for an AI summary. Pro Plus has the same
+ * summaries as Pro, so it is only on the Plans page.
  * "Continue with Free" goes ahead within the Free limits; "Join Pro" upgrades.
  */
 export function UpgradeDialog({
@@ -45,28 +46,30 @@ export function UpgradeDialog({
           </DialogDescription>
         </DialogHeader>
         <PlanCards
-          current={plan?.plan}
+          plans={["free", "pro"]}
+          current={plan?.tier}
           onTrial={!!plan?.trialEndsAt}
           compact
-          freeAction={
-            left === null ? null : left > 0 ? (
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={() => {
-                  onOpenChange(false);
-                  onContinueFree?.();
-                }}
-              >
-                Continue with Free · {left} left
-              </Button>
-            ) : (
-              <Button variant="outline" className="w-full" disabled>
-                Free summaries used · resets Monday
-              </Button>
-            )
-          }
-          action={<JoinPro plan={plan} />}
+          actions={{
+            free:
+              left === null ? null : left > 0 ? (
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => {
+                    onOpenChange(false);
+                    onContinueFree?.();
+                  }}
+                >
+                  Continue with Free · {left} left
+                </Button>
+              ) : (
+                <Button variant="outline" className="w-full" disabled>
+                  Free summaries used · resets Monday
+                </Button>
+              ),
+            pro: <JoinPlan target="pro" plan={plan} />,
+          }}
         />
         <p className="text-xs text-muted-foreground">
           <Link to="/plans" className="underline" onClick={() => onOpenChange(false)}>

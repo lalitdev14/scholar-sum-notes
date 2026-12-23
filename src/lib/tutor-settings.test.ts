@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { PLUS_MIGRATION_FILE } from "./missing-migration";
 import {
   EMPTY_TUTOR_GLOBAL_SETTINGS,
   TUTOR_SETTING_BOUNDS,
@@ -25,8 +27,8 @@ const form = {
   blockedTopics: [] as string[],
   strictness: "guided" as const,
   maxOutputTokens: { simple: null, standard: null, deep: null },
-  dailyMessages: { free: null, pro: null },
-  dailyTokens: { free: null, pro: null },
+  dailyMessages: { free: null, pro: null, pro_plus: null },
+  dailyTokens: { free: null, pro: null, pro_plus: null },
   globalDailyTokens: null,
   perMinute: null,
 };
@@ -65,8 +67,8 @@ describe("normalizeGlobalSettings", () => {
     expect(r.value.globalInstructions).toBe("Use US English.");
     expect(r.value.blockedTopics).toEqual(["Politics", "crypto trading"]);
     expect(r.value.maxOutputTokens).toEqual({ simple: 100, standard: 800, deep: 4000 });
-    expect(r.value.dailyMessages).toEqual({ free: 1, pro: 10_000 });
-    expect(r.value.dailyTokens).toEqual({ free: 1000, pro: null });
+    expect(r.value.dailyMessages).toEqual({ free: 1, pro: 10_000, pro_plus: null });
+    expect(r.value.dailyTokens).toEqual({ free: 1000, pro: null, pro_plus: null });
     expect(r.value.globalDailyTokens).toBe(10_000_000_000);
     expect(r.value.perMinute).toBe(120);
   });
@@ -126,7 +128,7 @@ describe("resolveTutorConfigFrom: setting > env > default", () => {
       env,
       settings({
         maxOutputTokens: { simple: 222, standard: null, deep: null },
-        dailyMessages: { free: 7, pro: null },
+        dailyMessages: { free: 7, pro: null, pro_plus: null },
         globalDailyTokens: 123_456,
       }),
     );
@@ -137,8 +139,29 @@ describe("resolveTutorConfigFrom: setting > env > default", () => {
     expect(r.sources.dailyMessages.free).toEqual({ value: 7, source: "setting" });
     expect(r.sources.globalDailyTokens).toEqual({ value: 123_456, source: "setting" });
     expect(r.cost.maxOutputTokens.simple).toBe(222);
-    expect(r.cost.dailyMessages).toEqual({ free: 7, pro: 200 });
+    expect(r.cost.dailyMessages).toEqual({ free: 7, pro: 200, pro_plus: 600 });
     expect(r.cost.globalDailyTokens).toBe(123_456);
+  });
+
+  test("Pro Plus: setting, then env, then default, and never less than Pro", () => {
+    const env = {
+      TUTOR_DAILY_MESSAGES_PRO_PLUS: "700",
+      TUTOR_DAILY_TOKENS_PRO_PLUS: "nonsense",
+    };
+    const fromEnv = resolveTutorConfigFrom(env, null);
+    expect(fromEnv.sources.dailyMessages.pro_plus).toEqual({ value: 700, source: "env" });
+    expect(fromEnv.sources.dailyTokens.pro_plus).toEqual({ value: 900_000, source: "default" });
+    const set = resolveTutorConfigFrom(
+      env,
+      settings({ dailyMessages: { free: null, pro: 300, pro_plus: 450 } }),
+    );
+    expect(set.sources.dailyMessages.pro_plus).toEqual({ value: 450, source: "setting" });
+    // Only the Pro limit was raised, for example by an app version without Pro Plus.
+    const raised = resolveTutorConfigFrom(
+      {},
+      settings({ dailyMessages: { free: null, pro: 1000, pro_plus: null } }),
+    );
+    expect(raised.cost.dailyMessages).toEqual({ free: 20, pro: 1000, pro_plus: 1000 });
   });
 
   test("global off from settings; the env kill switch always wins", () => {
@@ -188,6 +211,26 @@ describe("rows", () => {
     expect(odd.maxOutputTokens.simple).toBe(100);
     expect(odd.strictness).toBe("guided");
     expect(odd.perMinute).toBe(120);
+  });
+  test("the Pro Plus columns are only written when they exist", () => {
+    const s = settings({
+      dailyMessages: { free: null, pro: null, pro_plus: 650 },
+      dailyTokens: { free: null, pro: null, pro_plus: 800_000 },
+    });
+    expect(globalSettingsToRow(s)).toMatchObject({
+      daily_messages_pro_plus: 650,
+      daily_tokens_pro_plus: 800_000,
+    });
+    expect(globalSettingsFromRow(globalSettingsToRow(s))).toMatchObject(s);
+    const before = globalSettingsToRow(s, false);
+    expect(Object.keys(before).filter((k) => k.includes("plus"))).toEqual([]);
+    expect(globalSettingsFromRow(before).dailyMessages.pro_plus).toBeNull();
+  });
+  test("the SQL file allows the same numbers", () => {
+    const sql = readFileSync(PLUS_MIGRATION_FILE, "utf8");
+    const { dailyMessages: m, dailyTokens: t } = TUTOR_SETTING_BOUNDS;
+    expect(sql).toContain(`(daily_messages_pro_plus BETWEEN ${m.min} AND ${m.max})`);
+    expect(sql).toContain(`(daily_tokens_pro_plus BETWEEN ${t.min} AND ${t.max})`);
   });
   test("class settings default to on with no text", () => {
     expect(classSettingsFromRow(null)).toEqual({

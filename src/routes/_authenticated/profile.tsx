@@ -611,9 +611,7 @@ function PlanSection() {
       ) : (
         <dl>
           <Row label="Current plan" testId="profile-plan-name">
-            <span className="font-semibold">
-              {trial ?? (isPro ? PLANS.pro.name : PLANS.free.name)}
-            </span>
+            <span className="font-semibold">{trial ?? PLANS[plan?.tier ?? "free"].name}</span>
             {trial && (
               <p className="mt-1.5 text-xs text-home-muted">
                 After that you're on Free, with all your notes, cards and summaries.

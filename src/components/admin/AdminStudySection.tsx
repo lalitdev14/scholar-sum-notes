@@ -6,7 +6,11 @@ import { toast } from "sonner";
 import { AlertTriangle, PowerOff } from "lucide-react";
 import { getStudySettings, updateStudySettings } from "@/lib/admin.functions";
 import { DEFAULT_STUDY_SETTINGS, STUDY_BOUNDS, STUDY_MIGRATION_NOTICE } from "@/lib/study-settings";
-import { STUDY_MIGRATION_FILE, TRIAL_MIGRATION_FILE } from "@/lib/missing-migration";
+import {
+  PLUS_MIGRATION_FILE,
+  STUDY_MIGRATION_FILE,
+  TRIAL_MIGRATION_FILE,
+} from "@/lib/missing-migration";
 import { FREE_SUMMARIES_PER_WEEK } from "@/lib/plan-usage";
 import { STUDY_ACCESS_KEY } from "@/lib/study-access";
 import { Button } from "@/components/ui/button";
@@ -60,14 +64,18 @@ export function AdminStudySection() {
                     ? STUDY_MIGRATION_NOTICE
                     : data.missingFile === TRIAL_MIGRATION_FILE
                       ? "Run the SQL file for the Free card limit."
-                      : "Study mode needs the plans SQL file."}
+                      : data.missingFile === PLUS_MIGRATION_FILE
+                        ? "Run the SQL file for Pro Plus."
+                        : "Study mode needs the plans SQL file."}
                 </p>
                 <p className="mt-1 text-muted-foreground">
                   Paste <code className="break-all">{data.missingFile}</code> into the Supabase SQL
                   editor (see DEPLOYMENT.md).{" "}
                   {data.missingFile === TRIAL_MIGRATION_FILE
                     ? "Until then the Free number counts sets of cards and tests, as before, not cards."
-                    : "Until then study mode is off for everyone."}
+                    : data.missingFile === PLUS_MIGRATION_FILE
+                      ? "Until then nobody can get Pro Plus. Everything else works as before."
+                      : "Until then study mode is off for everyone."}
                 </p>
               </div>
             </div>
@@ -164,10 +172,11 @@ function SettingsCard({ data }: { data: Data }) {
   const s = data.settings;
   const readOnly = !data.migrated || !data.canEdit;
   // The Free number counts cards once its SQL file has run, and sets of cards and tests before.
-  const cards = data.missingFile === null;
+  const cards = data.missingFile === null || data.missingFile === PLUS_MIGRATION_FILE;
   const [enabled, setEnabled] = useState(s.enabled);
   const [free, setFree] = useState(String(s.daily.free));
   const [pro, setPro] = useState(String(s.daily.pro));
+  const [proPlus, setProPlus] = useState(String(s.daily.pro_plus));
   const [site, setSite] = useState(String(s.siteDaily));
   const [unlimited, setUnlimited] = useState(s.siteUnlimited);
 
@@ -175,7 +184,12 @@ function SettingsCard({ data }: { data: Data }) {
     mutationFn: () =>
       stepUp(() =>
         save({
-          data: { enabled, daily: { free, pro }, siteDaily: site, siteUnlimited: unlimited },
+          data: {
+            enabled,
+            daily: { free, pro, ...(data.plus && { pro_plus: proPlus }) },
+            siteDaily: site,
+            siteUnlimited: unlimited,
+          },
         }),
       ),
     onSuccess: (res) => {
@@ -225,10 +239,10 @@ function SettingsCard({ data }: { data: Data }) {
       <p className="mt-6 max-w-3xl text-sm text-muted-foreground">
         One generation is one set of cards or one practice test: one paid AI call.{" "}
         {cards &&
-          "Free students have a number of cards instead, and practice tests are for Pro only. "}
+          "Free students have a number of cards instead, and practice tests are for Pro and Pro Plus. "}
         Reviewing cards and writing them by hand use no AI and are never limited.
       </p>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <NumberField
           id="daily-free"
           label={cards ? "AI cards a day · Free" : "Per student per day · Free"}
@@ -252,6 +266,16 @@ function SettingsCard({ data }: { data: Data }) {
           fallback={DEFAULT_STUDY_SETTINGS.daily.pro}
           bounds={STUDY_BOUNDS.dailyPro}
           disabled={readOnly}
+        />
+        <NumberField
+          id="daily-pro-plus"
+          label={cards ? "AI generations a day · Pro Plus" : "Per student per day · Pro Plus"}
+          hint="Never less than Pro."
+          value={proPlus}
+          onChange={setProPlus}
+          fallback={DEFAULT_STUDY_SETTINGS.daily.pro_plus}
+          bounds={STUDY_BOUNDS.dailyProPlus}
+          disabled={readOnly || !data.plus}
         />
         <div className="min-w-0">
           <NumberField

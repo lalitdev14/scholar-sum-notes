@@ -30,7 +30,7 @@ const sections: LegalSection[] = [
       "Contact messages: if you use the contact form, we keep your name, email and message so we can reply.",
       'Lecture audio: when you use the Transcribe tab we store the resulting text. The audio itself is saved only if you turn on "Save the audio recording too" for that recording; it is kept in your private storage, and deleting the transcript deletes the audio.',
       "Class activity: the classes you join or create, and your role (student or admin).",
-      "Plan and usage: whether you are on the Free or Pro plan, and how many AI features you used each day, so we can apply the plan limits.",
+      "Plan and usage: whether you are on the Free, Pro or Pro Plus plan, and how many AI features you used each day, so we can apply the plan limits.",
       "On your device: your browser keeps small preferences (such as the notes/slides split), an unsaved transcript draft and typed notes that aren't saved yet, so a reload doesn't lose your work. Your concept tutor chats are also kept there, not in our database. These stay in your browser.",
     ],
   },

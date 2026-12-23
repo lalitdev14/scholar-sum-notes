@@ -11,6 +11,7 @@ import {
   isMissingTableError,
   migrationFileFor,
   missingObject,
+  PLUS_MIGRATION_FILE,
   TRIAL_MIGRATION_FILE,
 } from "@/lib/missing-migration";
 import { MAX_NEW_CARDS } from "@/lib/study-content";
@@ -32,6 +33,8 @@ export async function loadStudySettings(db: Db = supabaseAdmin) {
   if (error && !isMissingTableError(error, "study_settings")) throw new Error(error.message);
   return {
     migrated: !error,
+    /** The Pro Plus column exists (its SQL file has run). */
+    plus: !!data && "daily_pro_plus" in data,
     settings: studySettingsFromRow(data),
     updatedAt: data?.updated_at ?? null,
     updatedBy: data?.updated_by ?? null,
@@ -72,7 +75,11 @@ export async function loadStudyAccess(
 /** The SQL file study mode still needs, or null when the limits in use are the newest ones. */
 export async function missingStudyFile(userId: string, db: Db = supabaseAdmin) {
   const { data, error } = await db.rpc("study_access", { _user_id: userId });
-  if (!error) return (data as { unit?: unknown } | null)?.unit ? null : TRIAL_MIGRATION_FILE;
+  if (!error) {
+    const access = (data ?? {}) as { unit?: unknown; tier?: unknown };
+    if (!access.unit) return TRIAL_MIGRATION_FILE;
+    return access.tier ? null : PLUS_MIGRATION_FILE;
+  }
   const file = migrationFileFor(error);
   if (!file) throw new Error(error.message);
   return file;
