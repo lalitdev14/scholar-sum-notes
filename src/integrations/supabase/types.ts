@@ -71,6 +71,9 @@ export type Database = {
           details: Json
           id: string
           target: string | null
+          ip_hash: string | null
+          user_agent: string | null
+          aal: string | null
         }
         Insert: {
           action: string
@@ -80,6 +83,9 @@ export type Database = {
           details?: Json
           id?: string
           target?: string | null
+          ip_hash?: string | null
+          user_agent?: string | null
+          aal?: string | null
         }
         Update: {
           action?: string
@@ -89,6 +95,57 @@ export type Database = {
           details?: Json
           id?: string
           target?: string | null
+          ip_hash?: string | null
+          user_agent?: string | null
+          aal?: string | null
+        }
+        Relationships: []
+      }
+      admin_sign_in_attempts: {
+        Row: {
+          id: number
+          created_at: string
+          email_hash: string
+          success: boolean
+          reason: string
+          ip_hash: string | null
+          user_agent: string | null
+        }
+        Insert: {
+          id?: never
+          created_at?: string
+          email_hash: string
+          success: boolean
+          reason: string
+          ip_hash?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          id?: never
+          created_at?: string
+          email_hash?: string
+          success?: boolean
+          reason?: string
+          ip_hash?: string | null
+          user_agent?: string | null
+        }
+        Relationships: []
+      }
+      admin_security_settings: {
+        Row: {
+          id: boolean
+          require_mfa: boolean
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          require_mfa?: boolean
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          require_mfa?: boolean
+          updated_at?: string
         }
         Relationships: []
       }
@@ -230,6 +287,38 @@ export type Database = {
           },
         ]
       }
+      class_completion: {
+        Row: {
+          class_id: string
+          completed_on: string
+          created_at: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          class_id: string
+          completed_on: string
+          created_at?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          class_id?: string
+          completed_on?: string
+          created_at?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_completion_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       class_sections: {
         Row: {
           class_id: string
@@ -279,6 +368,122 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "class_sections_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      class_shared_slide_reports: {
+        Row: {
+          class_id: string
+          created_at: string
+          details: string
+          id: string
+          reason: string
+          reported_by: string
+          resolved_at: string | null
+          resolved_by: string | null
+          slide_id: string
+          status: string
+        }
+        Insert: {
+          class_id: string
+          created_at?: string
+          details?: string
+          id?: string
+          reason: string
+          reported_by?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          slide_id: string
+          status?: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          details?: string
+          id?: string
+          reason?: string
+          reported_by?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          slide_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_shared_slide_reports_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_shared_slide_reports_slide_id_fkey"
+            columns: ["slide_id"]
+            isOneToOne: false
+            referencedRelation: "class_shared_slides"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      class_shared_slides: {
+        Row: {
+          class_id: string
+          content_sha256: string
+          content_type: string
+          created_at: string
+          file_name: string
+          file_path: string
+          id: string
+          lecture_date: string | null
+          page_count: number | null
+          size_bytes: number
+          text_fingerprint: Json | null
+          title: string
+          uploaded_by: string | null
+          uploader_is_admin: boolean
+          word_count: number
+        }
+        Insert: {
+          class_id: string
+          content_sha256: string
+          content_type: string
+          created_at?: string
+          file_name: string
+          file_path: string
+          id?: string
+          lecture_date?: string | null
+          page_count?: number | null
+          size_bytes: number
+          text_fingerprint?: Json | null
+          title: string
+          uploaded_by?: string | null
+          uploader_is_admin?: boolean
+          word_count?: number
+        }
+        Update: {
+          class_id?: string
+          content_sha256?: string
+          content_type?: string
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          id?: string
+          lecture_date?: string | null
+          page_count?: number | null
+          size_bytes?: number
+          text_fingerprint?: Json | null
+          title?: string
+          uploaded_by?: string | null
+          uploader_is_admin?: boolean
+          word_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_shared_slides_class_id_fkey"
             columns: ["class_id"]
             isOneToOne: false
             referencedRelation: "classes"
@@ -812,6 +1017,98 @@ export type Database = {
           },
         ]
       }
+      tutor_class_settings: {
+        Row: {
+          class_id: string
+          enabled: boolean
+          extra_rules: string
+          subject_context: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          class_id: string
+          enabled?: boolean
+          extra_rules?: string
+          subject_context?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          class_id?: string
+          enabled?: boolean
+          extra_rules?: string
+          subject_context?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tutor_class_settings_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: true
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tutor_settings: {
+        Row: {
+          blocked_topics: string[]
+          daily_messages_free: number | null
+          daily_messages_pro: number | null
+          daily_tokens_free: number | null
+          daily_tokens_pro: number | null
+          enabled: boolean
+          global_daily_tokens: number | null
+          global_instructions: string
+          id: boolean
+          max_output_tokens_deep: number | null
+          max_output_tokens_simple: number | null
+          max_output_tokens_standard: number | null
+          per_minute: number | null
+          strictness: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          blocked_topics?: string[]
+          daily_messages_free?: number | null
+          daily_messages_pro?: number | null
+          daily_tokens_free?: number | null
+          daily_tokens_pro?: number | null
+          enabled?: boolean
+          global_daily_tokens?: number | null
+          global_instructions?: string
+          id?: boolean
+          max_output_tokens_deep?: number | null
+          max_output_tokens_simple?: number | null
+          max_output_tokens_standard?: number | null
+          per_minute?: number | null
+          strictness?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          blocked_topics?: string[]
+          daily_messages_free?: number | null
+          daily_messages_pro?: number | null
+          daily_tokens_free?: number | null
+          daily_tokens_pro?: number | null
+          enabled?: boolean
+          global_daily_tokens?: number | null
+          global_instructions?: string
+          id?: boolean
+          max_output_tokens_deep?: number | null
+          max_output_tokens_simple?: number | null
+          max_output_tokens_standard?: number | null
+          per_minute?: number | null
+          strictness?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       universities: {
         Row: {
           accent_color: string
@@ -839,6 +1136,59 @@ export type Database = {
         }
         Relationships: []
       }
+      university_calendar_events: {
+        Row: {
+          created_at: string
+          end_date: string | null
+          follows_weekday: number | null
+          id: string
+          kind: string
+          label: string
+          source_url: string | null
+          start_date: string
+          term: string
+          university_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          end_date?: string | null
+          follows_weekday?: number | null
+          id?: string
+          kind: string
+          label?: string
+          source_url?: string | null
+          start_date: string
+          term: string
+          university_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          end_date?: string | null
+          follows_weekday?: number | null
+          id?: string
+          kind?: string
+          label?: string
+          source_url?: string | null
+          start_date?: string
+          term?: string
+          university_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "university_calendar_events_university_id_fkey"
+            columns: ["university_id"]
+            isOneToOne: false
+            referencedRelation: "universities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -865,6 +1215,21 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_set_role: {
+        Args: {
+          _target: string
+          _role: Database["public"]["Enums"]["app_role"]
+          _grant: boolean
+          _ip_hash?: string | null
+          _user_agent?: string | null
+        }
+        Returns: boolean
+      }
+      purge_admin_audit_log: { Args: never; Returns: number }
+      can_view_class_shared_slides: {
+        Args: { _class_id: string }
+        Returns: boolean
+      }
       can_register: { Args: { _email: string }; Returns: boolean }
       consume_ai_quota: { Args: { _feature: string }; Returns: boolean }
       consume_summary_quota: { Args: never; Returns: string }

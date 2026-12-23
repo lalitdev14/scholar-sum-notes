@@ -17,6 +17,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { friendlyError } from "@/lib/utils";
+import { adminErrorToast, useStepUp } from "@/components/admin/AdminStepUp";
 
 /** Admin: classes moved to Recently deleted, with Restore and Delete permanently. */
 export function DeletedClassesAdmin() {
@@ -24,6 +25,7 @@ export function DeletedClassesAdmin() {
   const fetchDeleted = useServerFn(getDeletedClasses);
   const restore = useServerFn(restoreClasses);
   const purge = useServerFn(purgeClasses);
+  const stepUp = useStepUp();
   const [purgeTarget, setPurgeTarget] = useState<{
     id: string;
     label: string;
@@ -52,13 +54,13 @@ export function DeletedClassesAdmin() {
   });
 
   const purgeMutation = useMutation({
-    mutationFn: (classIds: string[]) => purge({ data: { classIds } }),
+    mutationFn: (classIds: string[]) => stepUp(() => purge({ data: { classIds } })),
     onSuccess: () => {
       setPurgeTarget(null);
       toast.success("Class permanently deleted");
       refresh();
     },
-    onError: (e: Error) => toast.error(friendlyError(e, "Could not delete. Please try again.")),
+    onError: (e: Error) => adminErrorToast(e, "Could not delete. Please try again."),
   });
 
   if (!isPending && !deleted?.length) return null;

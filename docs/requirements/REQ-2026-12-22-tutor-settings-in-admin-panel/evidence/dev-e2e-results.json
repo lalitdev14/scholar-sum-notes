@@ -1,0 +1,492 @@
+{
+  "total": 97,
+  "pass": 97,
+  "fail": 0,
+  "results": [
+    {
+      "name": "AC-1 admin nav has 'Concept tutor'",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-1 nav opens ?section=tutor",
+      "ok": true,
+      "extra": "http://127.0.0.1:3300/admin?section=tutor"
+    },
+    {
+      "name": "AC-1 section heading 'Concept tutor'",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-1 section shows tutor-global-card",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-1 section shows tutor-class-card",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-1 section shows tutor-preview-card",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-1 student: no admin portal and no tutor section",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-1 student calling the preview API is refused (403), model not called",
+      "ok": true,
+      "extra": "403 {\"code\":\"unauthorized\",\"error\":\"Forbidden: admin access required.\"}"
+    },
+    {
+      "name": "AC-1 signed-out preview call refused (401)",
+      "ok": true,
+      "extra": 401
+    },
+    {
+      "name": "AC-11 saving with an old code opens the step-up prompt",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-11 nothing saved before confirming",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-11 wrong code is refused",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-11 after the code the change is saved",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-11 audit row written (tutor.settings.update, actor, aal2)",
+      "ok": true,
+      "extra": "[\"globalInstructions\"]"
+    },
+    {
+      "name": "AC-11 audit has before/after with long text truncated",
+      "ok": true,
+      "extra": "{\"before\":\"\",\"after\":\"STEPUP_MARKER Always use US English. Always use US English. Always use US English. Always use US English. Always use US English. Always use US English. Always use US English. Alw"
+    },
+    {
+      "name": "AC-11 updated_by is the admin",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-11 fresh code: saved without the prompt",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-3 character counter shows the 2,000 limit",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-3 more than 2,000 characters can't be saved",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-3 General chat: instructions in a delimited section after the core rules",
+      "ok": true,
+      "extra": "core=440 prec=1468 at=1888"
+    },
+    {
+      "name": "AC-3 class chat: instructions in a delimited section after the core rules",
+      "ok": true,
+      "extra": "core=576 prec=1604 at=2024"
+    },
+    {
+      "name": "AC-2 admin turned the tutor off (saved)",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-2 effective shows off · admin setting",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-2 API refuses with 'The tutor is turned off', model not called",
+      "ok": true,
+      "extra": "503 {\"code\":\"disabled\",\"error\":\"The tutor is turned off.\"}"
+    },
+    {
+      "name": "AC-2 status says enabled:false",
+      "ok": true,
+      "extra": "{\"configured\":true,\"enabled\":false}"
+    },
+    {
+      "name": "AC-2 student sees 'The tutor is turned off'",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-2 input disabled",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-2 back on: answers again",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-2 env TUTOR_ENABLED=false overrides the setting (on): refused, no model call",
+      "ok": true,
+      "extra": "{\"code\":\"disabled\",\"error\":\"The tutor is turned off.\"}"
+    },
+    {
+      "name": "AC-2 admin sees the env kill switch notice",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-2 effective shows off · server env",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-4 topics saved",
+      "ok": true,
+      "extra": "[\"crypto trading\",\"politics\"]"
+    },
+    {
+      "name": "AC-4 more than 30 topics can't be saved",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-4 matching question refused politely without calling the model",
+      "ok": true,
+      "extra": "{\"code\":\"blocked\",\"error\":\"Sorry, I can't help with that topic here. Let's get back to learning — ask me about a concept from your subject.\"}"
+    },
+    {
+      "name": "AC-4 refusal doesn't use the student's allowance",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-4 the prompt also lists the blocked topics",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-4 student sees the polite refusal in the panel",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-5 hints saved",
+      "ok": true,
+      "extra": "hints"
+    },
+    {
+      "name": "AC-5 hints: student question answered",
+      "ok": true,
+      "extra": 200
+    },
+    {
+      "name": "AC-5 worked saved",
+      "ok": true,
+      "extra": "worked"
+    },
+    {
+      "name": "AC-5 worked: student question answered",
+      "ok": true,
+      "extra": 200
+    },
+    {
+      "name": "AC-5 guided saved",
+      "ok": true,
+      "extra": "guided"
+    },
+    {
+      "name": "AC-5 guided: student question answered",
+      "ok": true,
+      "extra": 200
+    },
+    {
+      "name": "AC-5 Hints only → HINTS ONLY rule",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-5 Full worked examples → WORKED EXAMPLES rule",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-5 Guided steps (default) → today's rule",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-6 saved values clamped to 100–4,000",
+      "ok": true,
+      "extra": "100/777/4000"
+    },
+    {
+      "name": "AC-6 UI shows effective 100 and 4,000 from the admin setting",
+      "ok": true,
+      "extra": "Effective: 100 · admin setting | Effective: 4,000 · admin setting"
+    },
+    {
+      "name": "AC-6 simple: model call max_tokens 100",
+      "ok": true,
+      "extra": 100
+    },
+    {
+      "name": "AC-6 standard: model call max_tokens 777",
+      "ok": true,
+      "extra": 777
+    },
+    {
+      "name": "AC-6 deep: model call max_tokens 4000",
+      "ok": true,
+      "extra": 4000
+    },
+    {
+      "name": "AC-6 cleared settings → default 450 again",
+      "ok": true,
+      "extra": 450
+    },
+    {
+      "name": "AC-7 env value shown with source (per minute 3 · server env)",
+      "ok": true,
+      "extra": "Effective: 3 · server env"
+    },
+    {
+      "name": "AC-7 env value shown (deep cap 900 · server env)",
+      "ok": true,
+      "extra": "Effective: 900 · server env"
+    },
+    {
+      "name": "AC-7 env value shown (Free tokens 50,000 · server env)",
+      "ok": true,
+      "extra": "Effective: 50,000 · server env"
+    },
+    {
+      "name": "AC-7 default shown (Free messages 20 · default)",
+      "ok": true,
+      "extra": "Effective: 20 · default"
+    },
+    {
+      "name": "AC-7 default shown (Pro tokens 300,000 · default)",
+      "ok": true,
+      "extra": "Effective: 300,000 · default"
+    },
+    {
+      "name": "AC-7 default shown (site budget No cap · default)",
+      "ok": true,
+      "extra": "Effective: No cap · default"
+    },
+    {
+      "name": "AC-7 setting overrides env (per minute 5 · admin setting)",
+      "ok": true,
+      "extra": "Effective: 5 · admin setting"
+    },
+    {
+      "name": "AC-7 setting overrides default (Free messages 2 · admin setting)",
+      "ok": true,
+      "extra": "Effective: 2 · admin setting"
+    },
+    {
+      "name": "AC-7 setting overrides env (Free tokens 100,000 · admin setting)",
+      "ok": true,
+      "extra": "Effective: 100,000 · admin setting"
+    },
+    {
+      "name": "AC-7 Free message limit 2 from the setting: 3rd refused",
+      "ok": true,
+      "extra": "200 200 429 {\"code\":\"limit\",\"error\":\"You've used today's 2 free tutor messages. They reset at midnight (UTC) — Pro gives you 200 a day.\"}"
+    },
+    {
+      "name": "AC-7 Free token limit 100,000 from the setting used by the status",
+      "ok": true,
+      "extra": "{\"configured\":true,\"enabled\":true,\"plan\":\"free\",\"limit\":2,\"remaining\":0,\"tokenLimit\":100000,\"tokensRemaining\":60400,\"answersLeft\":0,\"resting\":false}"
+    },
+    {
+      "name": "AC-7 per-minute limit 1 from the setting: 2nd question slowed down",
+      "ok": true,
+      "extra": "200 429"
+    },
+    {
+      "name": "AC-7 empty field → env again (per minute 3 · server env)",
+      "ok": true,
+      "extra": "Effective: 3 · server env"
+    },
+    {
+      "name": "AC-7 empty field → default again (Free messages 20 · default)",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-7 site budget 1,000 · admin setting",
+      "ok": true,
+      "extra": "Effective: 1,000 · admin setting"
+    },
+    {
+      "name": "AC-7 site-wide budget from the setting: tutor resting, no model call",
+      "ok": true,
+      "extra": "{\"code\":\"resting\",\"error\":\"The tutor is resting for today — it'll be back tomorrow.\"}"
+    },
+    {
+      "name": "AC-8 search filters the class list",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-8 C1 context and rules saved",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-8 C2 turned off",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-11 class changes audited with before/after",
+      "ok": true,
+      "extra": "[[\"subjectContext\",\"extraRules\"],[\"enabled\"]]"
+    },
+    {
+      "name": "AC-8 C1 chat has the subject context and class rules (delimited)",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-8 General chat doesn't get C1's context",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-8 C2 refused 'The tutor is turned off for this class', no model call",
+      "ok": true,
+      "extra": "{\"code\":\"class_disabled\",\"error\":\"The tutor is turned off for this class.\"}"
+    },
+    {
+      "name": "AC-8 C1 still on",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-8 student sees 'The tutor is turned off for this class'",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-8 input disabled for that class",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-8 other class still usable",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-9 prompt shown read-only with class context and level",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-9 run streams an answer",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-9 model got exactly the prompt shown",
+      "ok": true,
+      "extra": "len shown=2599 sent=2599"
+    },
+    {
+      "name": "AC-9 run uses the level's cap (shown)",
+      "ok": true,
+      "extra": 1300
+    },
+    {
+      "name": "AC-9 run counted toward the admin's own usage",
+      "ok": true,
+      "extra": "0->1 0->2141"
+    },
+    {
+      "name": "AC-9 blocked question in preview refused like for students, no model call",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-9 preview of a class turned off shows the class-off refusal",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-9 preview respects the site-wide budget",
+      "ok": true,
+      "extra": "{\"code\":\"resting\",\"error\":\"The tutor is resting for today — it'll be back tomorrow.\"}"
+    },
+    {
+      "name": "AC-13 390 light: no horizontal overflow",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-13 390 dark: no horizontal overflow",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-13 1280 dark: no horizontal overflow",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-12 admin sees 'Run the tutor settings migration to edit these'",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-12 fields are read-only without the migration",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-12 effective values still shown (default)",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-12/13 notice at 390 dark without overflow",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "AC-12 tutor keeps working on defaults (answer, cap 450, guided rule)",
+      "ok": true,
+      "extra": 200
+    },
+    {
+      "name": "AC-12 and on env values (deep cap 900 from env)",
+      "ok": true,
+      "extra": 900
+    },
+    {
+      "name": "AC-11 settings tables only ever accessed with the service role",
+      "ok": true,
+      "extra": "144 requests, 0 non-service"
+    }
+  ]
+}

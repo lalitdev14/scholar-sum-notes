@@ -1,0 +1,83 @@
+# Developer Playwright run (mocked Supabase on 127.0.0.1:54329; browser → https://lectureloop-e2e-mock.supabase.co intercepted; all other hosts blocked). 2026-12-22T18:22:14Z
+PASS AC-1 'Share with class' button on the class page
+PASS AC-10 'Add slides' button still there
+PASS AC-10 private deck saved in lecture_slides under the student's folder
+PASS AC-10 private deck: no shared row created
+PASS AC-10 private deck tab has no Class badge
+PASS AC-10 private deck keeps Rename / Remove / Bookmark
+PASS AC-1 share button disabled until the rights box is ticked
+PASS AC-1 rights confirmation text
+PASS AC-1 title prefilled/edited (≤120) and date field
+PASS AC-1 enrolled student shares a PDF
+PASS AC-1 row saved with uploader, date, size, page count
+PASS AC-3 stored SHA-256 = the file's SHA-256 (server-verified)
+PASS AC-1 file stored under shared/<class_id>/ via a signed upload slot
+PASS AC-1 no direct browser write under shared/ (only the signed slot)
+PASS AC-4 fingerprint stored (128-value MinHash)
+PASS AC-2 shared deck shows with a Class badge
+PASS AC-6 uploader sees 'Shared by you'
+PASS AC-2 shared deck opens in the viewer (signed link)
+PASS AC-2 no bookmarks on shared decks
+PASS AC-2 classmate sees the shared deck with Class badge
+PASS AC-6 classmate sees 'Shared by a classmate' (name hidden)
+PASS AC-6 uploader's name not on the classmate's page
+PASS AC-7 classmate has no delete button on someone else's deck
+PASS AC-3 exact duplicate blocked before upload
+PASS AC-3 message names the existing deck and date — These slides are already shared in this class: Week 1 — Graphs, shared Dec 22, 2026
+PASS AC-3 'Open it' opens the existing deck
+PASS AC-3 server re-checks: start with an already-shared hash returns 'exact' — {"t":10,"i":0,"p":{"k":["result","error","context"],"v":[{"t":10,"i":1,"p":{"k":["kind","match"],"v":[{"t":1,"s":"exact"
+PASS AC-3 no duplicate row
+PASS AC-4 ≥ 90% content match blocked — These slides match Week 1 — Graphs (100% match), shared Dec 22, 2026. They can't be shared again.
+PASS AC-4 blocked deck not saved
+PASS AC-4 70–89% shows the warning with the percentage — 87%
+PASS AC-4 warning offers Upload anyway / Cancel
+PASS AC-4 Cancel returns to the form without uploading
+PASS AC-4 warned again on retry
+PASS AC-4 'Upload anyway' shares it
+PASS AC-4 unrelated deck (< 70%) uploads without a warning
+PASS AC-5 scanned deck shares, with the 'only exact copies' note
+PASS AC-5 no fingerprint stored for a low-text deck
+PASS AC-3 server: start with a new claimed hash issues a signed slot — {"t":10,"i":0,"p":{"k":["result","error","context"],"v":[{"t":10,"i":1,"p":{"k":["kind","path","token","lowText"],"v":[{"t":1,"s":"ready"},{"t":1,"s":"shared/cc
+PASS AC-3 server re-verifies the stored file's SHA-256 and refuses a mismatch — {"t":10,"i":0,"p":{"k":["result","error","context"],"v":[{"t":2,"s":1},{"t":25,"i":1,"s":{"message":{"t":1,"s":"The uploaded file doesn't match the checked file. Please try again."}},"c":"$TSR/Error"}
+PASS AC-3 refused upload removed from storage, no row
+PASS AC-5 a different scanned deck isn't content-matched
+PASS AC-5 exact-hash check still applies to low-text decks
+PASS AC-1 PowerPoint deck shares (text read from the slides)
+PASS AC-2 shared PowerPoint opens in the viewer
+PASS AC-2 non-enrolled student sees no shared decks
+PASS AC-2 non-enrolled: signed link refused (server) — {"t":10,"i":0,"p":{"k":["result","error","context"],"v":[{"t":2,"s":1},{"t":25,"i":1,"s":{"message":
+PASS AC-2 enrolled classmate: signed link issued
+PASS AC-1 non-enrolled: share refused by the server — {"t":10,"i":0,"p":{"k":["result","error","context"],"v":[{"t":2,"s":1},{"t":25,"i":1,"s":{"message":
+PASS AC-1 non-enrolled: UI shows the server's refusal
+PASS AC-9 11th share in 24 h refused (server)
+PASS AC-9 nothing saved
+PASS AC-8 report reasons: wrong class, inappropriate, copyright
+PASS AC-8 report saved (reason, details, reporter, open)
+PASS AC-8 reporting twice keeps one report
+PASS AC-7 uploader deletes: row and storage object removed
+PASS AC-7 deck gone from the class page
+PASS AC-7 a classmate can't delete someone else's deck (server) — {"t":10,"i":0,"p":{"k":["result","error","context"],"v":[{"t":2,"s":1},{"t":25,"i":1,"s":{"message":{"t":1,"s":"Only the
+PASS AC-8 admin lists shared decks across classes
+PASS AC-6 admin sees the uploader's name and email
+PASS AC-8 admin sees the report (reason, details)
+PASS AC-8 list per class
+PASS AC-8 dismiss: report marked dismissed (deck kept)
+PASS AC-8 dismiss audit-logged
+PASS AC-8 admin opens a deck (new tab on a signed link) — http://127.0.0.1:54329/storage/v1/object/sign/lecture-slides/shared/cccccccc-0000-4000-800
+PASS AC-7 admin delete removes row and file
+PASS AC-7 admin delete audit-logged
+PASS AC-8 admin upload: exact duplicate blocked too
+PASS AC-8/AC-9 admin shares (not limited despite 10 today)
+PASS AC-8 admin upload audit-logged
+PASS AC-6 admin list shows 'Admin upload' with identity
+PASS AC-6 students see 'Shared by LectureLoop' for admin decks
+PASS AC-6 admin identity not shown to students
+PASS AC-12 class page 390px light: no horizontal scroll
+PASS AC-12 dialog fits 390px
+PASS AC-12 class page 390px dark: no horizontal scroll
+PASS AC-12 dialog fits 390px
+PASS AC-12 class page 1280px dark: no horizontal scroll
+PASS AC-12 dialog fits 1280px
+PASS AC-12 admin shared slides 390px light: no horizontal scroll
+PASS AC-12 admin shared slides 1280px dark: no horizontal scroll
+81 passed, 0 failed

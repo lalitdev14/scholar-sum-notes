@@ -1,0 +1,348 @@
+# Local SQL test for 20261222180000_class_shared_slides.sql (REQ-2026-12-22-shared-class-slides-with-duplicate-check)
+# Throwaway PostgreSQL 16 with a stubbed Supabase auth/storage schema; never the live database.
+# Stub schema:
+#   -- Minimal stand-in for the Supabase platform schemas (auth, storage, roles) for local tests.
+#   DO $$ BEGIN
+#     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
+#     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
+#     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS; END IF;
+#   END $$;
+#   CREATE SCHEMA IF NOT EXISTS auth;
+#   CREATE SCHEMA IF NOT EXISTS storage;
+#   CREATE SCHEMA IF NOT EXISTS extensions;
+#   CREATE EXTENSION IF NOT EXISTS pgcrypto;
+#   CREATE TABLE auth.users (id uuid PRIMARY KEY, email text, raw_user_meta_data jsonb DEFAULT '{}'::jsonb, raw_app_meta_data jsonb DEFAULT '{}'::jsonb, created_at timestamptz DEFAULT now(), email_confirmed_at timestamptz, last_sign_in_at timestamptz);
+#   CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+#   CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.role', true), '') $$;
+#   CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+#   CREATE TABLE storage.buckets (id text PRIMARY KEY, name text, public boolean DEFAULT false, file_size_limit bigint, allowed_mime_types text[], created_at timestamptz DEFAULT now());
+#   CREATE TABLE storage.objects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text REFERENCES storage.buckets(id), name text, owner uuid, metadata jsonb, created_at timestamptz DEFAULT now(), UNIQUE (bucket_id, name));
+#   ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+#   CREATE FUNCTION storage.foldername(name text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $$ SELECT (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+#   CREATE FUNCTION storage.extension(name text) RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT reverse(split_part(reverse(name), '.', 1)) $$;
+#   CREATE FUNCTION storage.filename(name text) RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT reverse(split_part(reverse(name), '/', 1)) $$;
+#   GRANT USAGE ON SCHEMA auth, storage, public, extensions TO anon, authenticated, service_role;
+#   GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO authenticated, service_role;
+#   GRANT SELECT ON storage.buckets TO authenticated, service_role;
+#   GRANT SELECT ON auth.users TO service_role;
+#   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+#   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
+#   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+# Test script: rls-test.sql (full text at the end of this log)
+
+### 2026-12-22T18:20:01Z local PostgreSQL: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1) (throwaway DB on port 54399, never the live Supabase)
+### stub auth/storage schemas + roles: OK
+### applied 48 migrations in filename order: OK (last: 20261222180000_class_shared_slides.sql)
+### re-running 20261222180000_class_shared_slides.sql (idempotency):
+CREATE FUNCTION
+REVOKE
+GRANT
+psql:/home/user/wt-shared/supabase/migrations/20261222180000_class_shared_slides.sql:77: NOTICE:  relation "class_shared_slides" already exists, skipping
+CREATE TABLE
+psql:/home/user/wt-shared/supabase/migrations/20261222180000_class_shared_slides.sql:79: NOTICE:  relation "class_shared_slides_class_idx" already exists, skipping
+CREATE INDEX
+psql:/home/user/wt-shared/supabase/migrations/20261222180000_class_shared_slides.sql:81: NOTICE:  relation "class_shared_slides_uploader_idx" already exists, skipping
+CREATE INDEX
+ALTER TABLE
+REVOKE
+GRANT
+GRANT
+DROP POLICY
+CREATE POLICY
+psql:/home/user/wt-shared/supabase/migrations/20261222180000_class_shared_slides.sql:109: NOTICE:  relation "class_shared_slide_reports" already exists, skipping
+CREATE TABLE
+psql:/home/user/wt-shared/supabase/migrations/20261222180000_class_shared_slides.sql:111: NOTICE:  relation "class_shared_slide_reports_slide_idx" already exists, skipping
+CREATE INDEX
+ALTER TABLE
+REVOKE
+GRANT
+GRANT
+DROP POLICY
+CREATE POLICY
+DROP POLICY
+CREATE POLICY
+DROP POLICY
+CREATE POLICY
+DROP POLICY
+CREATE POLICY
+DROP POLICY
+CREATE POLICY
+### second run: OK
+### access-rule tests
+--- seed: class C1 (university U1), class C2; student S1 enrolled in C1, S2 not enrolled; admin A (U1), admin B (other university), super admin Z
+INSERT 0 2
+INSERT 0 5
+UPDATE 1
+UPDATE 1
+INSERT 0 3
+INSERT 0 2
+INSERT 0 1
+ profiles 
+----------
+        5
+(1 row)
+
+--- service role inserts a shared deck in C1
+SET
+INSERT 0 1
+--- EXPECT ERROR (unique class_id+sha256): same hash again in C1
+psql:rls-test.sql:22: ERROR:  duplicate key value violates unique constraint "class_shared_slides_class_hash_key"
+DETAIL:  Key (class_id, content_sha256)=(cccccccc-0000-4000-8000-000000000001, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) already exists.
+--- same hash in another class is fine (no cross-class check)
+INSERT 0 1
+--- EXPECT ERROR (path must be under shared/<class_id>/)
+psql:rls-test.sql:28: ERROR:  new row for relation "class_shared_slides" violates check constraint "class_shared_slides_path_in_class"
+DETAIL:  Failing row contains (5918bf26-8c50-4a7c-b43c-361fc338cd8d, cccccccc-0000-4000-8000-000000000001, null, f, Bad path, null, 00000000-0000-4000-8000-000000000001/x.pdf, x.pdf, application/pdf, 1000, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, null, 0, null, 2026-12-22 18:20:03.442615+00).
+--- EXPECT ERROR (size over 50 MB)
+psql:rls-test.sql:31: ERROR:  new row for relation "class_shared_slides" violates check constraint "class_shared_slides_size_bytes_check"
+DETAIL:  Failing row contains (f3e1e5ce-d820-47e3-80e5-0ec8da5406d0, cccccccc-0000-4000-8000-000000000001, null, f, Big, null, shared/cccccccc-0000-4000-8000-000000000001/big.pdf, x.pdf, application/pdf, 52428801, cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, null, 0, null, 2026-12-22 18:20:03.442799+00).
+RESET
+=== enrolled student S1
+SET
+              set_config              |  set_config   
+--------------------------------------+---------------
+ 00000000-0000-4000-8000-000000000001 | authenticated
+(1 row)
+
+                  id                  | title  | uploader_is_admin 
+--------------------------------------+--------+-------------------
+ dddddddd-0000-4000-8000-000000000001 | Week 1 | f
+(1 row)
+
+--- EXPECT ERROR (uploaded_by is not readable by browsers)
+psql:rls-test.sql:38: ERROR:  permission denied for table class_shared_slides
+--- EXPECT ERROR (no direct insert)
+psql:rls-test.sql:40: ERROR:  permission denied for table class_shared_slides
+--- EXPECT 0 rows deleted / error (no direct delete)
+psql:rls-test.sql:42: ERROR:  permission denied for table class_shared_slides
+--- report own-class deck: OK
+INSERT 0 1
+  reason   | status 
+-----------+--------
+ copyright | open
+(1 row)
+
+--- EXPECT ERROR (report twice)
+psql:rls-test.sql:47: ERROR:  duplicate key value violates unique constraint "class_shared_slide_reports_once"
+--- EXPECT ERROR (report a deck of a class S1 is not in)
+psql:rls-test.sql:49: ERROR:  new row violates row-level security policy for table "class_shared_slide_reports"
+--- EXPECT ERROR (status cannot be set by browsers)
+psql:rls-test.sql:51: ERROR:  permission denied for table class_shared_slide_reports
+--- EXPECT ERROR (storage: no browser upload under shared/)
+psql:rls-test.sql:53: ERROR:  new row violates row-level security policy for table "objects"
+--- EXPECT 0 (storage: shared files not readable directly; signed URLs only)
+RESET
+INSERT 0 1
+SET
+ shared_objects_visible 
+------------------------
+                      0
+(1 row)
+
+--- private deck upload under own folder still allowed
+INSERT 0 1
+INSERT 0 1
+ own_private_decks 
+-------------------
+                 1
+(1 row)
+
+RESET
+=== non-enrolled student S2
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000002
+(1 row)
+
+--- EXPECT 0 rows
+ id | title 
+----+-------
+(0 rows)
+
+--- EXPECT ERROR (cannot report)
+psql:rls-test.sql:68: ERROR:  new row violates row-level security policy for table "class_shared_slide_reports"
+--- EXPECT 0 (cannot see S1 report)
+ count 
+-------
+     0
+(1 row)
+
+--- EXPECT 0 (cannot see private decks of others)
+ count 
+-------
+     0
+(1 row)
+
+RESET
+=== admin A (university U1): sees C1 (U1) and C2 (no university)
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-0000000000a1
+(1 row)
+
+    title    
+-------------
+ Other class
+ Week 1
+(2 rows)
+
+RESET
+=== admin B (university U2): sees only C2 (no university), not C1 (U1)
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-0000000000b1
+(1 row)
+
+    title    
+-------------
+ Other class
+(1 row)
+
+RESET
+=== super admin Z: sees all
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-0000000000f1
+(1 row)
+
+    title    
+-------------
+ Other class
+ Week 1
+(2 rows)
+
+RESET
+=== anon: EXPECT ERROR (no privileges)
+SET
+ set_config 
+------------
+ 
+(1 row)
+
+psql:rls-test.sql:89: ERROR:  permission denied for table class_shared_slides
+RESET
+=== deleting a deck removes its reports (cascade); deleting the class removes decks
+DELETE 1
+ reports_left 
+--------------
+            0
+(1 row)
+
+DELETE 1
+ decks_left 
+------------
+          0
+(1 row)
+
+### idempotency with data present (one deck + one report, then the migration a third time):
+### third run exit code: 0
+decks after re-run: 1, reports after re-run: 1
+### policies on the new tables:
+class_shared_slide_reports class_shared_slide_reports_insert_enrolled INSERT
+class_shared_slide_reports class_shared_slide_reports_select_own SELECT
+class_shared_slides class_shared_slides_select SELECT
+objects lecture_slides_storage_no_client_shared_delete DELETE
+objects lecture_slides_storage_no_client_shared_insert INSERT
+objects lecture_slides_storage_no_client_shared_update UPDATE
+
+################ rls-test.sql ################
+\set ON_ERROR_STOP 0
+\echo '--- seed: class C1 (university U1), class C2; student S1 enrolled in C1, S2 not enrolled; admin A (U1), admin B (other university), super admin Z'
+INSERT INTO public.universities (id, name, email_domain) VALUES ('11111111-0000-4000-8000-000000000001', 'Uni One', 'one.test'), ('11111111-0000-4000-8000-000000000002', 'Uni Two', 'two.test') ON CONFLICT DO NOTHING;
+INSERT INTO auth.users (id, email) VALUES
+ ('00000000-0000-4000-8000-000000000001','s1@nyu.edu'),('00000000-0000-4000-8000-000000000002','s2@nyu.edu'),
+ ('00000000-0000-4000-8000-0000000000a1','a@nyu.edu'),('00000000-0000-4000-8000-0000000000b1','b@nyu.edu'),('00000000-0000-4000-8000-0000000000f1','z@nyu.edu') ON CONFLICT DO NOTHING;
+UPDATE public.profiles SET university_id = '11111111-0000-4000-8000-000000000001' WHERE id = '00000000-0000-4000-8000-0000000000a1';
+UPDATE public.profiles SET university_id = '11111111-0000-4000-8000-000000000002' WHERE id = '00000000-0000-4000-8000-0000000000b1';
+INSERT INTO public.user_roles (user_id, role) VALUES ('00000000-0000-4000-8000-0000000000a1','admin'),('00000000-0000-4000-8000-0000000000b1','admin'),('00000000-0000-4000-8000-0000000000f1','super_admin') ON CONFLICT DO NOTHING;
+INSERT INTO public.classes (id, subject, professor, code, term, university_id) VALUES
+ ('cccccccc-0000-4000-8000-000000000001','Algorithms','Prof','CS-1','Fall','11111111-0000-4000-8000-000000000001'),
+ ('cccccccc-0000-4000-8000-000000000002','Economics','Prof','EC-2','Fall',NULL) ON CONFLICT DO NOTHING;
+INSERT INTO public.enrollments (user_id, class_id) VALUES ('00000000-0000-4000-8000-000000000001','cccccccc-0000-4000-8000-000000000001') ON CONFLICT DO NOTHING;
+SELECT count(*) AS profiles FROM public.profiles;
+
+\echo '--- service role inserts a shared deck in C1'
+SET ROLE service_role;
+INSERT INTO public.class_shared_slides (id, class_id, uploaded_by, title, file_path, file_name, content_type, size_bytes, content_sha256, word_count)
+VALUES ('dddddddd-0000-4000-8000-000000000001','cccccccc-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','Week 1','shared/cccccccc-0000-4000-8000-000000000001/a.pdf','w1.pdf','application/pdf',1000, repeat('a',64), 120);
+\echo '--- EXPECT ERROR (unique class_id+sha256): same hash again in C1'
+INSERT INTO public.class_shared_slides (class_id, title, file_path, file_name, content_type, size_bytes, content_sha256)
+VALUES ('cccccccc-0000-4000-8000-000000000001','Dup','shared/cccccccc-0000-4000-8000-000000000001/b.pdf','b.pdf','application/pdf',1000, repeat('a',64));
+\echo '--- same hash in another class is fine (no cross-class check)'
+INSERT INTO public.class_shared_slides (id, class_id, title, file_path, file_name, content_type, size_bytes, content_sha256)
+VALUES ('dddddddd-0000-4000-8000-000000000002','cccccccc-0000-4000-8000-000000000002','Other class','shared/cccccccc-0000-4000-8000-000000000002/c.pdf','c.pdf','application/pdf',1000, repeat('a',64));
+\echo '--- EXPECT ERROR (path must be under shared/<class_id>/)'
+INSERT INTO public.class_shared_slides (class_id, title, file_path, file_name, content_type, size_bytes, content_sha256)
+VALUES ('cccccccc-0000-4000-8000-000000000001','Bad path','00000000-0000-4000-8000-000000000001/x.pdf','x.pdf','application/pdf',1000, repeat('b',64));
+\echo '--- EXPECT ERROR (size over 50 MB)'
+INSERT INTO public.class_shared_slides (class_id, title, file_path, file_name, content_type, size_bytes, content_sha256)
+VALUES ('cccccccc-0000-4000-8000-000000000001','Big','shared/cccccccc-0000-4000-8000-000000000001/big.pdf','x.pdf','application/pdf',52428801, repeat('c',64));
+RESET ROLE;
+
+\echo '=== enrolled student S1'
+SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false), set_config('request.jwt.claim.role','authenticated',false);
+SELECT id, title, uploader_is_admin FROM public.class_shared_slides ORDER BY title;
+\echo '--- EXPECT ERROR (uploaded_by is not readable by browsers)'
+SELECT uploaded_by FROM public.class_shared_slides;
+\echo '--- EXPECT ERROR (no direct insert)'
+INSERT INTO public.class_shared_slides (class_id, title, file_path, file_name, content_type, size_bytes, content_sha256) VALUES ('cccccccc-0000-4000-8000-000000000001','Mine','shared/cccccccc-0000-4000-8000-000000000001/m.pdf','m.pdf','application/pdf',10, repeat('d',64));
+\echo '--- EXPECT 0 rows deleted / error (no direct delete)'
+DELETE FROM public.class_shared_slides WHERE id = 'dddddddd-0000-4000-8000-000000000001';
+\echo '--- report own-class deck: OK'
+INSERT INTO public.class_shared_slide_reports (slide_id, class_id, reason, details) VALUES ('dddddddd-0000-4000-8000-000000000001','cccccccc-0000-4000-8000-000000000001','copyright','Not ours');
+SELECT reason, status FROM public.class_shared_slide_reports;
+\echo '--- EXPECT ERROR (report twice)'
+INSERT INTO public.class_shared_slide_reports (slide_id, class_id, reason) VALUES ('dddddddd-0000-4000-8000-000000000001','cccccccc-0000-4000-8000-000000000001','inappropriate');
+\echo '--- EXPECT ERROR (report a deck of a class S1 is not in)'
+INSERT INTO public.class_shared_slide_reports (slide_id, class_id, reason) VALUES ('dddddddd-0000-4000-8000-000000000002','cccccccc-0000-4000-8000-000000000002','wrong_class');
+\echo '--- EXPECT ERROR (status cannot be set by browsers)'
+INSERT INTO public.class_shared_slide_reports (slide_id, class_id, reason, status) VALUES ('dddddddd-0000-4000-8000-000000000001','cccccccc-0000-4000-8000-000000000001','inappropriate','dismissed');
+\echo '--- EXPECT ERROR (storage: no browser upload under shared/)'
+INSERT INTO storage.objects (bucket_id, name) VALUES ('lecture-slides','shared/cccccccc-0000-4000-8000-000000000001/evil.pdf');
+\echo '--- EXPECT 0 (storage: shared files not readable directly; signed URLs only)'
+RESET ROLE; INSERT INTO storage.objects (bucket_id, name) VALUES ('lecture-slides','shared/cccccccc-0000-4000-8000-000000000001/a.pdf');
+SET ROLE authenticated; SELECT count(*) AS shared_objects_visible FROM storage.objects WHERE name LIKE 'shared/%';
+\echo '--- private deck upload under own folder still allowed'
+INSERT INTO storage.objects (bucket_id, name) VALUES ('lecture-slides','00000000-0000-4000-8000-000000000001/cccccccc-0000-4000-8000-000000000001/p.pdf');
+INSERT INTO public.lecture_slides (class_id, user_id, file_name, file_path, content_type) VALUES ('cccccccc-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','p.pdf','00000000-0000-4000-8000-000000000001/cccccccc-0000-4000-8000-000000000001/p.pdf','application/pdf');
+SELECT count(*) AS own_private_decks FROM public.lecture_slides;
+RESET ROLE;
+
+\echo '=== non-enrolled student S2'
+SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+\echo '--- EXPECT 0 rows'
+SELECT id, title FROM public.class_shared_slides;
+\echo '--- EXPECT ERROR (cannot report)'
+INSERT INTO public.class_shared_slide_reports (slide_id, class_id, reason) VALUES ('dddddddd-0000-4000-8000-000000000001','cccccccc-0000-4000-8000-000000000001','copyright');
+\echo '--- EXPECT 0 (cannot see S1 report)'
+SELECT count(*) FROM public.class_shared_slide_reports;
+\echo '--- EXPECT 0 (cannot see private decks of others)'
+SELECT count(*) FROM public.lecture_slides;
+RESET ROLE;
+
+\echo '=== admin A (university U1): sees C1 (U1) and C2 (no university)'
+SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-0000000000a1',false);
+SELECT title FROM public.class_shared_slides ORDER BY title;
+RESET ROLE;
+\echo '=== admin B (university U2): sees only C2 (no university), not C1 (U1)'
+SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-0000000000b1',false);
+SELECT title FROM public.class_shared_slides ORDER BY title;
+RESET ROLE;
+\echo '=== super admin Z: sees all'
+SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-0000000000f1',false);
+SELECT title FROM public.class_shared_slides ORDER BY title;
+RESET ROLE;
+\echo '=== anon: EXPECT ERROR (no privileges)'
+SET ROLE anon; SELECT set_config('request.jwt.claim.sub','',false);
+SELECT title FROM public.class_shared_slides;
+RESET ROLE;
+
+\echo '=== deleting a deck removes its reports (cascade); deleting the class removes decks'
+DELETE FROM public.class_shared_slides WHERE id = 'dddddddd-0000-4000-8000-000000000001';
+SELECT count(*) AS reports_left FROM public.class_shared_slide_reports;
+DELETE FROM public.classes WHERE id = 'cccccccc-0000-4000-8000-000000000002';
+SELECT count(*) AS decks_left FROM public.class_shared_slides;

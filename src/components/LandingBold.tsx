@@ -1,76 +1,79 @@
+import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, AudioLines, FileDown, GraduationCap, PenLine } from "lucide-react";
-import { INK, INK_PANEL, SOFT_GREY, VIOLET, VIOLET_TEXT, grotesk } from "@/lib/bold-theme";
+import { ArrowDown, ArrowRight, ChevronDown, GraduationCap } from "lucide-react";
+import { INK_PANEL, VIOLET, grotesk } from "@/lib/bold-theme";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { FREE_SUMMARIES_PER_WEEK } from "@/lib/plan-usage";
+import {
+  ClassPagePreview,
+  HeroNextLecture,
+  LandingVisualStyles,
+  OfflineVisual,
+  PrivateVisual,
+  RemindersVisual,
+  SetupVisual,
+  SlidesVisual,
+  SummaryVisual,
+  TranscribeVisual,
+} from "@/components/landing/LandingVisuals";
 
 /**
  * The public landing page (signed-out visitors): bold and modern. High contrast, big tight
- * headings, rounded white blocks on soft grey, electric violet for actions. It has its own
- * palette (src/theme.css) with light and dark values.
+ * headings, rounded blocks on soft grey, electric violet for actions, lime accents. All
+ * colours come from the bold theme tokens (src/theme.css), so the page follows Light / Dark.
+ * Copy describes what the app does today; the pictures are inline CSS/SVG (no data).
  */
 
-const steps = [
-  {
-    title: "Pick your class",
-    body: "Join the subject you're sitting in, with the professor and class code attached.",
-  },
-  {
-    title: "Take notes your way",
-    body: "Type, write with a pen next to the slides, or record the lecture. Your notes are private to you.",
-  },
-  {
-    title: "Get your summary",
-    body: "One click turns what you wrote into a clear, organised summary for revision.",
-  },
-  {
-    title: "Review anytime",
-    body: "Notes, summaries, handwriting, transcripts and slides stay together, class by class.",
-  },
-];
-
-const features = [
-  {
-    icon: PenLine,
-    title: "Handwriting next to the slides",
-    body: "Write on each slide or in a notebook with an Apple Pencil or stylus, and turn it into text.",
-  },
-  {
-    icon: AudioLines,
-    title: "Lecture transcripts, fixed from the audio",
-    body: "Record the lecture. After you save, LectureLoop listens again and corrects the transcript by topic.",
-  },
-  {
-    icon: FileDown,
-    title: "Export to Word or PDF",
-    body: "Download your notes, summary, handwriting or a transcript whenever you need them.",
-  },
-];
+const container = "mx-auto w-full max-w-[100rem] px-4 sm:px-6 lg:px-10 xl:px-16";
 
 const pill =
-  "inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2";
+  "inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-[0.95rem] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2";
+
+const sectionTitle =
+  "text-[2.1rem] font-bold leading-[1.02] tracking-[-0.03em] text-balance text-bold-ink sm:text-5xl";
+
+const eyebrow =
+  "inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-bold-violet-text";
+
+/* ------------------------------------------------------------------ header */
 
 export function LandingHeader() {
   return (
     <header data-public-home style={{ backgroundColor: INK_PANEL }} className="text-white">
-      <div className="mx-auto flex w-full max-w-[100rem] items-center justify-between gap-2 px-4 py-4 sm:gap-4 sm:px-6 lg:px-10 xl:px-16">
-        <Link to="/" className="flex items-center gap-2.5" aria-label="LectureLoop home">
-          <GraduationCap
-            className="h-5 w-5 shrink-0"
-            style={{ color: "#fff" }}
-            aria-hidden="true"
-          />
-          <span className="text-xl font-bold tracking-tight" style={grotesk}>
+      <div className={`${container} flex items-center justify-between gap-2 py-4 sm:gap-4`}>
+        <Link
+          to="/"
+          className="flex shrink-0 items-center gap-2"
+          aria-label="LectureLoop beta, home"
+        >
+          <GraduationCap className="h-5 w-5 shrink-0 text-white" aria-hidden="true" />
+          <span className="text-xl font-bold tracking-tight" style={grotesk} aria-hidden="true">
             LectureLoop
           </span>
-        </Link>
-        <nav className="flex items-center gap-1 sm:gap-3">
-          <ThemeToggle className="h-8 w-8 sm:h-9 sm:w-9 text-white/85 hover:bg-white/10 hover:text-white focus-visible:outline-white" />
-          <a
-            href="#how"
-            className="hidden rounded-full px-4 py-2 text-sm font-medium text-white/70 hover:text-white sm:inline-flex"
+          {/* Beta tag (the signed-in header has its own shared one). */}
+          <span
+            className="rounded-full bg-[#d6ff5c] px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none tracking-[0.08em] text-[#0d0d12]"
+            data-testid="landing-beta-tag"
+            aria-hidden="true"
           >
-            How it works
-          </a>
+            Beta
+          </span>
+        </Link>
+        <nav className="flex items-center gap-1 sm:gap-2" aria-label="Main">
+          {[
+            ["#features", "Features"],
+            ["#how", "How it works"],
+            ["#faq", "FAQ"],
+          ].map(([href, label]) => (
+            <a
+              key={href}
+              href={href}
+              className="hidden rounded-full px-3 py-2 text-sm font-medium text-white/70 hover:text-white focus-visible:outline-2 focus-visible:outline-white lg:inline-flex"
+            >
+              {label}
+            </a>
+          ))}
+          <ThemeToggle className="h-8 w-8 text-white/85 hover:bg-white/10 hover:text-white focus-visible:outline-white sm:h-9 sm:w-9" />
           <Link
             to="/auth"
             className="whitespace-nowrap rounded-full px-2 py-2 text-sm font-semibold text-white/85 hover:text-white sm:px-4"
@@ -79,7 +82,7 @@ export function LandingHeader() {
           </Link>
           <Link
             to="/auth"
-            className="inline-flex items-center whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-5"
+            className="hidden items-center whitespace-nowrap rounded-full px-5 py-2 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 sm:inline-flex"
             style={{ backgroundColor: VIOLET, outlineColor: VIOLET }}
           >
             Get started
@@ -90,193 +93,382 @@ export function LandingHeader() {
   );
 }
 
+/* -------------------------------------------------------------------- data */
+
+type Feature = {
+  id: string;
+  title: string;
+  body: string;
+  visual: ReactNode;
+  dark?: boolean;
+  span: string;
+};
+
+const features: Feature[] = [
+  {
+    id: "setup",
+    title: "Set up your semester in a minute",
+    body: "Search NYU classes by school and program, or import your Albert class calendar (.ics) to add every class with its times at once.",
+    visual: <SetupVisual />,
+    span: "lg:col-span-3",
+  },
+  {
+    id: "slides",
+    title: "Notes right next to the slides",
+    body: "Open the lecture's PDF or PowerPoint and type beside it, or write on the slides with Apple Pencil, with a highlighter and a laser pointer.",
+    visual: <SlidesVisual />,
+    dark: true,
+    span: "lg:col-span-3",
+  },
+  {
+    id: "summary",
+    title: "AI summaries of your notes",
+    body: "One click turns what you wrote into a clear, organised summary for revision. Export notes or summary to Word or PDF.",
+    visual: <SummaryVisual />,
+    span: "lg:col-span-2",
+  },
+  {
+    id: "transcribe",
+    title: "Record and transcribe lectures",
+    body: "Live level bars show the mic is picking up the room. Save the audio and LectureLoop can improve the transcript from the recording.",
+    visual: <TranscribeVisual />,
+    span: "lg:col-span-2",
+  },
+  {
+    id: "reminders",
+    title: "Never miss a class",
+    body: "A countdown to your next lecture, a flip-clock class timer, and reminders 15 and 5 minutes before each class.",
+    visual: <RemindersVisual />,
+    dark: true,
+    span: "lg:col-span-2",
+  },
+  {
+    id: "offline",
+    title: "Works offline",
+    body: "Notes, handwriting and slides you've opened save on your device and sync when you're back online.",
+    visual: <OfflineVisual />,
+    span: "lg:col-span-3",
+  },
+  {
+    id: "private",
+    title: "Private by default",
+    body: "Your notes, handwriting, transcripts and summaries are only yours. Other students can't see them, and there's no shared class summary.",
+    visual: <PrivateVisual />,
+    dark: true,
+    span: "lg:col-span-3",
+  },
+];
+
+const steps = [
+  {
+    title: "Sign up with your NYU email",
+    body: "Use your @nyu.edu or @stern.nyu.edu address and confirm it from your inbox.",
+  },
+  {
+    title: "Add your classes",
+    body: "Pick your school and search NYU classes, or import your Albert calendar. Choose your section to get class times.",
+  },
+  {
+    title: "Take notes in class",
+    body: "Type, handwrite on the slides or in a notebook, or record the lecture and get a transcript.",
+  },
+  {
+    title: "Summarize and review",
+    body: "Get an AI summary of your notes, then review or export everything, class by class.",
+  },
+];
+
+const faqs: { q: string; a: ReactNode }[] = [
+  {
+    q: "Is LectureLoop free?",
+    a: (
+      <>
+        Yes. The Free plan includes notes, handwriting, slides and transcription for every class,
+        plus {FREE_SUMMARIES_PER_WEEK} AI note summaries a week (the count resets every Monday).
+        Pro, at $4.99 a month, adds unlimited summaries (up to 20 a day). See{" "}
+        <Link
+          to="/plans"
+          className="font-semibold text-bold-violet-text underline-offset-4 hover:underline"
+        >
+          Plans
+        </Link>
+        .
+      </>
+    ),
+  },
+  {
+    q: "Is it only for NYU students?",
+    a: "For now, yes. You sign up with an @nyu.edu or @stern.nyu.edu email, and class search and Albert import use NYU's class listings.",
+  },
+  {
+    q: "Does it work on iPad with Apple Pencil?",
+    a: "Yes. LectureLoop runs in the browser on iPad, laptop and phone. On iPad you can write on the slides or in a notebook with Apple Pencil and turn your handwriting into text.",
+  },
+  {
+    q: "Which slides can I use?",
+    a: "Add the lecture slides as a PDF or a PowerPoint (.pptx) file. They stay with the class, next to your notes.",
+  },
+  {
+    q: "What happens without internet?",
+    a: "Your notes, handwriting and slides you've already opened are saved on your device, and changes sync when you're back online. AI features like summaries and handwriting-to-text need a connection.",
+  },
+  {
+    q: "Who can see my notes?",
+    a: (
+      <>
+        Only you. Notes, handwriting, transcripts and summaries are private to your account, and you
+        can delete them at any time. Read the{" "}
+        <Link
+          to="/privacy"
+          className="font-semibold text-bold-violet-text underline-offset-4 hover:underline"
+        >
+          privacy policy
+        </Link>
+        .
+      </>
+    ),
+  },
+];
+
+/* --------------------------------------------------------------------- page */
+
 export function LandingMain() {
   return (
-    <main data-public-home className="flex-1" style={{ backgroundColor: SOFT_GREY, color: INK }}>
+    <main data-public-home className="flex-1 overflow-x-clip bg-bold-page text-bold-ink">
+      <LandingVisualStyles />
+
       {/* Hero */}
-      <section className="mx-auto grid w-full max-w-[100rem] items-center gap-12 px-4 pb-20 pt-14 sm:px-6 sm:pt-20 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:px-10 xl:px-16">
+      <section
+        className={`${container} grid items-center gap-12 pb-16 pt-12 sm:pt-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-16 lg:pb-24`}
+        aria-labelledby="hero-title"
+      >
         <div className="min-w-0">
-          <span className="inline-flex items-center gap-2 rounded-full bg-bold-block px-3 py-1.5 text-xs font-semibold shadow-sm">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: VIOLET }} />
+          <span className="inline-flex items-center gap-2 rounded-full bg-bold-block px-3 py-1.5 text-xs font-semibold text-bold-ink shadow-sm">
+            <span className="h-2 w-2 rounded-full bg-[#d6ff5c] ring-2 ring-[#6d4aff]" />
             For NYU students
           </span>
           <h1
-            className="mt-6 text-bold-ink text-[2.75rem] font-bold leading-[0.98] tracking-[-0.035em] text-balance sm:text-7xl xl:text-[5.5rem]"
+            id="hero-title"
+            className="mt-6 text-[2.6rem] font-bold leading-[0.98] tracking-[-0.04em] text-balance text-bold-ink sm:text-6xl xl:text-[5.25rem]"
             style={grotesk}
           >
-            Your notes, <span style={{ color: VIOLET_TEXT }}>summarized</span> for you.
+            Your own notes for every NYU class,{" "}
+            <span className="text-bold-violet-text">next to the slides</span>,{" "}
+            <span className="relative whitespace-nowrap">
+              <span className="relative z-10">summarized by AI.</span>
+              <span
+                className="absolute inset-x-0 bottom-[0.08em] -z-0 h-[0.28em] rounded-sm bg-[#d6ff5c] opacity-80 dark:bg-[#6d4aff] dark:opacity-70"
+                aria-hidden="true"
+              />
+            </span>
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-bold-text">
-            Take your own notes in class, typed or handwritten next to the lecture slides. Then get
-            a clear AI summary of everything you wrote, ready for revision.
+            Type or handwrite with Apple Pencil on the lecture slides, record and transcribe the
+            lecture, and get a clear AI summary of what <em>you</em> wrote. Private to you, ready
+            for revision.
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
             <Link
               to="/auth"
-              className={`${pill} text-white shadow-[0_10px_30px_-10px_rgba(109,74,255,0.8)] hover:brightness-110`}
+              className={`${pill} text-white shadow-[0_12px_30px_-12px_rgba(109,74,255,0.85)] hover:brightness-110`}
               style={{ backgroundColor: VIOLET, outlineColor: VIOLET }}
             >
-              Start taking notes <ArrowRight className="h-4 w-4" />
+              Get started free <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <a
-              href="#how"
-              className={`${pill} border-2 bg-bold-block hover:bg-bold-hover`}
-              style={{ borderColor: INK, outlineColor: INK }}
+              href="#tour"
+              className={`${pill} border-2 border-bold-ink bg-bold-block text-bold-ink outline-bold-ink hover:bg-bold-hover`}
             >
-              See how it works
+              Take a look <ArrowDown className="h-4 w-4" aria-hidden="true" />
             </a>
           </div>
           <p className="mt-5 text-sm font-medium text-bold-muted">
-            Free to start · sign in with your NYU email
+            Sign in with your NYU email · {FREE_SUMMARIES_PER_WEEK} free AI summaries a week · no
+            card needed
           </p>
         </div>
 
-        <ProductPreview />
+        <HeroNextLecture />
+      </section>
+
+      {/* Product tour */}
+      <section
+        id="tour"
+        className={`${container} scroll-mt-6 pb-20 lg:pb-28`}
+        aria-labelledby="tour-title"
+      >
+        <div className="mb-8 flex flex-col gap-3 sm:mb-10 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <p className={eyebrow}>A look inside</p>
+            <h2 id="tour-title" className={`${sectionTitle} mt-3`} style={grotesk}>
+              One page for each class.
+            </h2>
+          </div>
+          <p className="max-w-md text-base leading-relaxed text-bold-text">
+            Slides on one side, your notes on the other, a class timer on top and your AI summary
+            underneath. Here's what a class looks like.
+          </p>
+        </div>
+        <ClassPagePreview />
+      </section>
+
+      {/* Features */}
+      <section
+        id="features"
+        className={`${container} scroll-mt-6 pb-20 lg:pb-28`}
+        aria-labelledby="features-title"
+      >
+        <p className={eyebrow}>Features</p>
+        <h2 id="features-title" className={`${sectionTitle} mt-3 max-w-3xl`} style={grotesk}>
+          Everything from class, in one place.
+        </h2>
+        <ul className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-6">
+          {features.map((f, i) => (
+            <li
+              key={f.id}
+              className={`flex flex-col justify-between gap-6 rounded-[1.5rem] p-6 sm:p-7 ${f.span} ${
+                f.span === "lg:col-span-3"
+                  ? "xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] xl:items-center xl:gap-8"
+                  : ""
+              } ${
+                f.dark
+                  ? "bg-bold-panel text-white dark:bg-[#221e33] dark:ring-1 dark:ring-white/10"
+                  : "bg-bold-block"
+              } ${i === features.length - 1 && features.length % 2 === 1 ? "md:col-span-2" : ""}`}
+              data-testid={`landing-feature-${f.id}`}
+            >
+              <div>
+                <span
+                  className={`text-xs font-bold tabular-nums ${f.dark ? "text-[#d6ff5c]" : "text-bold-violet-text"}`}
+                  style={grotesk}
+                  aria-hidden="true"
+                >
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <h3
+                  className={`mt-2 text-xl font-bold tracking-tight sm:text-[1.4rem] ${f.dark ? "text-white" : "text-bold-ink"}`}
+                  style={grotesk}
+                >
+                  {f.title}
+                </h3>
+                <p
+                  className={`mt-2 text-[0.95rem] leading-relaxed ${f.dark ? "text-white/75" : "text-bold-text"}`}
+                >
+                  {f.body}
+                </p>
+              </div>
+              <div className="min-w-0">{f.visual}</div>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* How it works */}
       <section
         id="how"
-        className="mx-auto w-full max-w-[100rem] scroll-mt-6 px-4 pb-20 sm:px-6 lg:px-10 xl:px-16"
+        className={`${container} scroll-mt-6 pb-20 lg:pb-28`}
+        aria-labelledby="how-title"
       >
-        <h2
-          className="text-4xl font-bold tracking-[-0.03em] text-balance text-bold-ink sm:text-5xl"
-          style={grotesk}
-        >
-          How it works
-        </h2>
-        <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {steps.map((step, i) => (
-            <li
-              key={step.title}
-              className="flex flex-col gap-3 rounded-[1.25rem] bg-bold-block p-6"
-            >
-              <span
-                className="grid h-9 w-9 place-items-center rounded-full bg-bold-ink text-sm font-bold text-bold-on-ink"
-                style={grotesk}
-              >
-                {i + 1}
-              </span>
-              <h3 className="text-xl font-bold tracking-tight text-bold-ink" style={grotesk}>
-                {step.title}
-              </h3>
-              <p className="text-[0.95rem] leading-relaxed text-bold-text">{step.body}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {/* Features */}
-      <section className="mx-auto w-full max-w-[100rem] px-4 pb-20 sm:px-6 lg:px-10 xl:px-16">
-        <div
-          className="grid gap-10 rounded-[1.75rem] p-8 text-white sm:p-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]"
-          style={{ backgroundColor: INK_PANEL }}
-        >
-          <h2
-            className="text-4xl font-bold leading-[1.02] tracking-[-0.03em] text-balance text-white sm:text-5xl"
-            style={grotesk}
-          >
-            Everything from class, in one place.
+        <div className="rounded-[1.75rem] bg-bold-block p-6 sm:p-10 xl:p-14">
+          <p className={eyebrow}>How it works</p>
+          <h2 id="how-title" className={`${sectionTitle} mt-3`} style={grotesk}>
+            From sign-up to summary in four steps.
           </h2>
-          <ul className="grid gap-6 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-            {features.map((f) => (
-              <li key={f.title} className="flex flex-col gap-3">
-                <span
-                  className="grid h-10 w-10 place-items-center rounded-xl"
-                  style={{ backgroundColor: VIOLET }}
-                >
-                  <f.icon className="h-5 w-5" />
+          <ol className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+            {steps.map((step, i) => (
+              <li key={step.title} className="relative flex flex-col gap-3">
+                <span className="flex items-center gap-3" aria-hidden="true">
+                  <span
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-bold-ink text-sm font-bold text-bold-on-ink"
+                    style={grotesk}
+                  >
+                    {i + 1}
+                  </span>
+                  {i < steps.length - 1 && (
+                    <span className="hidden h-px flex-1 bg-bold-input-line lg:block" />
+                  )}
                 </span>
-                <h3 className="text-lg font-bold tracking-tight text-white" style={grotesk}>
-                  {f.title}
+                <h3 className="text-lg font-bold tracking-tight text-bold-ink" style={grotesk}>
+                  {step.title}
                 </h3>
-                <p className="text-sm leading-relaxed text-white/70">{f.body}</p>
+                <p className="text-[0.95rem] leading-relaxed text-bold-text">{step.body}</p>
               </li>
             ))}
-          </ul>
+          </ol>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section
+        id="faq"
+        className={`${container} scroll-mt-6 grid gap-8 pb-20 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16 lg:pb-28`}
+        aria-labelledby="faq-title"
+      >
+        <div>
+          <p className={eyebrow}>FAQ</p>
+          <h2 id="faq-title" className={`${sectionTitle} mt-3`} style={grotesk}>
+            Questions, answered.
+          </h2>
+          <p className="mt-4 max-w-sm text-base leading-relaxed text-bold-text">
+            Something else?{" "}
+            <Link
+              to="/contact"
+              className="font-semibold text-bold-violet-text underline-offset-4 hover:underline"
+            >
+              Get in touch
+            </Link>
+            .
+          </p>
+        </div>
+        <div className="divide-y divide-bold-input-line rounded-[1.5rem] bg-bold-block px-5 sm:px-7">
+          {faqs.map((f, i) => (
+            <details key={f.q} className="group py-1" data-testid="landing-faq" open={i === 0}>
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-lg py-4 text-left text-base font-semibold text-bold-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6d4aff] sm:text-lg [&::-webkit-details-marker]:hidden">
+                <h3 style={grotesk} className="font-bold tracking-tight">
+                  {f.q}
+                </h3>
+                <ChevronDown
+                  className="h-5 w-5 shrink-0 text-bold-muted transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
+              </summary>
+              <p className="pb-5 pr-8 text-[0.95rem] leading-relaxed text-bold-text">{f.a}</p>
+            </details>
+          ))}
         </div>
       </section>
 
       {/* Final call to action */}
-      <section className="mx-auto w-full max-w-[100rem] px-4 pb-24 sm:px-6 lg:px-10 xl:px-16">
+      <section className={`${container} pb-24`} aria-labelledby="cta-title">
         <div
-          className="flex flex-col items-start justify-between gap-6 rounded-[1.75rem] p-8 text-white sm:flex-row sm:items-center sm:p-12"
+          className="relative flex flex-col items-start justify-between gap-6 overflow-hidden rounded-[1.75rem] p-8 text-white sm:flex-row sm:items-center sm:p-12"
           style={{ backgroundColor: VIOLET }}
         >
-          <div className="min-w-0">
+          <span
+            className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-[#d6ff5c] opacity-20 blur-2xl"
+            aria-hidden="true"
+          />
+          <div className="relative min-w-0">
             <h2
+              id="cta-title"
               className="text-3xl font-bold tracking-[-0.03em] text-balance text-white sm:text-4xl"
               style={grotesk}
             >
               Your next lecture, sorted.
             </h2>
-            <p className="mt-2 text-white/80">
-              Free includes 3 AI summaries a week. No card needed.
+            <p className="mt-2 text-white/85">
+              Free with {FREE_SUMMARIES_PER_WEEK} AI summaries a week. Sign in with your NYU email.
             </p>
           </div>
           <Link
             to="/auth"
-            className={`${pill} shrink-0 bg-white text-[#0d0d12] hover:bg-[#ececea]`}
+            className={`${pill} relative shrink-0 bg-white text-[#0d0d12] hover:bg-[#ececea]`}
             style={{ outlineColor: "#fff" }}
           >
-            Create your account <ArrowRight className="h-4 w-4" />
+            Get started free <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
       </section>
     </main>
-  );
-}
-
-/** A small, static picture of the class workspace (decorative). */
-function ProductPreview() {
-  return (
-    <div className="min-w-0" aria-hidden="true">
-      <div className="rounded-[1.5rem] bg-bold-block p-5 shadow-[0_30px_80px_-40px_rgba(13,13,18,0.45)] sm:p-6">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-bold-muted">CS-221 · Fall 2026</p>
-            <p className="truncate text-2xl font-bold tracking-tight" style={grotesk}>
-              Data Structures
-            </p>
-          </div>
-          <span
-            className="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white"
-            style={{ backgroundColor: VIOLET }}
-          >
-            Summarize
-          </span>
-        </div>
-        <div className="mt-4 flex gap-1.5 text-xs font-semibold">
-          <span className="rounded-full px-3 py-1.5 text-bold-subtle">Type</span>
-          <span className="rounded-full px-3 py-1.5 text-bold-subtle">Handwrite</span>
-          <span className="rounded-full bg-bold-ink px-3 py-1.5 text-bold-on-ink">Transcribe</span>
-        </div>
-        <div className="mt-4 rounded-2xl bg-bold-page p-4">
-          <p className="text-sm font-semibold">
-            Lecture 9: Quicksort
-            <span className="ml-2 rounded-full bg-[#d6ff5c] px-2 py-0.5 text-[11px] font-bold text-[#0d0d12]">
-              Improved
-            </span>
-          </p>
-          <p className="mt-0.5 text-xs text-bold-muted">42 min · 6,120 words</p>
-          <p className="mt-3 text-base font-bold" style={grotesk}>
-            Choosing a pivot
-          </p>
-          <p className="mt-1 text-sm leading-relaxed text-bold-body">
-            A bad pivot, like the smallest value every time, makes quicksort run in quadratic time,
-            so we usually take the median of three.
-          </p>
-        </div>
-      </div>
-      <div
-        className="relative -mt-4 ml-auto mr-4 w-64 max-w-[85%] rounded-2xl p-4 text-white shadow-xl sm:mr-8"
-        style={{ backgroundColor: INK_PANEL }}
-      >
-        <p className="text-xs font-semibold text-white/60">AI summary</p>
-        <p className="mt-1 text-sm leading-snug">
-          Quicksort averages O(n log n). Pivot choice decides the worst case.
-        </p>
-      </div>
-    </div>
   );
 }

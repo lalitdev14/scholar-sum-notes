@@ -11,22 +11,33 @@ export const Route = createFileRoute("/")({
   staticData: { sitemap: true },
   head: () => ({
     meta: [
-      { title: "LectureLoop — Your class notes, summarized by AI" },
+      { title: "LectureLoop — Your NYU class notes, next to the slides, summarized by AI" },
       {
         name: "description",
         content:
-          "Take your own notes for every class — typed or handwritten, next to the lecture slides — and get a comprehensive AI summary of what you wrote.",
+          "Personal class notes for NYU students: type or handwrite with Apple Pencil next to your lecture slides, record and transcribe lectures, and get AI summaries of your own notes. Free to start.",
       },
       {
         property: "og:title",
-        content: "LectureLoop — Your class notes, summarized by AI",
+        content: "LectureLoop — Your NYU class notes, summarized by AI",
       },
       {
         property: "og:description",
-        content: "Your own class notes and a comprehensive AI summary of them.",
+        content:
+          "Your own notes for every NYU class, next to the slides: handwriting, transcripts, class reminders and AI summaries. Works offline, private to you.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:site_name", content: "LectureLoop" },
       { name: "twitter:card", content: "summary" },
+      {
+        name: "twitter:title",
+        content: "LectureLoop — Your NYU class notes, summarized by AI",
+      },
+      {
+        name: "twitter:description",
+        content:
+          "Notes next to the slides, lecture transcripts and AI summaries of your own notes, for NYU students.",
+      },
     ],
   }),
   component: Landing,

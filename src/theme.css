@@ -108,3 +108,43 @@
     color: var(--foreground);
   }
 }
+
+/*
+ * Admin portal (/admin): the shadcn tokens take the bold palette, so the portal's buttons,
+ * badges, cards, inputs and dialogs match the sign-in and landing pages in both themes.
+ * The class is set on <html> while the portal is open (dialogs render in a portal on <body>).
+ * `html.` raises specificity above the :root / .dark token blocks in styles.css.
+ */
+html.admin-portal {
+  --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --background: var(--bold-page);
+  --foreground: var(--bold-ink);
+  --card: var(--bold-block);
+  --card-foreground: var(--bold-ink);
+  --popover: var(--bold-block);
+  --popover-foreground: var(--bold-ink);
+  --primary: var(--bold-violet);
+  --primary-foreground: #ffffff;
+  --secondary: var(--bold-hover);
+  --secondary-foreground: var(--bold-ink);
+  --muted: var(--bold-hover);
+  --muted-foreground: var(--bold-muted);
+  --accent: var(--bold-hover);
+  --accent-foreground: var(--bold-ink);
+  --border: var(--bold-input-line);
+  --input: var(--bold-input-line);
+  --ring: var(--bold-violet);
+  --shadow-paper: 0 30px 80px -45px rgba(13, 13, 18, 0.35);
+  --radius: 0.75rem;
+}
+html.admin-portal body {
+  background: var(--bold-page);
+}
+html.admin-portal :is(h1, h2, h3) {
+  color: var(--bold-ink);
+  letter-spacing: -0.03em;
+}
+/* Violet as text needs the lighter shade on dark backgrounds. */
+html.admin-portal .text-primary {
+  color: var(--bold-violet-text);
+}

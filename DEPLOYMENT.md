@@ -90,7 +90,10 @@ Copy them from `.env.example`. Set each one for **Production, Preview and Develo
 | `SUPABASE_URL` | server functions |
 | `SUPABASE_PUBLISHABLE_KEY` | server functions (auth middleware) |
 | `SUPABASE_SERVICE_ROLE_KEY` | admin panel (user directory, roles, class management) |
+| `ADMIN_AUDIT_PEPPER` | admin portal: secret mixed into the IP and email hashes in the audit log and sign-in throttle (server-only, see 3e) |
 | one AI key (see below) | AI note summaries, handwriting transcription, slide overviews |
+| `TUTOR_AI_BASE_URL`, `TUTOR_AI_API_KEY`, `TUTOR_AI_MODEL` | Concept tutor chatbot LLM (optional, falls back to the AI key; see below) |
+| `TUTOR_ENABLED`, `TUTOR_DAILY_TOKENS_*`, `TUTOR_GLOBAL_DAILY_TOKENS`, … | Concept tutor cost guard (optional; safe defaults — see "Tutor token limits" below) |
 | `VITE_VAPID_PUBLIC_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `REMINDERS_CRON_SECRET` | class push reminders (optional, see 3d) |
 
 ### AI key (pluggable)
@@ -104,6 +107,69 @@ Copy them from `.env.example`. Set each one for **Production, Preview and Develo
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Google AI | `gemini-3.8-flash` |
 
 Override the model anywhere with `AI_TEXT_MODEL`.
+
+### Concept tutor LLM (optional)
+
+The **Concept tutor** chatbot (class page and dashboard → "Ask the tutor") talks to any
+OpenAI-compatible chat endpoint (`/chat/completions` with streaming). Server-only — never `VITE_`:
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `TUTOR_AI_BASE_URL` | base URL of the endpoint, e.g. `https://api.example.com/v1` | — (use the AI key above) |
+| `TUTOR_AI_API_KEY` | its key, sent as `Authorization: Bearer …` (optional for keyless endpoints) | — |
+| `TUTOR_AI_MODEL` | model id | `gpt-4o-mini` (or the main provider's model) |
+
+Without `TUTOR_AI_BASE_URL` the tutor falls back to the AI key above (`TUTOR_AI_MODEL` still
+overrides the model). With nothing configured the panel says "The tutor isn't set up yet".
+Daily limits (Free 20, Pro 200 messages, UTC) are counted in `ai_usage` (feature `tutor`) by the
+server with `SUPABASE_SERVICE_ROLE_KEY`, which must be set. Redeploy after changing these.
+
+#### Tutor token limits (cost guard)
+
+The tutor bounds LLM spending per answer, per student per day and site-wide per day. Every
+limit is a server env var (no `VITE_`); leave a variable unset for its default. Invalid values
+(empty, text, `0`, negative, decimals) are ignored and the default is used, so a typo can't
+remove a limit. Redeploy after changing them.
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `TUTOR_ENABLED` | kill switch: `false` (or `0` / `off` / `no`) turns the tutor off — the panel says "The tutor is turned off" and the API returns 503 without calling the model | on |
+| `TUTOR_MAX_OUTPUT_TOKENS_SIMPLE` | output cap per answer, Simple level | `450` |
+| `TUTOR_MAX_OUTPUT_TOKENS_STANDARD` | output cap per answer, Standard level | `800` |
+| `TUTOR_MAX_OUTPUT_TOKENS_DEEP` | output cap per answer, In depth level | `1300` |
+| `TUTOR_HISTORY_MAX_MESSAGES` | earlier messages sent with each question (max 12) | `8` |
+| `TUTOR_HISTORY_MAX_CHARS` | total characters of those messages | `6000` |
+| `TUTOR_HISTORY_ANSWER_MAX_CHARS` | each earlier tutor answer is shortened to this | `1500` |
+| `TUTOR_NOTES_MAX_CHARS` | "Use my notes" excerpt | `4000` |
+| `TUTOR_DAILY_TOKENS_FREE` | tokens per Free student per day (UTC) | `40000` |
+| `TUTOR_DAILY_TOKENS_PRO` | tokens per Pro student per day (UTC) | `300000` |
+| `TUTOR_MIN_TOKENS_LEFT` | a question is refused when fewer tokens than this are left today | `500` |
+| `TUTOR_PER_MINUTE` | questions per student per minute ("Slow down a little…" after that) | `5` |
+| `TUTOR_DAILY_MESSAGES_FREE` | messages per Free student per day (UTC) | `20` |
+| `TUTOR_DAILY_MESSAGES_PRO` | messages per Pro student per day (UTC) | `200` |
+| `TUTOR_GLOBAL_DAILY_TOKENS` | tokens per day for **all** students together; when reached the tutor "is resting for today" | unset = no site-wide cap |
+
+How it works: tokens are the provider's reported input + output usage (estimated at ~4
+characters per token when the provider doesn't report it) and are stored in `ai_usage` with
+feature `tutor_tokens` (no migration). Before each call the server holds an estimate (prompt +
+the level's output cap) from the student's budget, then corrects it to the real figure when the
+answer ends; a provider failure before any text is not charged, and a stopped answer is charged
+for the prompt and the text streamed so far. The per-minute limit is kept in each server
+instance's memory and the site-wide total is cached for up to 60 seconds per instance, so with
+several instances either can be exceeded slightly; the per-student daily budgets are enforced
+in the database. Admins see today's figures in the admin portal → Overview → "Tutor usage today".
+
+Worst case at the defaults: an In depth answer uses at most about 4,300 tokens (≈ 450 system
+prompt + 1,000 notes + 1,500 history + 1,300 output). So a Free student can use about
+**44,000 tokens a day** (40,000 + one last answer started with ≥ 500 left) and a Pro student
+about **305,000**. Multiply by your active students to size `TUTOR_GLOBAL_DAILY_TOKENS`.
+
+**Also set a hard monthly spending limit (budget cap) in your LLM provider's dashboard** for the
+key in `TUTOR_AI_API_KEY`. It is the final backstop if anything here is misconfigured, and a
+separate key just for the tutor makes its spending easy to see.
+
+Most of these can also be changed without a redeploy in the admin portal → **Concept tutor**
+(see "3h. Tutor settings in the admin panel"); an admin setting overrides the env var.
 
 ### Lecture transcription (optional)
 
@@ -321,6 +387,253 @@ select cron.schedule(
   `{"now":"2026-11-30T14:15:00Z"}`, and devices with `http://localhost`
   endpoints (a mock push service).
 
+## 3e. Admin portal security (two-factor, short sessions, throttling)
+
+The admin portal (`/admin`) signs admins out after 30 minutes idle (warning at 25) and always
+after 12 hours, asks them to confirm sensitive actions (role changes, setting a password,
+deleting a user, bulk-deleting classes, sign-up settings, Pro plans) if their last confirmation
+is more than 10 minutes old, and locks an email for 15 minutes after 5 failed admin sign-ins (or
+confirmations) in 15 minutes. Every attempt is logged. Students and faculty are not affected.
+
+**Two-factor is a switch, and it is currently OFF** (REQ-2026-12-08-admin-two-factor-off-switch):
+
+| `require_mfa` | Admin sign-in | Sensitive actions |
+| --- | --- | --- |
+| `false` (default, now) | email + password only; no QR code or code screen, also for admins who already set up an authenticator | "Confirm your password" (password re-entered within 10 minutes) |
+| `true` | email + password, then an authenticator-app code (TOTP); first sign-in shows the QR code | a fresh 6-digit code (within 10 minutes) |
+
+### Turning two-factor on or off
+
+One statement in the Supabase **SQL editor** (it works even if the settings row was deleted):
+
+```sql
+-- ON (authenticator code required for every admin):
+insert into public.admin_security_settings (id, require_mfa) values (true, true)
+  on conflict (id) do update set require_mfa = excluded.require_mfa;
+
+-- OFF (password only):
+insert into public.admin_security_settings (id, require_mfa) values (true, false)
+  on conflict (id) do update set require_mfa = excluded.require_mfa;
+
+-- Check:
+select require_mfa, updated_at from public.admin_security_settings;
+```
+
+- No code change or redeploy is needed. The server re-reads the setting at most every 60
+  seconds, so allow a minute. The database function `admin_set_role` reads it immediately.
+- Every change writes a `security.require_mfa` row to the admin audit log (who, old and new
+  value). Browsers can't read or change the setting; only the SQL editor and the service role can.
+- Supabase → Authentication → Multi-Factor (TOTP) **can stay enabled either way**. With the
+  switch off, enrolled factors are simply not asked for; they are kept, and work again as soon
+  as the switch is turned on (admins without a factor then see the QR code at their next sign-in).
+- Admins who are signed in when it is turned on are sent to the code (or QR) screen on their next
+  admin request.
+- A missing row means off. If the setting can't be read (database error), admin access is refused
+  with "Admin access is paused..." rather than relaxed.
+- With the switch off, a password confirmation signs the admin in again (a fresh session replaces
+  the old one, which is ended). The 12-hour limit therefore counts from the latest password entry,
+  and the portal page still signs out at 12 hours from the page's own sign-in.
+- With the switch off, an admin who is already signed in to the student app in the same browser
+  (with a password or Google) reaches the portal without the admin sign-in form, as with any aal1
+  session. Turn the switch on if admin access must always require a second factor.
+
+### Deploy order for the switch (REQ-2026-12-08-admin-two-factor-off-switch)
+
+Run after the steps below (part 1 must already be applied); works whether or not part 2 has run.
+
+1. **SQL editor:** run `supabase/migrations/20261208130000_admin_mfa_switch.sql` (safe to re-run).
+   It creates the setting (off) and updates `admin_set_role`. The code live on `main` doesn't use
+   either. Pre-prod (which shares the database) still runs the #122 code until step 2: there,
+   role changes need a sign-in within the last 10 minutes.
+2. Merge the PR into `preprod`, test the admin portal on pre-prod with a test admin.
+3. Merge the release PR `preprod` → `main`.
+
+Running the code before the migration is safe but closed: the portal shows "Admin access is
+paused" until the migration has run.
+
+### Deploy order for the admin security release (#122; do these in this order)
+
+1. **Supabase → Authentication → Multi-Factor (MFA):** enable **TOTP** (authenticator app).
+   Leave "enforce" off: the app enforces it for admins only (and only while `require_mfa` is on).
+2. **SQL editor:** run `supabase/migrations/20261208120000_admin_security.sql`. It is safe for
+   the code that is live on `main` (it only adds columns, tables, triggers and the
+   `admin_set_role` function, and removes write access the live code doesn't use). Safe to re-run.
+3. **Vercel → Settings → Environment Variables:** add `ADMIN_AUDIT_PEPPER` (generate with
+   `openssl rand -hex 32`) for **Production and Preview**. Never commit the value.
+4. Merge the PR into `preprod`, test the admin portal on pre-prod with a test admin.
+5. Merge the release PR `preprod` → `main`.
+6. **Only after step 5 is live:** run `supabase/migrations/20261208120100_admin_client_policies.sql`.
+   This is the one exception to "run the migration before the merge": it removes the browser's
+   direct read/write access to the audit log, announcements admin, contact messages and other
+   admins' role rows, which the _old_ admin panel still uses. Run it earlier and the old live
+   admin panel loses those pages. Safe to re-run.
+
+### First sign-in after deploy
+
+With the switch off (now), each admin signs in at `/admin` with email and password. After two-factor
+is turned on, each admin's next sign-in shows the QR code: they scan it with an authenticator app
+(Google Authenticator, 1Password, Authy...) and enter the 6-digit code. From then on every admin
+sign-in needs a code.
+
+### Recovery (an admin is locked out)
+
+- **Lost phone / authenticator (switch on):** Supabase → Authentication → Users → the user → delete the MFA
+  factor. Their next sign-in shows the QR code again. Do this only after confirming the request
+  is genuine (for example in person).
+- **Too many failed sign-ins:** wait 15 minutes, or in the SQL editor:
+  `delete from public.admin_sign_in_attempts where created_at > now() - interval '30 minutes';`
+- **The super admin:** the database refuses to remove or downgrade the _last_ super admin (even
+  from the SQL editor). To hand over, first add another super admin
+  (`insert into public.user_roles (user_id, role) values ('<user id>', 'super_admin');`), then
+  change the old one. Keep at least two people able to reach the Supabase dashboard.
+
+### Checking who has two-factor set up
+
+```sql
+select u.email, r.role, count(f.id) filter (where f.status = 'verified') as verified_factors
+from public.user_roles r
+join auth.users u on u.id = r.user_id
+left join auth.mfa_factors f on f.user_id = r.user_id
+where r.role in ('admin', 'super_admin')
+group by u.email, r.role order by r.role, u.email;
+```
+
+### Audit log retention
+
+Audit rows can't be edited or deleted (not even by the service role). Rows older than 2 years can
+be removed with `select public.purge_admin_audit_log();` (SQL editor or service role only).
+
+## 3f. University academic calendar (holidays, last day of classes, "class done")
+
+REQ-2026-12-22-university-academic-calendar. The next-lecture countdown, the class timer and the
+push reminder tick follow each university's academic calendar: no classes on holidays, breaks or
+reading days, substitution days ("Legislative Day: classes meet according to a Monday schedule"),
+and nothing after the term's last day of classes. Students can mark a class "done" (their final)
+with a date, and undo it.
+
+### Database (run before merging the PR into `preprod`; pre-prod shares the live database)
+
+1. **SQL editor:** run `supabase/migrations/20261222120000_university_academic_calendar.sql`.
+   Additive only (safe for the live code): creates `university_calendar_events` (signed-in
+   users read it; no client writes, admins change it through server functions with the service
+   role) and `class_completion` (own rows only, insert only for an enrolled class; removed when
+   the student leaves the class). Safe to re-run.
+2. **SQL editor:** run `supabase/migrations/20261222120100_seed_nyu_academic_calendar.sql`.
+   Adds NYU to `universities` if no row uses `nyu.edu` (no change if NYU is already there) and
+   upserts NYU's Fall 2026 and Spring 2027 dates from the NYU Bulletin academic calendar, each
+   row with its `source_url`. Safe to re-run (it restores the seeded rows' labels and dates).
+3. Check: `select term, kind, start_date, end_date, label from public.university_calendar_events order by start_date;`
+   should list 15 rows.
+4. No new environment variables. The reminder tick (`/api/reminders/tick`) reads the calendar
+   with the service role it already uses.
+
+### Maintaining the calendar
+
+Admin portal → **Academic calendar**: list events by university and term; add, edit or delete
+(each write asks for a fresh code and is written to the audit log as `calendar.event.*`). A
+university admin sees only their university; the super admin chooses the university. Before
+each new term, add at least its **Term starts** and **Last day of classes** (plus finals,
+holidays, breaks and substitution days) from the registrar's calendar, with the source link.
+Not seeded (enter them when the registrar confirms them): `term_end`, reading days, January
+term, Summer 2027.
+
+### How sections are matched to a term
+
+- A section picked from NYU class search uses its term id (`1268` → Fall 2026, `1274` → Spring 2027).
+- Times the student entered ("Your times"), Albert imports and unknown ids use the term that
+  contains the section's start date, or else the day the times were saved (else today); saved
+  between terms, the next term. A section whose own dates fall outside every known term (e.g. a
+  January term class) keeps its own dates.
+- A section's classes run from the later of its start date and the term's first day to the
+  earliest of its end date, the term's last day of classes and the day before the student's
+  "class done" date. Albert skip dates still apply.
+
+## 3g. Shared class slides (duplicate check)
+
+Enrolled students and admins can share a lecture deck (PDF or PowerPoint, up to 50 MB) with every
+student of a class. Shared decks show on the class page next to each student's own decks with a
+"Class" badge. Private decks (`lecture_slides`) are unchanged.
+
+### Database (run before merging the PR into `preprod`)
+
+Run `supabase/migrations/20261222180000_class_shared_slides.sql` in the Supabase SQL editor. It
+only adds things (safe for the code that is live on `main`) and is safe to re-run:
+
+- `class_shared_slides` (one row per shared deck, `UNIQUE (class_id, content_sha256)`) and
+  `class_shared_slide_reports` (one report per student per deck), both with row-level security:
+  enrolled students and admins in scope can read a class's decks (but not who uploaded them);
+  rows are only inserted and deleted by the server (service role); enrolled students can report.
+- `can_view_class_shared_slides(class_id)`: the read rule (enrolled, super admin, or an admin
+  whose university matches the class or who has none).
+- Three restrictive storage policies: browsers can never write, change or delete files under
+  `shared/` in the `lecture-slides` bucket. No new bucket and no environment variables.
+
+### How sharing works
+
+1. The browser checks the type and size, computes the file's SHA-256 (Web Crypto) and a small
+   text fingerprint (pdf.js / the PowerPoint text; 5-word shingles, 128-value MinHash plus
+   per-page text hashes).
+2. `startSharedSlideUpload` (server) checks the student is enrolled (or the admin's scope), the
+   limit of 10 shares per student in 24 hours (admins exempt), and duplicates among the class's
+   shared decks: same SHA-256 → blocked ("Open it"); ≥ 90 % content match → blocked; 70–89 % →
+   warning with "Upload anyway". Decks with fewer than 40 words (scans) skip the content check
+   and only get the exact check. It then issues a one-off signed upload URL for
+   `shared/<class_id>/<uuid>.pdf|pptx`.
+3. The browser uploads to that URL; `finishSharedSlideUpload` downloads the stored file with the
+   service role, checks its type, size and SHA-256 against the claim, repeats the duplicate check
+   and inserts the row. A refused file is deleted. The unique constraint settles two uploads of
+   the same file at once.
+4. Students open shared decks through 10-minute signed URLs from `sharedSlideUrl`. The deck is
+   kept on the device once opened (offline like private decks); sharing needs internet.
+5. The uploader can delete their deck; admins delete, dismiss reports and upload in
+   **Admin → Shared slides** (deletes, dismissals and uploads are in the audit log). Students see
+   "Shared by a classmate" or "Shared by LectureLoop"; admins see the uploader's name and email.
+
+Limits: the content fingerprint is computed in the browser (the exact SHA-256 is the hard,
+server-verified guarantee); there's no cross-class duplicate check; shared PowerPoint decks are
+shown with the built-in PowerPoint view (no exact PDF copy, since browsers can't write under
+`shared/`); an upload slot that is never finished leaves an orphan file under `shared/` (the
+finish step deletes refused files).
+
+## 3h. Tutor settings in the admin panel
+
+Admin portal → **Concept tutor** (`/admin?section=tutor`) manages the tutor without code changes
+or redeploys: global on/off, global instructions (≤ 2,000 characters), blocked topics (≤ 30
+phrases; a matching question is declined without calling the model), integrity strictness
+(Hints only / Guided steps / Full worked examples for practice problems), max output tokens per
+level (100–4,000), daily message and token limits for Free and Pro, the site-wide daily token
+budget and the per-minute limit; per class: on/off, subject context (≤ 4,000) and extra rules
+(≤ 1,000); and a preview of the exact system prompt with an optional test run (counted toward
+the admin's own usage). Every admin can read the settings and edit classes in their scope; only
+the super admin can change the site-wide settings. Saving asks for a fresh 6-digit code and
+writes an `admin_audit_log` row (`tutor.settings.update` / `tutor.class.update`) with
+before/after values.
+
+### Migration
+
+Apply `supabase/migrations/20261222190000_tutor_settings.sql` in the Supabase SQL editor
+(idempotent; safe to run twice and safe while older code is live). It creates
+`tutor_settings` (one row) and `tutor_class_settings` (one row per customised class, deleted
+with the class), with CHECK constraints for every bound, RLS on and no access for browser
+roles (the server reads and writes them with the service role only). Until it is applied the
+tutor keeps working on env values and defaults, and the admin section shows "Run the tutor
+settings migration to edit these". Deploy order doesn't matter: the code works with or without
+the tables.
+
+### Precedence
+
+For each limit: **admin setting > server env var > built-in default**. An empty field in the
+admin form means "use the env var, or the default if that's unset"; numbers are clamped to safe
+bounds when saved. The form shows each effective value and where it comes from (admin setting /
+server env / default). The env kill switch `TUTOR_ENABLED=false` always wins over the admin
+on/off switch. The core prompt rules (no raw HTML, learning topics only, notes and context are
+reference material, admit uncertainty) are in code and can't be removed; admin text goes in
+delimited sections after them.
+
+Settings are cached per server instance for up to 60 seconds (the instance where the admin
+saved applies them at once). `TUTOR_SETTINGS_CACHE_MS` can only lower that cache time (tests
+use `0`).
+
 ## 4. Post-deploy checklist
 
 - Supabase Auth → URL configuration: add your Vercel domain to **Site URL** and
@@ -343,10 +656,13 @@ bun run dev            # http://localhost:8080
 - **Browser security headers** (CSP, no framing, nosniff, referrer and permissions policies) are
   set in `vite.config.ts` and emitted into the Vercel routing config at build time. If you add
   a new third-party script, font, image or API host, add it to `CONTENT_SECURITY_POLICY`.
-- **Admin activity log:** password resets, role changes, deletions, class edits, sign-up
-  settings, updates and contact-inbox changes are recorded in `admin_audit_log` and shown in
-  the admin panel.
-- **Sessions:** the app signs a device out after 30 days without use.
+- **Admin activity log:** password resets, role changes (including ones made directly in the
+  database), deletions, class edits, sign-up settings, updates and contact-inbox changes are
+  recorded in `admin_audit_log` with a peppered IP hash, the browser and the assurance level, and
+  shown in the admin panel (filters by actor, action and date). The log is append-only. Admin
+  sign-in attempts are in `admin_sign_in_attempts` (super admins see them in the audit log page).
+- **Sessions:** the app signs a device out after 30 days without use. The admin portal is
+  stricter: two-factor code required, sign-out after 30 minutes idle and after 12 hours (see 3e).
 - **Supabase Auth:** minimum password length 8 and re-authentication for password changes are
   on. Leaked-password protection and server-side session timeouts need the Supabase Pro plan.
 

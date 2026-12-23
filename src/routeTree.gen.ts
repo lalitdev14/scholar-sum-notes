@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ConfirmEmailRouteImport } from './routes/confirm-email'
 import { Route as ContactRouteImport } from './routes/contact'
@@ -20,13 +21,14 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
-import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedFeedbackRouteImport } from './routes/_authenticated/feedback'
 import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/notes'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedClassClassIdRouteImport } from './routes/_authenticated/class.$classId'
+import { Route as ApiAdminTutorPreviewRouteImport } from './routes/api/admin/tutor-preview'
 import { Route as ApiRemindersTickRouteImport } from './routes/api/reminders/tick'
+import { Route as ApiTutorChatRouteImport } from './routes/api/tutor/chat'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +42,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -82,11 +89,6 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -113,15 +115,26 @@ const AuthenticatedClassClassIdRoute =
     path: '/class/$classId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiAdminTutorPreviewRoute = ApiAdminTutorPreviewRouteImport.update({
+  id: '/api/admin/tutor-preview',
+  path: '/api/admin/tutor-preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRemindersTickRoute = ApiRemindersTickRouteImport.update({
   id: '/api/reminders/tick',
   path: '/api/reminders/tick',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTutorChatRoute = ApiTutorChatRouteImport.update({
+  id: '/api/tutor/chat',
+  path: '/api/tutor/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/confirm-email': typeof ConfirmEmailRoute
   '/contact': typeof ContactRoute
@@ -130,17 +143,19 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
-  '/admin': typeof AuthenticatedAdminRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/feedback': typeof AuthenticatedFeedbackRoute
   '/notes': typeof AuthenticatedNotesRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/class/$classId': typeof AuthenticatedClassClassIdRoute
+  '/api/admin/tutor-preview': typeof ApiAdminTutorPreviewRoute
   '/api/reminders/tick': typeof ApiRemindersTickRoute
+  '/api/tutor/chat': typeof ApiTutorChatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/confirm-email': typeof ConfirmEmailRoute
   '/contact': typeof ContactRoute
@@ -149,19 +164,21 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
-  '/admin': typeof AuthenticatedAdminRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/feedback': typeof AuthenticatedFeedbackRoute
   '/notes': typeof AuthenticatedNotesRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/class/$classId': typeof AuthenticatedClassClassIdRoute
+  '/api/admin/tutor-preview': typeof ApiAdminTutorPreviewRoute
   '/api/reminders/tick': typeof ApiRemindersTickRoute
+  '/api/tutor/chat': typeof ApiTutorChatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/about': typeof AboutRoute
+  '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/confirm-email': typeof ConfirmEmailRoute
   '/contact': typeof ContactRoute
@@ -170,19 +187,21 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
-  '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/feedback': typeof AuthenticatedFeedbackRoute
   '/_authenticated/notes': typeof AuthenticatedNotesRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/class/$classId': typeof AuthenticatedClassClassIdRoute
+  '/api/admin/tutor-preview': typeof ApiAdminTutorPreviewRoute
   '/api/reminders/tick': typeof ApiRemindersTickRoute
+  '/api/tutor/chat': typeof ApiTutorChatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/about'
+    | '/admin'
     | '/auth'
     | '/confirm-email'
     | '/contact'
@@ -191,17 +210,19 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sitemap.xml'
     | '/terms'
-    | '/admin'
     | '/dashboard'
     | '/feedback'
     | '/notes'
     | '/profile'
     | '/class/$classId'
+    | '/api/admin/tutor-preview'
     | '/api/reminders/tick'
+    | '/api/tutor/chat'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/about'
+    | '/admin'
     | '/auth'
     | '/confirm-email'
     | '/contact'
@@ -210,18 +231,20 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sitemap.xml'
     | '/terms'
-    | '/admin'
     | '/dashboard'
     | '/feedback'
     | '/notes'
     | '/profile'
     | '/class/$classId'
+    | '/api/admin/tutor-preview'
     | '/api/reminders/tick'
+    | '/api/tutor/chat'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/about'
+    | '/admin'
     | '/auth'
     | '/confirm-email'
     | '/contact'
@@ -230,19 +253,21 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sitemap.xml'
     | '/terms'
-    | '/_authenticated/admin'
     | '/_authenticated/dashboard'
     | '/_authenticated/feedback'
     | '/_authenticated/notes'
     | '/_authenticated/profile'
     | '/_authenticated/class/$classId'
+    | '/api/admin/tutor-preview'
     | '/api/reminders/tick'
+    | '/api/tutor/chat'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AboutRoute: typeof AboutRoute
+  AdminRoute: typeof AdminRoute
   AuthRoute: typeof AuthRoute
   ConfirmEmailRoute: typeof ConfirmEmailRoute
   ContactRoute: typeof ContactRoute
@@ -251,7 +276,9 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
+  ApiAdminTutorPreviewRoute: typeof ApiAdminTutorPreviewRoute
   ApiRemindersTickRoute: typeof ApiRemindersTickRoute
+  ApiTutorChatRoute: typeof ApiTutorChatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -275,6 +302,13 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -333,13 +367,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/admin': {
-      id: '/_authenticated/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AuthenticatedAdminRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/dashboard': {
       id: '/_authenticated/dashboard'
       path: '/dashboard'
@@ -375,6 +402,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedClassClassIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/admin/tutor-preview': {
+      id: '/api/admin/tutor-preview'
+      path: '/api/admin/tutor-preview'
+      fullPath: '/api/admin/tutor-preview'
+      preLoaderRoute: typeof ApiAdminTutorPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/reminders/tick': {
       id: '/api/reminders/tick'
       path: '/api/reminders/tick'
@@ -382,11 +416,17 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRemindersTickRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/tutor/chat': {
+      id: '/api/tutor/chat'
+      path: '/api/tutor/chat'
+      fullPath: '/api/tutor/chat'
+      preLoaderRoute: typeof ApiTutorChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
-  AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedFeedbackRoute: typeof AuthenticatedFeedbackRoute
   AuthenticatedNotesRoute: typeof AuthenticatedNotesRoute
@@ -395,7 +435,6 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
-  AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedFeedbackRoute: AuthenticatedFeedbackRoute,
   AuthenticatedNotesRoute: AuthenticatedNotesRoute,
@@ -410,6 +449,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AboutRoute: AboutRoute,
+  AdminRoute: AdminRoute,
   AuthRoute: AuthRoute,
   ConfirmEmailRoute: ConfirmEmailRoute,
   ContactRoute: ContactRoute,
@@ -418,7 +458,9 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
+  ApiAdminTutorPreviewRoute: ApiAdminTutorPreviewRoute,
   ApiRemindersTickRoute: ApiRemindersTickRoute,
+  ApiTutorChatRoute: ApiTutorChatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNow } from "@/hooks/use-now";
 import { useMySections } from "@/lib/class-sections";
+import { useAcademicCalendar, useMyCompletions } from "@/lib/academic-calendar-client";
 import { SplitFlap } from "@/components/SplitFlap";
 import { classTimerState, clockParts, formatClock, type ClassTimerState } from "@/lib/class-timer";
-import { countdownParts, type ScheduledClass } from "@/lib/next-lecture";
+import { countdownParts, NYU_TIME_ZONE, type ScheduledClass } from "@/lib/next-lecture";
 import { cn } from "@/lib/utils";
 
 /** Screen-reader wording of the timer, at most minute-level detail. */
-function spokenText(state: ClassTimerState, clock: string): string {
+function spokenText(state: ClassTimerState, clock: string, done: boolean): string {
   switch (state.kind) {
     case "before":
       return `Time ${clock}.`;
     case "none":
       return `Time ${clock}. No class times saved.`;
     case "ended":
-      return `Time ${clock}. No more classes this term.`;
+      return done
+        ? `Time ${clock}. This class is done for you.`
+        : `Time ${clock}. No more classes this term.`;
     default:
       return `Time ${clock}. ${state.spoken}.`;
   }
@@ -41,6 +44,9 @@ export function ClassTimer({
   const now = useNow();
   const { data: saved, isPending } = useMySections();
   const section = saved?.get(classId);
+  const calendar = useAcademicCalendar();
+  const { data: completions } = useMyCompletions();
+  const completedOn = completions?.[classId] ?? null;
 
   const item = useMemo<ScheduledClass | null>(
     () =>
@@ -52,14 +58,17 @@ export function ClassTimer({
             startDate: section.startDate,
             endDate: section.endDate,
             skipDates: section.skipDates,
+            term: section.term,
+            savedAt: section.updatedAt,
+            completedOn,
           }
         : null,
-    [section, classId, subject],
+    [section, classId, subject, completedOn],
   );
 
-  const state = now ? classTimerState(item, now) : null;
+  const state = now ? classTimerState(item, now, NYU_TIME_ZONE, calendar) : null;
   const clock = now ? formatClock(now) : "";
-  const spoken = state ? spokenText(state, clock) : "";
+  const spoken = state ? spokenText(state, clock, !!completedOn) : "";
 
   // Polite live region: changes at most once a minute (or when the state kind changes).
   const [announced, setAnnounced] = useState("");
@@ -124,7 +133,7 @@ export function ClassTimer({
         )}
         {state.kind === "ended" && (
           <span aria-hidden="true" className="text-xs" data-testid="class-timer-label">
-            No more classes this term
+            {completedOn ? "Class done for you" : "No more classes this term"}
           </span>
         )}
         {state.kind === "none" && (

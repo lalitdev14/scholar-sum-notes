@@ -3,93 +3,37 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { noteToPlainText } from "@/lib/note-format";
 import { slideStorageFiles } from "@/lib/slide-copy-path";
-
-async function assertAdmin(context: { supabase: any; userId: string }) {
-  const { data, error } = await context.supabase.rpc("has_role", {
-    _user_id: context.userId,
-    _role: "admin",
-  });
-  if (error) throw new Error(error.message);
-  if (!data) throw new Error("Forbidden: admin access required.");
-}
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { GateOptions } from "@/lib/admin-security";
+import {
+  EMPTY_TUTOR_CLASS_SETTINGS,
+  EMPTY_TUTOR_GLOBAL_SETTINGS,
+  TUTOR_MIGRATION_NOTICE,
+  TutorClassSettingsInput,
+  TutorGlobalSettingsInput,
+  TutorPreviewRequestSchema,
+  auditDiff,
+  classSettingsFromRow,
+  globalSettingsToRow,
+  isMissingTableError,
+  normalizeGlobalSettings,
+  resolveTutorConfigFrom,
+  type TutorClassSettings,
+} from "@/lib/tutor-settings";
 
 /**
- * Admins are scoped to their own university. The super admin (and an admin
- * whose profile has no university) sees everything.
+ * Every admin server function goes through one gate (src/lib/admin-gate.server.ts): an admin
+ * role, a session within 12 hours of sign-in at the level the two-factor switch asks for (aal2
+ * when admin_security_settings.require_mfa is on, aal1 when off), and for sensitive actions a
+ * fresh TOTP code (on) or password (off) from the last 10 minutes (`{ stepUp: true }`). Loaded inside handlers so the
+ * server-only module never reaches the browser bundle.
  */
-async function adminScope(context: { supabase: any; userId: string; claims?: { email?: string } }) {
-  await assertAdmin(context);
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const [{ data, error }, { data: superRow }] = await Promise.all([
-    supabaseAdmin.from("profiles").select("university_id").eq("id", context.userId).maybeSingle(),
-    supabaseAdmin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", context.userId)
-      .eq("role", "super_admin")
-      .maybeSingle(),
-  ]);
-  if (error) throw new Error(error.message);
-  const isSuper = Boolean(superRow);
-  const universityId = isSuper ? null : (data?.university_id ?? null);
-
-  const memberIds = async () => {
-    if (!universityId) return null; // null = every user
-    const { data: rows, error: err } = await supabaseAdmin
-      .from("profiles")
-      .select("id")
-      .eq("university_id", universityId);
-    if (err) throw new Error(err.message);
-    return new Set((rows ?? []).map((r) => r.id));
-  };
-
-  /** Roles of another account, to stop admins from managing admins. */
-  const rolesOf = async (userId: string) => {
-    const { data: rows, error: err } = await supabaseAdmin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", userId);
-    if (err) throw new Error(err.message);
-    return new Set((rows ?? []).map((r) => r.role as string));
-  };
-
-  /** Only the super admin may act on admin or super admin accounts. */
-  const assertCanManageAccount = async (userId: string) => {
-    const roles = await rolesOf(userId);
-    if (roles.has("super_admin"))
-      throw new Error("The super admin account can't be changed from the admin panel.");
-    if (roles.has("admin") && !isSuper)
-      throw new Error("Only the super admin can manage other admin accounts.");
-  };
-
-  /** Email of an account, for readable audit entries. */
-  const emailOf = async (userId: string) => {
-    const { data: u } = await supabaseAdmin.auth.admin.getUserById(userId);
-    return u?.user?.email ?? userId;
-  };
-
-  /** Records an admin action. Never blocks the action itself if logging fails. */
-  const audit = async (action: string, target: string, details: Record<string, unknown> = {}) => {
-    const { error: logError } = await supabaseAdmin.from("admin_audit_log").insert({
-      actor_id: context.userId,
-      actor_email: context.claims?.email ?? null,
-      action,
-      target,
-      details: details as never,
-    });
-    if (logError) console.error("[admin-audit]", logError.message);
-  };
-
-  return {
-    supabaseAdmin,
-    universityId,
-    memberIds,
-    isSuper,
-    assertCanManageAccount,
-    emailOf,
-    audit,
-  };
+async function adminScope(context: unknown, options: GateOptions = {}) {
+  const gate = await import("@/lib/admin-gate.server");
+  return gate.adminScope(context as never, options);
 }
+
+const SENSITIVE: GateOptions = { stepUp: true };
 
 function assertSuper(scope: { isSuper: boolean }) {
   if (!scope.isSuper) throw new Error("Only the super admin can do this.");
@@ -98,7 +42,7 @@ function assertSuper(scope: { isSuper: boolean }) {
 export const getAdminOverview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabaseAdmin, universityId, memberIds } = await adminScope(context as never);
+    const { supabaseAdmin, universityId, memberIds } = await adminScope(context);
     const members = await memberIds();
 
     let classQuery = supabaseAdmin
@@ -195,6 +139,20 @@ export const getAdminOverview = createServerFn({ method: "POST" })
     };
   });
 
+/**
+ * Read-only "Tutor usage today" card (REQ-2026-12-22-tutor-token-cost-guard): today's tutor
+ * tokens, active users, top 5 users and the site-wide budget left. University admins see
+ * their own students' figures; the budget line is site-wide.
+ */
+export const getTutorUsageToday = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin, memberIds } = await adminScope(context);
+    const members = await memberIds();
+    const { tutorUsageToday } = await import("@/lib/tutor.server");
+    return tutorUsageToday(supabaseAdmin, members);
+  });
+
 const SubjectRow = z.object({
   subject: z.string().min(1).max(200),
   code: z.string().min(1).max(50),
@@ -208,7 +166,7 @@ export const uploadSubjects = createServerFn({ method: "POST" })
     z.object({ rows: z.array(SubjectRow).min(1).max(500) }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin, universityId, audit } = await adminScope(context as never);
+    const { supabaseAdmin, universityId, audit } = await adminScope(context);
 
     let existingQuery = supabaseAdmin
       .from("classes")
@@ -284,7 +242,7 @@ export const deleteClasses = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => ClassIds.parse(input))
   .handler(async ({ data, context }) => {
-    const scope = await adminScope(context as never);
+    const scope = await adminScope(context, SENSITIVE);
     const ids = [...new Set(data.classIds)];
     const targets = await manageableClasses(scope, ids, false);
     const { error } = await scope.supabaseAdmin
@@ -303,7 +261,7 @@ export const deleteClass = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ classId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const scope = await adminScope(context as never);
+    const scope = await adminScope(context);
     const [target] = await manageableClasses(scope, [data.classId], false);
     const { error } = await scope.supabaseAdmin
       .from("classes")
@@ -318,7 +276,7 @@ export const deleteClass = createServerFn({ method: "POST" })
 export const getDeletedClasses = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabaseAdmin, universityId } = await adminScope(context as never);
+    const { supabaseAdmin, universityId } = await adminScope(context);
     let query = supabaseAdmin
       .from("classes")
       .select("id, subject, code, professor, term, university_id, deleted_at, deleted_by")
@@ -377,7 +335,7 @@ export const restoreClasses = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => ClassIds.parse(input))
   .handler(async ({ data, context }) => {
-    const scope = await adminScope(context as never);
+    const scope = await adminScope(context);
     const ids = [...new Set(data.classIds)];
     const targets = await manageableClasses(scope, ids, true);
 
@@ -415,7 +373,7 @@ export const purgeClasses = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => ClassIds.parse(input))
   .handler(async ({ data, context }) => {
-    const scope = await adminScope(context as never);
+    const scope = await adminScope(context, SENSITIVE);
     const { supabaseAdmin } = scope;
     const ids = [...new Set(data.classIds)];
     const targets = await manageableClasses(scope, ids, true);
@@ -462,7 +420,7 @@ export const purgeClasses = createServerFn({ method: "POST" })
 export const getUserDirectory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabaseAdmin, universityId, memberIds } = await adminScope(context as never);
+    const { supabaseAdmin, universityId, memberIds } = await adminScope(context);
     const members = await memberIds();
 
     const { data: usersRes, error: usersError } = await supabaseAdmin.auth.admin.listUsers({
@@ -519,6 +477,12 @@ export const getUserDirectory = createServerFn({ method: "POST" })
       });
   });
 
+/**
+ * Grants or removes a role through the database's admin_set_role function, called with the
+ * admin's own token: it re-checks the assurance level and fresh code or password (by the
+ * two-factor switch), the super-admin and university rules, and the user_roles trigger
+ * writes the audit row in the same transaction.
+ */
 export const setUserRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
@@ -531,34 +495,24 @@ export const setUserRole = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const scope = await adminScope(context as never);
-    const { supabaseAdmin, memberIds } = scope;
+    const scope = await adminScope(context, SENSITIVE);
     if (data.userId === context.userId && data.role === "admin" && !data.grant) {
       throw new Error("You cannot remove your own admin role.");
     }
     if (data.role === "admin") assertSuper(scope);
     if (data.userId !== context.userId) await scope.assertCanManageAccount(data.userId);
-    const members = await memberIds();
+    const members = await scope.memberIds();
     if (members && !members.has(data.userId)) {
       throw new Error("This account belongs to another university.");
     }
-
-    if (data.grant) {
-      const { error } = await supabaseAdmin
-        .from("user_roles")
-        .upsert({ user_id: data.userId, role: data.role as never }, { onConflict: "user_id,role" });
-      if (error) throw new Error(error.message);
-    } else {
-      const { error } = await supabaseAdmin
-        .from("user_roles")
-        .delete()
-        .eq("user_id", data.userId)
-        .eq("role", data.role as never);
-      if (error) throw new Error(error.message);
-    }
-    await scope.audit(data.grant ? "role.grant" : "role.revoke", await scope.emailOf(data.userId), {
-      role: data.role,
+    const { error } = await context.supabase.rpc("admin_set_role", {
+      _target: data.userId,
+      _role: data.role,
+      _grant: data.grant,
+      _ip_hash: scope.fingerprint.ipHash,
+      _user_agent: scope.fingerprint.userAgent,
     });
+    if (error) throw new Error(error.message);
     return { ok: true };
   });
 
@@ -573,7 +527,7 @@ export const setUserPassword = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const scope = await adminScope(context as never);
+    const scope = await adminScope(context, SENSITIVE);
     const { supabaseAdmin, memberIds } = scope;
     const members = await memberIds();
     if (members && !members.has(data.userId)) {
@@ -601,7 +555,7 @@ export const updateClass = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => ClassEdit.parse(input))
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin, universityId, audit } = await adminScope(context as never);
+    const { supabaseAdmin, universityId, audit } = await adminScope(context);
 
     const { data: target, error: targetError } = await supabaseAdmin
       .from("classes")
@@ -652,7 +606,11 @@ export const updateClass = createServerFn({ method: "POST" })
   });
 
 /** Removes every file under `<userId>/` in a storage bucket (files live at <userId>/<classId>/<file>). */
-async function removeUserFiles(supabaseAdmin: any, bucket: string, userId: string) {
+async function removeUserFiles(
+  supabaseAdmin: Pick<SupabaseClient, "storage">,
+  bucket: string,
+  userId: string,
+) {
   const paths: string[] = [];
   const walk = async (prefix: string, depth: number) => {
     const { data: items, error } = await supabaseAdmin.storage
@@ -678,7 +636,7 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ userId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const scope = await adminScope(context as never);
+    const scope = await adminScope(context, SENSITIVE);
     const { supabaseAdmin, memberIds } = scope;
     if (data.userId === context.userId) throw new Error("You cannot delete your own account.");
     await scope.assertCanManageAccount(data.userId);
@@ -732,7 +690,7 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
 export const getRegistrationSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const scope = await adminScope(context as never);
+    const scope = await adminScope(context);
     const [domains, emails] = await Promise.all([
       scope.supabaseAdmin
         .from("allowed_email_domains")
@@ -770,7 +728,7 @@ export const updateRegistrationSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => RegistrationChange.parse(input))
   .handler(async ({ data, context }) => {
-    const scope = await adminScope(context as never);
+    const scope = await adminScope(context, SENSITIVE);
     assertSuper(scope);
     const db = scope.supabaseAdmin;
     if (data.kind === "domain") {
@@ -809,7 +767,7 @@ export const updateRegistrationSettings = createServerFn({ method: "POST" })
 export const getProPlans = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabaseAdmin, memberIds } = await adminScope(context as never);
+    const { supabaseAdmin, memberIds } = await adminScope(context);
     const members = await memberIds();
     const [{ data: requests, error: reqError }, { data: plans, error: planError }] =
       await Promise.all([
@@ -867,7 +825,7 @@ export const handleProRequest = createServerFn({ method: "POST" })
     return { id: d.id, approve: Boolean(d.approve) };
   })
   .handler(async ({ data, context }) => {
-    const scope = await adminScope(context as never);
+    const scope = await adminScope(context, SENSITIVE);
     const { supabaseAdmin } = scope;
     const { data: req, error } = await supabaseAdmin
       .from("pro_requests")
@@ -912,7 +870,7 @@ export const setUserPlan = createServerFn({ method: "POST" })
     return { userId: d.userId, plan: d.plan };
   })
   .handler(async ({ data, context }) => {
-    const scope = await adminScope(context as never);
+    const scope = await adminScope(context, SENSITIVE);
     const members = await scope.memberIds();
     if (members && !members.has(data.userId))
       throw new Error("This account belongs to another university.");
@@ -934,4 +892,403 @@ export const setUserPlan = createServerFn({ method: "POST" })
     }
     await scope.audit(`plan.set_${data.plan}`, await scope.emailOf(data.userId));
     return { ok: true };
+  });
+
+// ---------------------------------------------------------------- Announcements (updates)
+
+/** Updates for the portal, hidden ones included (the browser only sees active ones). */
+export const getAnnouncements = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await adminScope(context);
+    const { data, error } = await supabaseAdmin
+      .from("announcements")
+      .select("id, title, body, active, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const createAnnouncement = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        title: z.string().trim().min(1, "Give the update a title.").max(200),
+        body: z.string().trim().max(5000).default(""),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const scope = await adminScope(context);
+    const { data: row, error } = await scope.supabaseAdmin
+      .from("announcements")
+      .insert({ title: data.title, body: data.body, created_by: context.userId })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    await scope.audit("announcements.insert", data.title, { id: row.id });
+    return { ok: true };
+  });
+
+export const updateAnnouncement = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        action: z.enum(["show", "hide", "delete"]),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const scope = await adminScope(context);
+    const db = scope.supabaseAdmin;
+    const { data: row, error: findError } = await db
+      .from("announcements")
+      .select("id, title")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (findError) throw new Error(findError.message);
+    if (!row) throw new Error("This update no longer exists.");
+    const { error } =
+      data.action === "delete"
+        ? await db.from("announcements").delete().eq("id", data.id)
+        : await db
+            .from("announcements")
+            .update({ active: data.action === "show" })
+            .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await scope.audit(
+      data.action === "delete" ? "announcements.delete" : "announcements.update",
+      row.title,
+      { id: row.id, ...(data.action === "delete" ? {} : { active: data.action === "show" }) },
+    );
+    return { ok: true };
+  });
+
+// ---------------------------------------------------------------- Contact messages
+
+export const getContactMessages = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await adminScope(context);
+    const { data, error } = await supabaseAdmin
+      .from("contact_messages")
+      .select("id, created_at, name, email, topic, message, status, user_id")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const updateContactMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        action: z.enum(["resolve", "reopen", "delete"]),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const scope = await adminScope(context);
+    const db = scope.supabaseAdmin;
+    const { data: row, error: findError } = await db
+      .from("contact_messages")
+      .select("id, email")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (findError) throw new Error(findError.message);
+    if (!row) throw new Error("This message no longer exists.");
+    const { error } =
+      data.action === "delete"
+        ? await db.from("contact_messages").delete().eq("id", data.id)
+        : await db
+            .from("contact_messages")
+            .update({
+              status: data.action === "resolve" ? "resolved" : "new",
+              resolved_at: data.action === "resolve" ? new Date().toISOString() : null,
+            })
+            .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await scope.audit(
+      data.action === "delete" ? "contact_messages.delete" : "contact_messages.update",
+      row.email,
+      { id: row.id, ...(data.action === "delete" ? {} : { status: data.action }) },
+    );
+    return { ok: true };
+  });
+
+// ---------------------------------------------------------------- Audit log
+
+const AuditFilters = z.object({
+  actor: z.string().trim().max(320).optional(),
+  action: z.string().trim().max(80).optional(),
+  /** yyyy-mm-dd, inclusive (UTC). */
+  from: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  to: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+});
+
+/** The admin activity log with the who / what / when / aal / IP hash columns, filterable. */
+export const getAuditLog = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => AuditFilters.parse(input ?? {}))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await adminScope(context);
+    let query = supabaseAdmin
+      .from("admin_audit_log")
+      .select("id, created_at, actor_email, action, target, details, aal, ip_hash, user_agent")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (data.actor) query = query.ilike("actor_email", `%${data.actor.replace(/[%_\\]/g, "")}%`);
+    if (data.action) query = query.eq("action", data.action);
+    if (data.from) query = query.gte("created_at", `${data.from}T00:00:00Z`);
+    if (data.to) query = query.lte("created_at", `${data.to}T23:59:59.999Z`);
+    const { data: rows, error } = await query;
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+/** Admin sign-in attempts (super admin only). Known admin emails are labelled by their hash. */
+export const getSignInAttempts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    AuditFilters.pick({ from: true, to: true })
+      .extend({ outcome: z.enum(["all", "success", "failure", "locked"]).default("all") })
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const scope = await adminScope(context);
+    assertSuper(scope);
+    let query = scope.supabaseAdmin
+      .from("admin_sign_in_attempts")
+      .select("id, created_at, email_hash, success, reason, ip_hash, user_agent")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (data.outcome === "success") query = query.eq("success", true);
+    if (data.outcome === "failure") query = query.eq("success", false).neq("reason", "locked");
+    if (data.outcome === "locked") query = query.eq("reason", "locked");
+    if (data.from) query = query.gte("created_at", `${data.from}T00:00:00Z`);
+    if (data.to) query = query.lte("created_at", `${data.to}T23:59:59.999Z`);
+    const { data: rows, error } = await query;
+    if (error) throw new Error(error.message);
+
+    // Label attempts made with a current admin's email (the table only stores hashes).
+    const { emailHash } = await import("@/lib/admin-auth.server");
+    const { data: admins } = await scope.supabaseAdmin
+      .from("user_roles")
+      .select("user_id")
+      .in("role", ["admin", "super_admin"]);
+    const labels = new Map<string, string>();
+    for (const id of new Set((admins ?? []).map((a) => a.user_id))) {
+      const email = await scope.emailOf(id);
+      if (email.includes("@")) labels.set(emailHash(email), email);
+    }
+    return (rows ?? []).map((r) => ({ ...r, admin_email: labels.get(r.email_hash) ?? null }));
+  });
+
+/* ---------- Concept tutor settings (REQ-2026-12-22-tutor-settings-in-admin-panel) ---------- */
+
+/**
+ * The global tutor settings, the effective values with their source (setting / env / default)
+ * and whether the migration has been applied. Every admin can read; only the super admin
+ * changes the site-wide settings.
+ */
+export const getTutorSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const scope = await adminScope(context);
+    const { loadTutorGlobalSettings } = await import("@/lib/tutor-settings.server");
+    const loaded = await loadTutorGlobalSettings(scope.supabaseAdmin);
+    const resolved = resolveTutorConfigFrom(process.env, loaded.settings, loaded.migrated);
+    const { updatedAt, updatedBy, ...settings } = loaded.settings ?? {
+      ...EMPTY_TUTOR_GLOBAL_SETTINGS,
+      updatedAt: null,
+      updatedBy: null,
+    };
+    return {
+      migrated: loaded.migrated,
+      canEditGlobal: scope.isSuper,
+      settings,
+      updatedAt,
+      updatedBy: updatedBy ? await scope.emailOf(updatedBy) : null,
+      effective: resolved.sources,
+      envDisabled: resolved.envDisabled,
+    };
+  });
+
+export const updateTutorSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => TutorGlobalSettingsInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await adminScope(context, SENSITIVE);
+    assertSuper(scope);
+    const server = await import("@/lib/tutor-settings.server");
+    const normalized = normalizeGlobalSettings(data);
+    if (!normalized.ok) throw new Error(normalized.error);
+    const before = await server.loadTutorGlobalSettings(scope.supabaseAdmin);
+    if (!before.migrated) throw new Error(TUTOR_MIGRATION_NOTICE);
+    const row = globalSettingsToRow(normalized.value);
+    const { error } = await scope.supabaseAdmin.from("tutor_settings").upsert({
+      id: true,
+      ...row,
+      updated_at: new Date().toISOString(),
+      updated_by: context.userId,
+    });
+    if (error) throw new Error(error.message);
+    server.invalidateTutorSettingsCache();
+    const {
+      updatedAt: _a,
+      updatedBy: _b,
+      ...prev
+    } = before.settings ?? { ...EMPTY_TUTOR_GLOBAL_SETTINGS, updatedAt: null, updatedBy: null };
+    const changes = auditDiff(prev, normalized.value);
+    await scope.audit("tutor.settings.update", "Concept tutor (global)", {
+      changed: Object.keys(changes),
+      changes,
+    });
+    return { ok: true, settings: normalized.value, changed: Object.keys(changes) };
+  });
+
+/** Classes in the admin's scope with their tutor settings, filtered by a search text. */
+export const listTutorClassSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ search: z.string().max(200).default("") }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin, universityId } = await adminScope(context);
+    let query = supabaseAdmin
+      .from("classes")
+      .select("id, subject, code, professor, term, university_id")
+      .is("deleted_at", null)
+      .order("subject");
+    if (universityId) query = query.or(`university_id.eq.${universityId},university_id.is.null`);
+    const { data: classes, error } = await query;
+    if (error) throw new Error(error.message);
+    const needle = data.search.trim().toLowerCase();
+    const matches = (classes ?? []).filter(
+      (c) =>
+        canManageClass(universityId, c.university_id) &&
+        (!needle ||
+          [c.subject, c.code, c.professor, c.term].some((v) =>
+            (v ?? "").toLowerCase().includes(needle),
+          )),
+    );
+    const shown = matches.slice(0, 100);
+    let migrated = true;
+    const settings = new Map<string, TutorClassSettings>();
+    const updated = new Map<string, string | null>();
+    if (shown.length) {
+      const { data: rows, error: rowsError } = await supabaseAdmin
+        .from("tutor_class_settings")
+        .select("*")
+        .in(
+          "class_id",
+          shown.map((c) => c.id),
+        );
+      if (rowsError) {
+        if (!isMissingTableError(rowsError)) throw new Error(rowsError.message);
+        migrated = false;
+      }
+      for (const r of rows ?? []) {
+        settings.set(r.class_id, classSettingsFromRow(r));
+        updated.set(r.class_id, r.updated_at ?? null);
+      }
+    }
+    return {
+      migrated,
+      total: matches.length,
+      classes: shown.map((c) => ({
+        id: c.id,
+        subject: c.subject,
+        code: c.code,
+        professor: c.professor,
+        term: c.term,
+        settings: settings.get(c.id) ?? { ...EMPTY_TUTOR_CLASS_SETTINGS },
+        customized: settings.has(c.id),
+        updatedAt: updated.get(c.id) ?? null,
+      })),
+    };
+  });
+
+export const updateTutorClassSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => TutorClassSettingsInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await adminScope(context, SENSITIVE);
+    const server = await import("@/lib/tutor-settings.server");
+    const { data: target, error: targetError } = await scope.supabaseAdmin
+      .from("classes")
+      .select("id, subject, code, university_id")
+      .eq("id", data.classId)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (targetError) throw new Error(targetError.message);
+    if (!target) throw new Error("Class not found.");
+    if (!canManageClass(scope.universityId, target.university_id)) {
+      throw new Error("This class belongs to another university.");
+    }
+    const before = await server.loadTutorClassSettings(data.classId, scope.supabaseAdmin);
+    if (!before.migrated) throw new Error(TUTOR_MIGRATION_NOTICE);
+    const next = {
+      enabled: data.enabled,
+      subjectContext: data.subjectContext.trim(),
+      extraRules: data.extraRules.trim(),
+    };
+    const { error } = await scope.supabaseAdmin.from("tutor_class_settings").upsert({
+      class_id: data.classId,
+      enabled: next.enabled,
+      subject_context: next.subjectContext,
+      extra_rules: next.extraRules,
+      updated_at: new Date().toISOString(),
+      updated_by: context.userId,
+    });
+    if (error) throw new Error(error.message);
+    server.invalidateTutorSettingsCache(data.classId);
+    const changes = auditDiff(before.settings ?? EMPTY_TUTOR_CLASS_SETTINGS, next);
+    await scope.audit("tutor.class.update", `${target.code} ${target.subject}`, {
+      classId: data.classId,
+      changed: Object.keys(changes),
+      changes,
+    });
+    return { ok: true, settings: next };
+  });
+
+/** The exact system prompt a student would get for a class, level and test question. */
+export const previewTutorPrompt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => TutorPreviewRequestSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin, universityId } = await adminScope(context);
+    if (data.classId) {
+      const { data: target } = await supabaseAdmin
+        .from("classes")
+        .select("university_id")
+        .eq("id", data.classId)
+        .maybeSingle();
+      if (!target) throw new Error("Class not found.");
+      if (!canManageClass(universityId, target.university_id)) {
+        throw new Error("This class belongs to another university.");
+      }
+    }
+    const { buildTutorPreview } = await import("@/lib/tutor.server");
+    const p = await buildTutorPreview(data);
+    return {
+      system: p.system,
+      maxOutputTokens: p.maxOutputTokens,
+      enabled: p.enabled,
+      envDisabled: p.runtime.envDisabled,
+      classEnabled: p.classEnabled,
+      blockedTopic: p.blockedTopic,
+    };
   });

@@ -7,6 +7,19 @@ import { pickAudioMimeType } from "@/lib/lecture-audio";
 import { encodeWav, isSilent } from "@/lib/wav";
 import { cn, formatDuration } from "@/lib/utils";
 import { levelBands } from "@/lib/motion";
+import {
+  LEGACY_SOUND_CHECK_KEYS,
+  METER_INTERVAL_MS,
+  OPTIMAL_SPEECH_DBFS,
+  initialHold,
+  initialQuiet,
+  rms,
+  rmsToDbfs,
+  smoothDb,
+  stepHold,
+  stepQuiet,
+} from "@/lib/sound-check";
+import { SoundCheckDialog } from "@/components/SoundCheck";
 
 /**
  * Live lecture transcription with start / pause / resume / finish.
@@ -23,6 +36,12 @@ import { levelBands } from "@/lib/motion";
  * Optionally ("Save the audio recording too") the microphone is also recorded with
  * MediaRecorder into one compact file (Opus/AAC, ~32 kbps ≈ 15 MB an hour) that is handed to
  * `onSave` with the transcript. Pausing pauses the file; audio can't survive a page reload.
+ *
+ * Pressing Record always opens a sound check dialog first: a live level bar, red below and green at or
+ * above the fixed optimal speech level (`OPTIMAL_SPEECH_DBFS`), that starts recording once it has
+ * stayed green for ~1 s (or on "Start anyway"). The microphone stream opened for the check is
+ * handed on to the recording, so there is only one prompt. While recording, 15 s continuously
+ * below the same level shows a quiet warning.
  */
 
 type Engine = "browser" | "ai";
@@ -82,6 +101,20 @@ const PAUSE_RMS = 0.012;
 export const MAX_RECORDING_SECONDS = 40 * 60;
 const SILENT_BARS = [0, 0, 0, 0, 0];
 const WARN_AT_SECONDS = MAX_RECORDING_SECONDS - 5 * 60;
+const MIC_CONSTRAINTS: MediaStreamConstraints = {
+  audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
+};
+
+function micErrorMessage(err: unknown) {
+  const name = err instanceof DOMException ? err.name : "";
+  return name === "NotAllowedError"
+    ? "Microphone access was blocked. Allow it in your browser to record."
+    : name === "NotFoundError"
+      ? "No microphone found."
+      : err instanceof Error
+        ? err.message
+        : "Could not start recording.";
+}
 
 // Minimal typing for the (still prefixed in some browsers) Web Speech API.
 type SpeechResultList = ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
@@ -162,6 +195,24 @@ export function AudioTranscriber({
     own: MediaStream | null;
   } | null>(null);
 
+  /** The record button: focus goes back to it when the sound check dialog closes. */
+  const recordButtonRef = useRef<HTMLButtonElement>(null);
+  /** The sound check dialog is open (before recording starts). */
+  const [checking, setChecking] = useState(false);
+  const checkingRef = useRef(false);
+  const [checkDb, setCheckDb] = useState<number | null>(null);
+  const checkRef = useRef<{
+    stream: MediaStream;
+    ctx: AudioContext;
+    timer: ReturnType<typeof setInterval>;
+  } | null>(null);
+  /** The sound check's microphone stream, waiting to be adopted by the recording. */
+  const pendingStreamRef = useRef<MediaStream | null>(null);
+  /** "Sound level OK — recording" after an automatic start. */
+  const [notice, setNotice] = useState<string | null>(null);
+  /** It has been very quiet for 15 s while recording. */
+  const [quietWarning, setQuietWarning] = useState(false);
+
   const setStatusBoth = (s: Status) => {
     statusRef.current = s;
     setStatus(s);
@@ -200,10 +251,18 @@ export function AudioTranscriber({
   useEffect(() => {
     try {
       setSaveAudio(localStorage.getItem("lectureloop:save-audio") === "1");
+      // The sound check is no longer optional; drop the old opt-in preferences.
+      for (const key of LEGACY_SOUND_CHECK_KEYS) localStorage.removeItem(key);
     } catch {
       /* storage unavailable */
     }
   }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(id);
+  }, [notice]);
 
   // With Whisper on the server, default to the more accurate AI engine.
   useEffect(() => {
@@ -265,13 +324,18 @@ export function AudioTranscriber({
 
   // The level bars stop whenever recording stops (pause, finish, an error).
   useEffect(() => {
-    if (status !== "recording") stopMeter();
+    if (status !== "recording") {
+      stopMeter();
+      setQuietWarning(false);
+    }
   }, [status]);
 
   // Stop everything on unmount.
   useEffect(
     () => () => {
       statusRef.current = "idle";
+      closeCheck(false);
+      releasePendingStream();
       stopMeter();
       recognitionRef.current?.abort();
       stopAudioCapture();
@@ -293,9 +357,7 @@ export function AudioTranscriber({
     const mime = pickAudioMimeType();
     if (mime === null)
       throw new Error("This browser can't record audio. Turn off saving the audio to transcribe.");
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
-    });
+    const stream = await micStream();
     const rec = new MediaRecorder(stream, {
       ...(mime ? { mimeType: mime } : {}),
       audioBitsPerSecond: 32000,
@@ -434,9 +496,7 @@ export function AudioTranscriber({
   }
 
   async function startAudioCapture() {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
-    });
+    const stream = await micStream();
     const ctx = new AudioContext();
     const source = ctx.createMediaStreamSource(stream);
     const node = ctx.createScriptProcessor(4096, 1, 1);
@@ -479,11 +539,19 @@ export function AudioTranscriber({
   // ------------------------------------------------------------ level meter
 
   async function startMeter() {
-    if (meterRef.current || typeof AudioContext === "undefined") return;
+    // A sound check stream nobody else adopted becomes the meter's own (no second prompt).
+    const pending = pendingStreamRef.current;
+    pendingStreamRef.current = null;
+    if (meterRef.current || typeof AudioContext === "undefined") {
+      pending?.getTracks().forEach((t) => t.stop());
+      return;
+    }
     try {
       // Reuse a microphone stream that is already open; otherwise open one just for the bars.
       const shared = audioRef.current?.stream ?? recorderRef.current?.stream ?? null;
-      const stream = shared ?? (await navigator.mediaDevices?.getUserMedia({ audio: true }));
+      if (shared) pending?.getTracks().forEach((t) => t.stop());
+      const stream =
+        shared ?? pending ?? (await navigator.mediaDevices?.getUserMedia({ audio: true }));
       if (!stream) return;
       if (statusRef.current !== "recording" || meterRef.current) {
         if (!shared) stream.getTracks().forEach((t) => t.stop());
@@ -496,9 +564,22 @@ export function AudioTranscriber({
       analyser.smoothingTimeConstant = 0.6;
       ctx.createMediaStreamSource(stream).connect(analyser);
       const data = new Uint8Array(analyser.frequencyBinCount);
+      const wave = new Float32Array(analyser.fftSize);
+      // Quiet warning: 15 s continuously below the optimal speech level.
+      let smoothed: number | null = null;
+      let quiet = initialQuiet();
+      let last = performance.now();
       const timer = setInterval(() => {
         analyser.getByteFrequencyData(data);
         setBars(levelBands(data, SILENT_BARS.length));
+        const now = performance.now();
+        const dt = now - last;
+        last = now;
+        analyser.getFloatTimeDomainData(wave);
+        smoothed = smoothDb(smoothed, rmsToDbfs(rms(wave)), 0.2);
+        const next = stepQuiet(quiet, smoothed, OPTIMAL_SPEECH_DBFS, dt);
+        if (next.warning !== quiet.warning) setQuietWarning(next.warning);
+        quiet = next;
       }, 66);
       meterRef.current = { ctx, timer, own: shared ? null : stream };
     } catch {
@@ -516,7 +597,103 @@ export function AudioTranscriber({
     setBars(SILENT_BARS);
   }
 
+  // ------------------------------------------------------------ sound check
+
+  /** The sound check's stream when there is one (handed over once), else a new one. */
+  async function micStream() {
+    const pending = pendingStreamRef.current;
+    if (pending) {
+      pendingStreamRef.current = null;
+      return pending;
+    }
+    return navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS);
+  }
+
+  function releasePendingStream() {
+    pendingStreamRef.current?.getTracks().forEach((t) => t.stop());
+    pendingStreamRef.current = null;
+  }
+
+  /** Closes the sound check; returns its microphone stream when `keepStream`, else stops it. */
+  function closeCheck(keepStream: boolean): MediaStream | null {
+    checkingRef.current = false;
+    setChecking(false);
+    setCheckDb(null);
+    const c = checkRef.current;
+    checkRef.current = null;
+    if (!c) return null;
+    clearInterval(c.timer);
+    void c.ctx.close();
+    if (keepStream) return c.stream;
+    c.stream.getTracks().forEach((t) => t.stop());
+    return null;
+  }
+
+  async function openCheck() {
+    if (checkingRef.current) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof AudioContext === "undefined") {
+      toast.error("This browser can't access the microphone.");
+      return;
+    }
+    checkingRef.current = true;
+    setChecking(true);
+    setCheckDb(null);
+    setNotice(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS);
+      if (!checkingRef.current) {
+        // Cancelled while the permission prompt was up.
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const ctx = new AudioContext();
+      void ctx.resume();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 2048;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const wave = new Float32Array(analyser.fftSize);
+      let smoothed: number | null = null;
+      let hold = initialHold();
+      let last = performance.now();
+      const timer = setInterval(() => {
+        analyser.getFloatTimeDomainData(wave);
+        const now = performance.now();
+        const dt = now - last;
+        last = now;
+        smoothed = smoothDb(smoothed, rmsToDbfs(rms(wave)));
+        setCheckDb(smoothed);
+        hold = stepHold(hold, smoothed, OPTIMAL_SPEECH_DBFS, dt);
+        if (hold.passed) beginFromCheck(true);
+      }, METER_INTERVAL_MS);
+      checkRef.current = { stream, ctx, timer };
+    } catch (err) {
+      checkingRef.current = false;
+      setChecking(false);
+      toast.error(micErrorMessage(err));
+    }
+  }
+
+  /** Starts recording from the sound check, reusing its microphone stream. */
+  function beginFromCheck(auto: boolean) {
+    const stream = closeCheck(true);
+    if (!stream) return;
+    pendingStreamRef.current = stream;
+    if (auto) setNotice("Sound level OK — recording");
+    void startRef.current();
+  }
+
+  function cancelCheck() {
+    closeCheck(false);
+    releasePendingStream();
+  }
+
   // ------------------------------------------------------------ controls
+
+  function onRecordPress() {
+    if (checkingRef.current) return cancelCheck();
+    if (statusRef.current === "recording") return pause();
+    void openCheck();
+  }
 
   async function start() {
     try {
@@ -533,19 +710,14 @@ export function AudioTranscriber({
       }
       void startMeter();
     } catch (err) {
+      releasePendingStream();
+      setNotice(null);
       setStatusBoth(textRef.current ? "paused" : "idle");
-      const name = err instanceof DOMException ? err.name : "";
-      toast.error(
-        name === "NotAllowedError"
-          ? "Microphone access was blocked. Allow it in your browser to record."
-          : name === "NotFoundError"
-            ? "No microphone found."
-            : err instanceof Error
-              ? err.message
-              : "Could not start recording.",
-      );
+      toast.error(micErrorMessage(err));
     }
   }
+  const startRef = useRef(start);
+  startRef.current = start;
 
   function pause() {
     setStatusBoth("paused");
@@ -558,6 +730,7 @@ export function AudioTranscriber({
   }
 
   async function finish() {
+    cancelCheck();
     if (statusRef.current === "recording") pause();
     setStatusBoth("saving");
     await queueRef.current; // wait for in-flight AI chunks
@@ -583,6 +756,7 @@ export function AudioTranscriber({
   }
 
   function reset() {
+    cancelCheck();
     limitHandled.current = false;
     discardRecorder();
     setAudioLost(false);
@@ -599,7 +773,7 @@ export function AudioTranscriber({
     }
   }
 
-  const busy = status === "recording" || status === "saving";
+  const busy = status === "recording" || status === "saving" || checking;
   const hasContent = Boolean(text.trim());
 
   return (
@@ -608,20 +782,23 @@ export function AudioTranscriber({
         {/* Round record button; while recording it stretches into a "Recording · m:ss"
             pill with level bars and a stop square. Stopping pauses (resume or finish & save). */}
         <button
+          ref={recordButtonRef}
           type="button"
           className="motion-rec-btn"
-          onClick={() => (status === "recording" ? pause() : void start())}
+          onClick={onRecordPress}
           disabled={
             status === "saving" ||
             (status === "paused" && seconds >= MAX_RECORDING_SECONDS) ||
             (offline && status === "idle")
           }
           aria-label={
-            status === "recording"
-              ? "Stop recording"
-              : status === "paused"
-                ? "Start recording (resume)"
-                : "Start recording"
+            checking
+              ? "Cancel sound check"
+              : status === "recording"
+                ? "Stop recording"
+                : status === "paused"
+                  ? "Start recording (resume)"
+                  : "Start recording"
           }
           aria-pressed={status === "recording"}
           title={
@@ -634,7 +811,7 @@ export function AudioTranscriber({
                   : undefined
           }
           data-testid="record-button"
-          data-state={status}
+          data-state={checking ? "checking" : status}
         >
           <span className="motion-rec" data-on={status === "recording"} aria-hidden="true">
             <span className="motion-rec-inner">
@@ -649,10 +826,11 @@ export function AudioTranscriber({
               </span>
             </span>
           </span>
-          {status === "idle" && (
+          {checking && <span>Checking sound…</span>}
+          {!checking && status === "idle" && (
             <span>{offline ? "Transcribing needs internet" : "Start transcribing"}</span>
           )}
-          {status === "paused" && <span>Resume</span>}
+          {!checking && status === "paused" && <span>Resume</span>}
         </button>
         {(status === "recording" || status === "paused" || status === "saving") && (
           <Button
@@ -686,13 +864,15 @@ export function AudioTranscriber({
             aria-hidden
           />
           <span aria-live="polite">
-            {status === "recording"
-              ? "Recording"
-              : status === "paused"
-                ? "Paused"
-                : status === "saving"
-                  ? "Saving"
-                  : "Ready"}{" "}
+            {checking
+              ? "Checking sound"
+              : status === "recording"
+                ? "Recording"
+                : status === "paused"
+                  ? "Paused"
+                  : status === "saving"
+                    ? "Saving"
+                    : "Ready"}{" "}
             ·{" "}
             <span
               className={cn(seconds >= WARN_AT_SECONDS && "font-medium text-amber-600")}
@@ -749,7 +929,7 @@ export function AudioTranscriber({
             <input
               type="checkbox"
               checked={saveAudio}
-              disabled={status !== "idle"}
+              disabled={status !== "idle" || checking}
               onChange={(e) => {
                 setSaveAudio(e.target.checked);
                 try {
@@ -770,6 +950,37 @@ export function AudioTranscriber({
           </span>
         </div>
       )}
+
+      {!checking && status === "idle" && (
+        <p className="text-xs text-muted-foreground" data-testid="sound-check-help">
+          A quick sound check runs first, so you know the lecture is loud enough to transcribe.
+        </p>
+      )}
+
+      <SoundCheckDialog
+        open={checking}
+        db={checkDb}
+        onStartAnyway={() => beginFromCheck(false)}
+        onCancel={cancelCheck}
+        returnFocusRef={recordButtonRef}
+      />
+
+      <p
+        role="status"
+        aria-live="polite"
+        data-testid="sound-check-status"
+        className={cn(
+          "text-sm",
+          !(status === "recording" && (quietWarning || notice)) && "sr-only",
+          quietWarning ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
+        )}
+      >
+        {status === "recording"
+          ? quietWarning
+            ? "It's very quiet — the transcript may be incomplete."
+            : (notice ?? "")
+          : ""}
+      </p>
 
       {engine === "ai" && status === "recording" && (
         <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>

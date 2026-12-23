@@ -14,6 +14,7 @@ import {
   KeyRound,
   Loader2,
   LogOut,
+  Shield,
   Sparkles,
   UserRound,
 } from "lucide-react";
@@ -24,6 +25,7 @@ import { AvatarUploader } from "@/components/AvatarUploader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { REMINDERS_KEY } from "@/components/RemindersCard";
+import { useRoles } from "@/hooks/useRoles";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -233,10 +235,34 @@ function ProfileContent({ profile }: { profile: ProfileData }) {
         <PlanSection />
         <ClassesSection />
         <DeviceSection />
+        <AdminPortalSection />
         <TourSection />
         <ActionsSection email={user.email ?? ""} canChangePassword={hasPassword(method)} />
       </div>
     </>
+  );
+}
+
+/** Admin accounts only: a way into the separate admin portal. (REQ-2026-12-22-admin-portal-link-for-admins) */
+function AdminPortalSection() {
+  const { showAdminLink } = useRoles();
+  if (!showAdminLink) return null;
+  return (
+    <Section title="Admin portal" icon={<Shield />} testId="profile-admin-portal">
+      <p className="text-sm text-home-text">
+        Your account has admin access. Manage users, classes, subjects and settings in the admin
+        portal.
+      </p>
+      <Link
+        to="/admin"
+        className={cn(quietBtn, "mt-4")}
+        style={{ outlineColor: accent }}
+        data-testid="profile-open-admin-portal"
+      >
+        <Shield className="h-4 w-4" style={{ color: accent }} aria-hidden="true" />
+        Open admin portal
+      </Link>
+    </Section>
   );
 }
 

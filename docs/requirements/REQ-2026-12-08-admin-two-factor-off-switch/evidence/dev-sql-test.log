@@ -1,0 +1,905 @@
+PostgreSQL: PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+Date: 2026-12-08T16:33:51Z
+
+=== Scenario A: part 2 (20261208120100) NOT applied; new migration run twice
+[t_a] applied 46 earlier migrations
+[t_a] applied 20261208130000_admin_mfa_switch.sql: OK
+[t_a] applied 20261208130000_admin_mfa_switch.sql: OK
+== AC-8: after running the migration twice
+           expect           
+----------------------------
+ PASS one settings row -> 1
+(1 row)
+
+                  expect                   
+-------------------------------------------
+ PASS default require_mfa = false -> false
+(1 row)
+
+               expect                
+-------------------------------------
+ PASS re-run wrote no audit row -> 0
+(1 row)
+
+          expect          
+--------------------------
+ PASS RLS enabled -> true
+(1 row)
+
+        expect         
+-----------------------
+ PASS no policies -> 0
+(1 row)
+
+== AC-7: clients cannot read or write the settings
+                                       expect                                        
+-------------------------------------------------------------------------------------
+ PASS anon select refused -> ERR permission denied for table admin_security_settings
+(1 row)
+
+                                            expect                                            
+----------------------------------------------------------------------------------------------
+ PASS authenticated select refused -> ERR permission denied for table admin_security_settings
+(1 row)
+
+                                            expect                                            
+----------------------------------------------------------------------------------------------
+ PASS authenticated update refused -> ERR permission denied for table admin_security_settings
+(1 row)
+
+                                            expect                                            
+----------------------------------------------------------------------------------------------
+ PASS authenticated insert refused -> ERR permission denied for table admin_security_settings
+(1 row)
+
+               expect                
+-------------------------------------
+ PASS service role reads -> OK false
+(1 row)
+
+                                           expect                                            
+---------------------------------------------------------------------------------------------
+ PASS service role delete refused -> ERR permission denied for table admin_security_settings
+(1 row)
+
+                                     expect                                      
+---------------------------------------------------------------------------------
+ PASS truncate refused (owner) -> ERR admin_security_settings can't be truncated
+(1 row)
+
+== AC-4: require_mfa = false, admin_set_role at aal1 with a fresh password
+                          expect                          
+----------------------------------------------------------
+ PASS admin aal1 fresh password: grant student -> OK true
+(1 row)
+
+                                     expect                                      
+---------------------------------------------------------------------------------
+ PASS admin with enrolled factor, aal1 fresh password: revoke student -> OK true
+(1 row)
+
+                             expect                              
+-----------------------------------------------------------------
+ PASS audit row: aal1, via admin_set_role -> aal1 admin_set_role
+(1 row)
+
+                                       expect                                        
+-------------------------------------------------------------------------------------
+ PASS aal1 stale password (11 min) refused -> ERR Confirm your password to continue.
+(1 row)
+
+                               expect                               
+--------------------------------------------------------------------
+ PASS aal1 no amr refused -> ERR Confirm your password to continue.
+(1 row)
+
+                                          expect                                           
+-------------------------------------------------------------------------------------------
+ PASS aal1 fresh TOTP but stale password refused -> ERR Confirm your password to continue.
+(1 row)
+
+                      expect                       
+---------------------------------------------------
+ PASS aal2 with fresh password accepted -> OK true
+(1 row)
+
+                     expect                     
+------------------------------------------------
+ PASS no aal claim refused -> ERR Not signed in
+(1 row)
+
+                     expect                      
+-------------------------------------------------
+ PASS not signed in refused -> ERR Not signed in
+(1 row)
+
+                            expect                             
+---------------------------------------------------------------
+ PASS student refused -> ERR Forbidden: admin access required.
+(1 row)
+
+                                      expect                                       
+-----------------------------------------------------------------------------------
+ PASS admin cannot grant admin -> ERR Only the super admin can change admin roles.
+(1 row)
+
+                                           expect                                            
+---------------------------------------------------------------------------------------------
+ PASS admin cannot touch other university -> ERR This account belongs to another university.
+(1 row)
+
+                                              expect                                               
+---------------------------------------------------------------------------------------------------
+ PASS admin cannot manage super admin -> ERR Only the super admin can manage other admin accounts.
+(1 row)
+
+                                      expect                                      
+----------------------------------------------------------------------------------
+ PASS nobody removes own admin role -> ERR You cannot remove your own admin role.
+(1 row)
+
+                                                        expect                                                         
+-----------------------------------------------------------------------------------------------------------------------
+ PASS last super admin cannot remove self -> ERR You are the last super admin. Make another account super admin first.
+(1 row)
+
+                         expect                         
+--------------------------------------------------------
+ PASS super aal1 fresh password grants admin -> OK true
+(1 row)
+
+                         expect                          
+---------------------------------------------------------
+ PASS super aal1 fresh password revokes admin -> OK true
+(1 row)
+
+== AC-7: turning the switch on (SQL editor) is audited
+         expect         
+------------------------
+ PASS switch on -> true
+(1 row)
+
+                 expect                 
+----------------------------------------
+ PASS one audit row for the upsert -> 1
+(1 row)
+
+                        expect                         
+-------------------------------------------------------
+ PASS audit row content -> system false->true database
+(1 row)
+
+== AC-5: require_mfa = true, exactly as #122
+                                  expect                                  
+--------------------------------------------------------------------------
+ PASS aal1 fresh password refused -> ERR Two-factor verification required
+(1 row)
+
+                                         expect                                         
+----------------------------------------------------------------------------------------
+ PASS aal2 stale TOTP refused -> ERR Enter a fresh 6-digit code to confirm this action.
+(1 row)
+
+                                         expect                                          
+-----------------------------------------------------------------------------------------
+ PASS aal2 no TOTP amr refused -> ERR Enter a fresh 6-digit code to confirm this action.
+(1 row)
+
+                  expect                  
+------------------------------------------
+ PASS aal2 fresh TOTP accepted -> OK true
+(1 row)
+
+                                               expect                                               
+----------------------------------------------------------------------------------------------------
+ PASS aal2 fresh TOTP: university rule unchanged -> ERR This account belongs to another university.
+(1 row)
+
+== service role switching it off is audited with db_role
+                expect                
+--------------------------------------
+ PASS service role update -> OK false
+(1 row)
+
+                            expect                            
+--------------------------------------------------------------
+ PASS audit row for service role -> system false service_role
+(1 row)
+
+== missing row means false; read error fails closed
+                           expect                            
+-------------------------------------------------------------
+ PASS delete audited (require_mfa now false) -> DELETE false
+(1 row)
+
+                        expect                        
+------------------------------------------------------
+ PASS no row: aal1 fresh password accepted -> OK true
+(1 row)
+
+                                       expect                                       
+------------------------------------------------------------------------------------
+ PASS no row: aal1 stale password refused -> ERR Confirm your password to continue.
+(1 row)
+
+                                                 expect                                                 
+--------------------------------------------------------------------------------------------------------
+ PASS settings unreadable: fails closed -> ERR relation "public.admin_security_settings" does not exist
+(1 row)
+
+                         expect                         
+--------------------------------------------------------
+ PASS row restored by the one-statement upsert -> false
+(1 row)
+
+                                                                     expect                                                                      
+-------------------------------------------------------------------------------------------------------------------------------------------------
+ PASS second row impossible -> ERR new row for relation "admin_security_settings" violates check constraint "admin_security_settings_single_row"
+(1 row)
+
+== AC-6: #122 protections unchanged
+                                            expect                                             
+-----------------------------------------------------------------------------------------------
+ PASS audit log still append-only -> ERR admin_audit_log is append-only: UPDATE is not allowed
+(1 row)
+
+                                      expect                                      
+----------------------------------------------------------------------------------
+ PASS audit log delete refused -> ERR permission denied for table admin_audit_log
+(1 row)
+
+                                                                    expect                                                                    
+----------------------------------------------------------------------------------------------------------------------------------------------
+ PASS last super admin guard (SQL editor) -> ERR The last super admin can't be removed or downgraded. Make another account super admin first.
+(1 row)
+
+                expect                
+--------------------------------------
+ PASS role audit trigger present -> 3
+(1 row)
+
+                                            expect                                            
+----------------------------------------------------------------------------------------------
+ PASS direct user_roles write by client refused -> ERR permission denied for table user_roles
+(1 row)
+
+                                                 expect                                                  
+---------------------------------------------------------------------------------------------------------
+ PASS sign-in attempts still closed to clients -> ERR permission denied for table admin_sign_in_attempts
+(1 row)
+
+                                            expect                                             
+-----------------------------------------------------------------------------------------------
+ PASS admin_set_role not callable by anon -> ERR permission denied for function admin_set_role
+(1 row)
+
+== results
+ n  |  r   |                              label                              |                                                      actual                                                       
+----+------+-----------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------
+  1 | PASS | one settings row                                                | 1
+  2 | PASS | default require_mfa = false                                     | false
+  3 | PASS | re-run wrote no audit row                                       | 0
+  4 | PASS | RLS enabled                                                     | true
+  5 | PASS | no policies                                                     | 0
+  6 | PASS | anon select refused                                             | ERR permission denied for table admin_security_settings
+  7 | PASS | authenticated select refused                                    | ERR permission denied for table admin_security_settings
+  8 | PASS | authenticated update refused                                    | ERR permission denied for table admin_security_settings
+  9 | PASS | authenticated insert refused                                    | ERR permission denied for table admin_security_settings
+ 10 | PASS | service role reads                                              | OK false
+ 11 | PASS | service role delete refused                                     | ERR permission denied for table admin_security_settings
+ 12 | PASS | truncate refused (owner)                                        | ERR admin_security_settings can't be truncated
+ 13 | PASS | admin aal1 fresh password: grant student                        | OK true
+ 14 | PASS | admin with enrolled factor, aal1 fresh password: revoke student | OK true
+ 15 | PASS | audit row: aal1, via admin_set_role                             | aal1 admin_set_role
+ 16 | PASS | aal1 stale password (11 min) refused                            | ERR Confirm your password to continue.
+ 17 | PASS | aal1 no amr refused                                             | ERR Confirm your password to continue.
+ 18 | PASS | aal1 fresh TOTP but stale password refused                      | ERR Confirm your password to continue.
+ 19 | PASS | aal2 with fresh password accepted                               | OK true
+ 20 | PASS | no aal claim refused                                            | ERR Not signed in
+ 21 | PASS | not signed in refused                                           | ERR Not signed in
+ 22 | PASS | student refused                                                 | ERR Forbidden: admin access required.
+ 23 | PASS | admin cannot grant admin                                        | ERR Only the super admin can change admin roles.
+ 24 | PASS | admin cannot touch other university                             | ERR This account belongs to another university.
+ 25 | PASS | admin cannot manage super admin                                 | ERR Only the super admin can manage other admin accounts.
+ 26 | PASS | nobody removes own admin role                                   | ERR You cannot remove your own admin role.
+ 27 | PASS | last super admin cannot remove self                             | ERR You are the last super admin. Make another account super admin first.
+ 28 | PASS | super aal1 fresh password grants admin                          | OK true
+ 29 | PASS | super aal1 fresh password revokes admin                         | OK true
+ 30 | PASS | switch on                                                       | true
+ 31 | PASS | one audit row for the upsert                                    | 1
+ 32 | PASS | audit row content                                               | system false->true database
+ 33 | PASS | aal1 fresh password refused                                     | ERR Two-factor verification required
+ 34 | PASS | aal2 stale TOTP refused                                         | ERR Enter a fresh 6-digit code to confirm this action.
+ 35 | PASS | aal2 no TOTP amr refused                                        | ERR Enter a fresh 6-digit code to confirm this action.
+ 36 | PASS | aal2 fresh TOTP accepted                                        | OK true
+ 37 | PASS | aal2 fresh TOTP: university rule unchanged                      | ERR This account belongs to another university.
+ 38 | PASS | service role update                                             | OK false
+ 39 | PASS | audit row for service role                                      | system false service_role
+ 40 | PASS | delete audited (require_mfa now false)                          | DELETE false
+ 41 | PASS | no row: aal1 fresh password accepted                            | OK true
+ 42 | PASS | no row: aal1 stale password refused                             | ERR Confirm your password to continue.
+ 43 | PASS | settings unreadable: fails closed                               | ERR relation "public.admin_security_settings" does not exist
+ 44 | PASS | row restored by the one-statement upsert                        | false
+ 45 | PASS | second row impossible                                           | ERR new row for relation "admin_security_settings" violates check constraint "admin_security_settings_single_row"
+ 46 | PASS | audit log still append-only                                     | ERR admin_audit_log is append-only: UPDATE is not allowed
+ 47 | PASS | audit log delete refused                                        | ERR permission denied for table admin_audit_log
+ 48 | PASS | last super admin guard (SQL editor)                             | ERR The last super admin can't be removed or downgraded. Make another account super admin first.
+ 49 | PASS | role audit trigger present                                      | 3
+ 50 | PASS | direct user_roles write by client refused                       | ERR permission denied for table user_roles
+ 51 | PASS | sign-in attempts still closed to clients                        | ERR permission denied for table admin_sign_in_attempts
+ 52 | PASS | admin_set_role not callable by anon                             | ERR permission denied for function admin_set_role
+(52 rows)
+
+ passed | failed 
+--------+--------
+     52 |      0
+(1 row)
+
+
+=== Scenario B: part 2 applied first; new migration run twice
+[t_b] applied 46 earlier migrations
+[t_b] applied 20261208120100_admin_client_policies.sql: OK
+[t_b] applied 20261208130000_admin_mfa_switch.sql: OK
+[t_b] applied 20261208130000_admin_mfa_switch.sql: OK
+== AC-8: after running the migration twice
+           expect           
+----------------------------
+ PASS one settings row -> 1
+(1 row)
+
+                  expect                   
+-------------------------------------------
+ PASS default require_mfa = false -> false
+(1 row)
+
+               expect                
+-------------------------------------
+ PASS re-run wrote no audit row -> 0
+(1 row)
+
+          expect          
+--------------------------
+ PASS RLS enabled -> true
+(1 row)
+
+        expect         
+-----------------------
+ PASS no policies -> 0
+(1 row)
+
+== AC-7: clients cannot read or write the settings
+                                       expect                                        
+-------------------------------------------------------------------------------------
+ PASS anon select refused -> ERR permission denied for table admin_security_settings
+(1 row)
+
+                                            expect                                            
+----------------------------------------------------------------------------------------------
+ PASS authenticated select refused -> ERR permission denied for table admin_security_settings
+(1 row)
+
+                                            expect                                            
+----------------------------------------------------------------------------------------------
+ PASS authenticated update refused -> ERR permission denied for table admin_security_settings
+(1 row)
+
+                                            expect                                            
+----------------------------------------------------------------------------------------------
+ PASS authenticated insert refused -> ERR permission denied for table admin_security_settings
+(1 row)
+
+               expect                
+-------------------------------------
+ PASS service role reads -> OK false
+(1 row)
+
+                                           expect                                            
+---------------------------------------------------------------------------------------------
+ PASS service role delete refused -> ERR permission denied for table admin_security_settings
+(1 row)
+
+                                     expect                                      
+---------------------------------------------------------------------------------
+ PASS truncate refused (owner) -> ERR admin_security_settings can't be truncated
+(1 row)
+
+== AC-4: require_mfa = false, admin_set_role at aal1 with a fresh password
+                          expect                          
+----------------------------------------------------------
+ PASS admin aal1 fresh password: grant student -> OK true
+(1 row)
+
+                                     expect                                      
+---------------------------------------------------------------------------------
+ PASS admin with enrolled factor, aal1 fresh password: revoke student -> OK true
+(1 row)
+
+                             expect                              
+-----------------------------------------------------------------
+ PASS audit row: aal1, via admin_set_role -> aal1 admin_set_role
+(1 row)
+
+                                       expect                                        
+-------------------------------------------------------------------------------------
+ PASS aal1 stale password (11 min) refused -> ERR Confirm your password to continue.
+(1 row)
+
+                               expect                               
+--------------------------------------------------------------------
+ PASS aal1 no amr refused -> ERR Confirm your password to continue.
+(1 row)
+
+                                          expect                                           
+-------------------------------------------------------------------------------------------
+ PASS aal1 fresh TOTP but stale password refused -> ERR Confirm your password to continue.
+(1 row)
+
+                      expect                       
+---------------------------------------------------
+ PASS aal2 with fresh password accepted -> OK true
+(1 row)
+
+                     expect                     
+------------------------------------------------
+ PASS no aal claim refused -> ERR Not signed in
+(1 row)
+
+                     expect                      
+-------------------------------------------------
+ PASS not signed in refused -> ERR Not signed in
+(1 row)
+
+                            expect                             
+---------------------------------------------------------------
+ PASS student refused -> ERR Forbidden: admin access required.
+(1 row)
+
+                                      expect                                       
+-----------------------------------------------------------------------------------
+ PASS admin cannot grant admin -> ERR Only the super admin can change admin roles.
+(1 row)
+
+                                           expect                                            
+---------------------------------------------------------------------------------------------
+ PASS admin cannot touch other university -> ERR This account belongs to another university.
+(1 row)
+
+                                              expect                                               
+---------------------------------------------------------------------------------------------------
+ PASS admin cannot manage super admin -> ERR Only the super admin can manage other admin accounts.
+(1 row)
+
+                                      expect                                      
+----------------------------------------------------------------------------------
+ PASS nobody removes own admin role -> ERR You cannot remove your own admin role.
+(1 row)
+
+                                                        expect                                                         
+-----------------------------------------------------------------------------------------------------------------------
+ PASS last super admin cannot remove self -> ERR You are the last super admin. Make another account super admin first.
+(1 row)
+
+                         expect                         
+--------------------------------------------------------
+ PASS super aal1 fresh password grants admin -> OK true
+(1 row)
+
+                         expect                          
+---------------------------------------------------------
+ PASS super aal1 fresh password revokes admin -> OK true
+(1 row)
+
+== AC-7: turning the switch on (SQL editor) is audited
+         expect         
+------------------------
+ PASS switch on -> true
+(1 row)
+
+                 expect                 
+----------------------------------------
+ PASS one audit row for the upsert -> 1
+(1 row)
+
+                        expect                         
+-------------------------------------------------------
+ PASS audit row content -> system false->true database
+(1 row)
+
+== AC-5: require_mfa = true, exactly as #122
+                                  expect                                  
+--------------------------------------------------------------------------
+ PASS aal1 fresh password refused -> ERR Two-factor verification required
+(1 row)
+
+                                         expect                                         
+----------------------------------------------------------------------------------------
+ PASS aal2 stale TOTP refused -> ERR Enter a fresh 6-digit code to confirm this action.
+(1 row)
+
+                                         expect                                          
+-----------------------------------------------------------------------------------------
+ PASS aal2 no TOTP amr refused -> ERR Enter a fresh 6-digit code to confirm this action.
+(1 row)
+
+                  expect                  
+------------------------------------------
+ PASS aal2 fresh TOTP accepted -> OK true
+(1 row)
+
+                                               expect                                               
+----------------------------------------------------------------------------------------------------
+ PASS aal2 fresh TOTP: university rule unchanged -> ERR This account belongs to another university.
+(1 row)
+
+== service role switching it off is audited with db_role
+                expect                
+--------------------------------------
+ PASS service role update -> OK false
+(1 row)
+
+                            expect                            
+--------------------------------------------------------------
+ PASS audit row for service role -> system false service_role
+(1 row)
+
+== missing row means false; read error fails closed
+                           expect                            
+-------------------------------------------------------------
+ PASS delete audited (require_mfa now false) -> DELETE false
+(1 row)
+
+                        expect                        
+------------------------------------------------------
+ PASS no row: aal1 fresh password accepted -> OK true
+(1 row)
+
+                                       expect                                       
+------------------------------------------------------------------------------------
+ PASS no row: aal1 stale password refused -> ERR Confirm your password to continue.
+(1 row)
+
+                                                 expect                                                 
+--------------------------------------------------------------------------------------------------------
+ PASS settings unreadable: fails closed -> ERR relation "public.admin_security_settings" does not exist
+(1 row)
+
+                         expect                         
+--------------------------------------------------------
+ PASS row restored by the one-statement upsert -> false
+(1 row)
+
+                                                                     expect                                                                      
+-------------------------------------------------------------------------------------------------------------------------------------------------
+ PASS second row impossible -> ERR new row for relation "admin_security_settings" violates check constraint "admin_security_settings_single_row"
+(1 row)
+
+== AC-6: #122 protections unchanged
+                                            expect                                             
+-----------------------------------------------------------------------------------------------
+ PASS audit log still append-only -> ERR admin_audit_log is append-only: UPDATE is not allowed
+(1 row)
+
+                                      expect                                      
+----------------------------------------------------------------------------------
+ PASS audit log delete refused -> ERR permission denied for table admin_audit_log
+(1 row)
+
+                                                                    expect                                                                    
+----------------------------------------------------------------------------------------------------------------------------------------------
+ PASS last super admin guard (SQL editor) -> ERR The last super admin can't be removed or downgraded. Make another account super admin first.
+(1 row)
+
+                expect                
+--------------------------------------
+ PASS role audit trigger present -> 3
+(1 row)
+
+                                            expect                                            
+----------------------------------------------------------------------------------------------
+ PASS direct user_roles write by client refused -> ERR permission denied for table user_roles
+(1 row)
+
+                                                 expect                                                  
+---------------------------------------------------------------------------------------------------------
+ PASS sign-in attempts still closed to clients -> ERR permission denied for table admin_sign_in_attempts
+(1 row)
+
+                                            expect                                             
+-----------------------------------------------------------------------------------------------
+ PASS admin_set_role not callable by anon -> ERR permission denied for function admin_set_role
+(1 row)
+
+== results
+ n  |  r   |                              label                              |                                                      actual                                                       
+----+------+-----------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------
+  1 | PASS | one settings row                                                | 1
+  2 | PASS | default require_mfa = false                                     | false
+  3 | PASS | re-run wrote no audit row                                       | 0
+  4 | PASS | RLS enabled                                                     | true
+  5 | PASS | no policies                                                     | 0
+  6 | PASS | anon select refused                                             | ERR permission denied for table admin_security_settings
+  7 | PASS | authenticated select refused                                    | ERR permission denied for table admin_security_settings
+  8 | PASS | authenticated update refused                                    | ERR permission denied for table admin_security_settings
+  9 | PASS | authenticated insert refused                                    | ERR permission denied for table admin_security_settings
+ 10 | PASS | service role reads                                              | OK false
+ 11 | PASS | service role delete refused                                     | ERR permission denied for table admin_security_settings
+ 12 | PASS | truncate refused (owner)                                        | ERR admin_security_settings can't be truncated
+ 13 | PASS | admin aal1 fresh password: grant student                        | OK true
+ 14 | PASS | admin with enrolled factor, aal1 fresh password: revoke student | OK true
+ 15 | PASS | audit row: aal1, via admin_set_role                             | aal1 admin_set_role
+ 16 | PASS | aal1 stale password (11 min) refused                            | ERR Confirm your password to continue.
+ 17 | PASS | aal1 no amr refused                                             | ERR Confirm your password to continue.
+ 18 | PASS | aal1 fresh TOTP but stale password refused                      | ERR Confirm your password to continue.
+ 19 | PASS | aal2 with fresh password accepted                               | OK true
+ 20 | PASS | no aal claim refused                                            | ERR Not signed in
+ 21 | PASS | not signed in refused                                           | ERR Not signed in
+ 22 | PASS | student refused                                                 | ERR Forbidden: admin access required.
+ 23 | PASS | admin cannot grant admin                                        | ERR Only the super admin can change admin roles.
+ 24 | PASS | admin cannot touch other university                             | ERR This account belongs to another university.
+ 25 | PASS | admin cannot manage super admin                                 | ERR Only the super admin can manage other admin accounts.
+ 26 | PASS | nobody removes own admin role                                   | ERR You cannot remove your own admin role.
+ 27 | PASS | last super admin cannot remove self                             | ERR You are the last super admin. Make another account super admin first.
+ 28 | PASS | super aal1 fresh password grants admin                          | OK true
+ 29 | PASS | super aal1 fresh password revokes admin                         | OK true
+ 30 | PASS | switch on                                                       | true
+ 31 | PASS | one audit row for the upsert                                    | 1
+ 32 | PASS | audit row content                                               | system false->true database
+ 33 | PASS | aal1 fresh password refused                                     | ERR Two-factor verification required
+ 34 | PASS | aal2 stale TOTP refused                                         | ERR Enter a fresh 6-digit code to confirm this action.
+ 35 | PASS | aal2 no TOTP amr refused                                        | ERR Enter a fresh 6-digit code to confirm this action.
+ 36 | PASS | aal2 fresh TOTP accepted                                        | OK true
+ 37 | PASS | aal2 fresh TOTP: university rule unchanged                      | ERR This account belongs to another university.
+ 38 | PASS | service role update                                             | OK false
+ 39 | PASS | audit row for service role                                      | system false service_role
+ 40 | PASS | delete audited (require_mfa now false)                          | DELETE false
+ 41 | PASS | no row: aal1 fresh password accepted                            | OK true
+ 42 | PASS | no row: aal1 stale password refused                             | ERR Confirm your password to continue.
+ 43 | PASS | settings unreadable: fails closed                               | ERR relation "public.admin_security_settings" does not exist
+ 44 | PASS | row restored by the one-statement upsert                        | false
+ 45 | PASS | second row impossible                                           | ERR new row for relation "admin_security_settings" violates check constraint "admin_security_settings_single_row"
+ 46 | PASS | audit log still append-only                                     | ERR admin_audit_log is append-only: UPDATE is not allowed
+ 47 | PASS | audit log delete refused                                        | ERR permission denied for table admin_audit_log
+ 48 | PASS | last super admin guard (SQL editor)                             | ERR The last super admin can't be removed or downgraded. Make another account super admin first.
+ 49 | PASS | role audit trigger present                                      | 3
+ 50 | PASS | direct user_roles write by client refused                       | ERR permission denied for table user_roles
+ 51 | PASS | sign-in attempts still closed to clients                        | ERR permission denied for table admin_sign_in_attempts
+ 52 | PASS | admin_set_role not callable by anon                             | ERR permission denied for function admin_set_role
+(52 rows)
+
+ passed | failed 
+--------+--------
+     52 |      0
+(1 row)
+
+
+=== Scenario C: new migration first, part 2 afterwards, then both again
+[t_c] applied 46 earlier migrations
+[t_c] applied 20261208130000_admin_mfa_switch.sql: OK
+[t_c] applied 20261208120100_admin_client_policies.sql: OK
+[t_c] applied 20261208130000_admin_mfa_switch.sql: OK
+[t_c] applied 20261208120100_admin_client_policies.sql: OK
+settings rows=1, require_mfa=false
+--------+--------
+     52 |      0
+(1 row)
+
+
+================ Appendix: harness used (local throwaway DB only) ================
+--- run.sh
+#!/bin/bash
+# Runs the admin MFA switch migration tests on a throwaway local PostgreSQL 16.
+set -u
+S=$(dirname "$0"); M=/home/user/wt-mfa/supabase/migrations
+P="psql -h /var/tmp/pg-mfa-test -p 55432 -U postgres -v ON_ERROR_STOP=1 -q -X"
+NEW=$M/20261208130000_admin_mfa_switch.sql; PART2=$M/20261208120100_admin_client_policies.sql
+base() { # $1 db: stub + every migration before part 2 / the new one
+  $P -c "DROP DATABASE IF EXISTS $1" -c "CREATE DATABASE $1"
+  $P -d $1 -f $S/stub.sql 2>&1 | grep -v NOTICE
+  for f in $M/*.sql; do case $f in *20261208120100*|*20261208130000*) continue;; esac
+    $P -d $1 -f $f >/dev/null 2>$S/err.txt || { echo "FAILED: $f"; cat $S/err.txt; exit 1; }; done
+  echo "[$1] applied $(ls $M/*.sql | grep -vc -e 20261208120100 -e 20261208130000) earlier migrations"
+}
+apply() { $P -d $1 -f $2 >/dev/null 2>$S/err.txt && echo "[$1] applied $(basename $2): OK" || { echo "[$1] $(basename $2): FAILED"; cat $S/err.txt; }; }
+echo "PostgreSQL: $($P -Atc 'select version()')"; echo "Date: $(date -u +%FT%TZ)"; echo
+echo "=== Scenario A: part 2 (20261208120100) NOT applied; new migration run twice"
+base t_a; apply t_a $NEW; apply t_a $NEW
+$P -d t_a -f $S/tests.sql 2>&1
+echo; echo "=== Scenario B: part 2 applied first; new migration run twice"
+base t_b; apply t_b $PART2; apply t_b $NEW; apply t_b $NEW
+$P -d t_b -f $S/tests.sql 2>&1
+echo; echo "=== Scenario C: new migration first, part 2 afterwards, then both again"
+base t_c; apply t_c $NEW; apply t_c $PART2; apply t_c $NEW; apply t_c $PART2
+$P -d t_c -Atc "select 'settings rows=' || count(*) || ', require_mfa=' || bool_and(require_mfa) from public.admin_security_settings"
+$P -d t_c -f $S/tests.sql 2>&1 | tail -4
+--- stub.sql (Supabase platform stand-in)
+-- Minimal local stand-in for the Supabase platform schemas (test only).
+DO $$ BEGIN
+  CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;
+  CREATE ROLE service_role NOLOGIN BYPASSRLS;
+  CREATE ROLE supabase_auth_admin NOLOGIN; CREATE ROLE supabase_storage_admin NOLOGIN;
+  CREATE ROLE dashboard_user NOLOGIN; CREATE ROLE authenticator NOLOGIN;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+CREATE SCHEMA IF NOT EXISTS auth; CREATE SCHEMA IF NOT EXISTS storage; CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+GRANT USAGE ON SCHEMA public, auth, storage, extensions TO anon, authenticated, service_role;
+CREATE TABLE auth.users (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text, raw_user_meta_data jsonb DEFAULT '{}'::jsonb,
+  raw_app_meta_data jsonb DEFAULT '{}'::jsonb, created_at timestamptz DEFAULT now(),
+  last_sign_in_at timestamptz, email_confirmed_at timestamptz, encrypted_password text,
+  is_anonymous boolean DEFAULT false, deleted_at timestamptz, banned_until timestamptz, phone text);
+CREATE TABLE auth.mfa_factors (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE, factor_type text, status text, friendly_name text);
+CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS
+  $$ SELECT NULLIF(current_setting('request.jwt.claims', true), '')::jsonb $$;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT (auth.jwt()->>'sub')::uuid $$;
+CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT auth.jwt()->>'role' $$;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA auth TO anon, authenticated, service_role;
+CREATE TABLE storage.buckets (id text PRIMARY KEY, name text, public boolean DEFAULT false,
+  file_size_limit bigint, allowed_mime_types text[], owner uuid, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
+CREATE TABLE storage.objects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text REFERENCES storage.buckets(id),
+  name text, owner uuid, metadata jsonb, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+CREATE FUNCTION storage.foldername(name text) RETURNS text[] LANGUAGE sql IMMUTABLE AS
+  $$ SELECT (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'),1)-1] $$;
+CREATE FUNCTION storage.extension(name text) RETURNS text LANGUAGE sql IMMUTABLE AS
+  $$ SELECT reverse(split_part(reverse(name), '.', 1)) $$;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+--- tests.sql
+-- Behaviour tests for 20261208130000_admin_mfa_switch.sql (local throwaway DB only).
+\set ON_ERROR_STOP on
+SET client_min_messages = warning;
+CREATE SCHEMA IF NOT EXISTS test;
+CREATE TABLE IF NOT EXISTS test.results (n serial, label text, actual text, expected text, pass boolean);
+TRUNCATE test.results;
+
+CREATE OR REPLACE FUNCTION test.try(_role text, _claims jsonb, _sql text) RETURNS text
+LANGUAGE plpgsql AS $$
+DECLARE v text;
+BEGIN
+  BEGIN
+    PERFORM set_config('request.jwt.claims', COALESCE(_claims::text, ''), true);
+    EXECUTE format('SET LOCAL ROLE %I', _role);
+    EXECUTE _sql INTO v;
+    RESET ROLE;
+    PERFORM set_config('request.jwt.claims', '', true);
+    RETURN 'OK ' || COALESCE(v, 'null');
+  EXCEPTION WHEN others THEN
+    RETURN 'ERR ' || SQLERRM;
+  END;
+END $$;
+
+CREATE OR REPLACE FUNCTION test.claims(_uid uuid, _aal text, _pw_ago int, _totp_ago int DEFAULT NULL) RETURNS jsonb
+LANGUAGE sql AS $$
+  SELECT jsonb_strip_nulls(jsonb_build_object(
+    'sub', _uid, 'role', 'authenticated', 'aal', _aal,
+    'amr', (SELECT jsonb_agg(x) FROM (
+       SELECT jsonb_build_object('method', 'password', 'timestamp', extract(epoch FROM now())::bigint - _pw_ago) x
+       WHERE _pw_ago IS NOT NULL
+       UNION ALL
+       SELECT jsonb_build_object('method', 'totp', 'timestamp', extract(epoch FROM now())::bigint - _totp_ago)
+       WHERE _totp_ago IS NOT NULL) s)))
+$$;
+
+CREATE OR REPLACE FUNCTION test.expect(_label text, _actual text, _expected text) RETURNS text
+LANGUAGE plpgsql AS $$
+DECLARE ok boolean := _actual LIKE _expected || '%';
+BEGIN
+  INSERT INTO test.results (label, actual, expected, pass) VALUES (_label, _actual, _expected, ok);
+  RETURN CASE WHEN ok THEN 'PASS ' ELSE 'FAIL ' END || _label || ' -> ' || _actual;
+END $$;
+
+-- ---------------------------------------------------------------- seed (fixed ids)
+SET session_replication_role = replica; -- skip sign-up triggers for seeding
+INSERT INTO public.universities (id, name, email_domain) VALUES
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'Uni A', 'a.test'),
+  ('aaaaaaaa-0000-0000-0000-000000000002', 'Uni B', 'b.test') ON CONFLICT DO NOTHING;
+INSERT INTO auth.users (id, email) VALUES
+  ('00000000-0000-0000-0000-0000000000a1', 'super@a.test'),
+  ('00000000-0000-0000-0000-0000000000a2', 'admin@a.test'),
+  ('00000000-0000-0000-0000-0000000000a3', 'student@a.test'),
+  ('00000000-0000-0000-0000-0000000000a4', 'student@b.test'),
+  ('00000000-0000-0000-0000-0000000000a5', 'newadmin@a.test') ON CONFLICT DO NOTHING;
+INSERT INTO public.profiles (id, full_name, university_id) VALUES
+  ('00000000-0000-0000-0000-0000000000a1', 'Super', NULL),
+  ('00000000-0000-0000-0000-0000000000a2', 'Admin A', 'aaaaaaaa-0000-0000-0000-000000000001'),
+  ('00000000-0000-0000-0000-0000000000a3', 'Student A', 'aaaaaaaa-0000-0000-0000-000000000001'),
+  ('00000000-0000-0000-0000-0000000000a4', 'Student B', 'aaaaaaaa-0000-0000-0000-000000000002'),
+  ('00000000-0000-0000-0000-0000000000a5', 'New admin', 'aaaaaaaa-0000-0000-0000-000000000001') ON CONFLICT DO NOTHING;
+SET session_replication_role = origin;
+INSERT INTO public.user_roles (user_id, role) VALUES
+  ('00000000-0000-0000-0000-0000000000a1', 'super_admin'),
+  ('00000000-0000-0000-0000-0000000000a2', 'admin'),
+  ('00000000-0000-0000-0000-0000000000a3', 'student'),
+  ('00000000-0000-0000-0000-0000000000a4', 'student') ON CONFLICT DO NOTHING;
+-- admin@a.test has a verified TOTP factor (it must not matter while the switch is off).
+INSERT INTO auth.mfa_factors (user_id, factor_type, status)
+SELECT '00000000-0000-0000-0000-0000000000a2', 'totp', 'verified'
+WHERE NOT EXISTS (SELECT 1 FROM auth.mfa_factors WHERE user_id = '00000000-0000-0000-0000-0000000000a2');
+
+\set SUPER '\'00000000-0000-0000-0000-0000000000a1\''
+\set ADMIN '\'00000000-0000-0000-0000-0000000000a2\''
+\set STUA '\'00000000-0000-0000-0000-0000000000a3\''
+\set STUB '\'00000000-0000-0000-0000-0000000000a4\''
+\set NEWA '\'00000000-0000-0000-0000-0000000000a5\''
+
+\echo '== AC-8: after running the migration twice'
+SELECT test.expect('one settings row', (SELECT count(*)::text FROM public.admin_security_settings), '1');
+SELECT test.expect('default require_mfa = false', (SELECT require_mfa::text FROM public.admin_security_settings), 'false');
+SELECT test.expect('re-run wrote no audit row', (SELECT count(*)::text FROM public.admin_audit_log WHERE action = 'security.require_mfa'), '0');
+SELECT test.expect('RLS enabled', (SELECT relrowsecurity::text FROM pg_class WHERE oid = 'public.admin_security_settings'::regclass), 'true');
+SELECT test.expect('no policies', (SELECT count(*)::text FROM pg_policies WHERE tablename = 'admin_security_settings'), '0');
+
+\echo '== AC-7: clients cannot read or write the settings'
+SELECT test.expect('anon select refused', test.try('anon', NULL, 'SELECT require_mfa::text FROM public.admin_security_settings'), 'ERR permission denied');
+SELECT test.expect('authenticated select refused', test.try('authenticated', test.claims(:ADMIN, 'aal1', 30), 'SELECT require_mfa::text FROM public.admin_security_settings'), 'ERR permission denied');
+SELECT test.expect('authenticated update refused', test.try('authenticated', test.claims(:SUPER, 'aal2', 30, 30), 'UPDATE public.admin_security_settings SET require_mfa = true RETURNING 1'), 'ERR permission denied');
+SELECT test.expect('authenticated insert refused', test.try('authenticated', test.claims(:SUPER, 'aal2', 30, 30), 'INSERT INTO public.admin_security_settings (id, require_mfa) VALUES (true, true) ON CONFLICT (id) DO UPDATE SET require_mfa = true RETURNING 1'), 'ERR permission denied');
+SELECT test.expect('service role reads', test.try('service_role', '{"role":"service_role"}', 'SELECT require_mfa::text FROM public.admin_security_settings'), 'OK false');
+SELECT test.expect('service role delete refused', test.try('service_role', '{"role":"service_role"}', 'DELETE FROM public.admin_security_settings RETURNING 1'), 'ERR permission denied');
+SELECT test.expect('truncate refused (owner)', test.try('postgres', NULL, 'TRUNCATE public.admin_security_settings'), 'ERR admin_security_settings can''t be truncated');
+
+\echo '== AC-4: require_mfa = false, admin_set_role at aal1 with a fresh password'
+SELECT test.expect('admin aal1 fresh password: grant student', test.try('authenticated', test.claims(:ADMIN, 'aal1', 60), format('SELECT public.admin_set_role(%L, ''student'', true)::text', :NEWA)), 'OK true');
+SELECT test.expect('admin with enrolled factor, aal1 fresh password: revoke student', test.try('authenticated', test.claims(:ADMIN, 'aal1', 60), format('SELECT public.admin_set_role(%L, ''student'', false)::text', :NEWA)), 'OK true');
+SELECT test.expect('audit row: aal1, via admin_set_role', (SELECT aal || ' ' || (details->>'source') FROM public.admin_audit_log WHERE action = 'role.revoke' ORDER BY created_at DESC LIMIT 1), 'aal1 admin_set_role');
+SELECT test.expect('aal1 stale password (11 min) refused', test.try('authenticated', test.claims(:ADMIN, 'aal1', 660), format('SELECT public.admin_set_role(%L, ''student'', true)::text', :NEWA)), 'ERR Confirm your password to continue.');
+SELECT test.expect('aal1 no amr refused', test.try('authenticated', test.claims(:ADMIN, 'aal1', NULL), format('SELECT public.admin_set_role(%L, ''student'', true)::text', :NEWA)), 'ERR Confirm your password to continue.');
+SELECT test.expect('aal1 fresh TOTP but stale password refused', test.try('authenticated', test.claims(:ADMIN, 'aal1', 660, 30), format('SELECT public.admin_set_role(%L, ''student'', true)::text', :NEWA)), 'ERR Confirm your password to continue.');
+SELECT test.expect('aal2 with fresh password accepted', test.try('authenticated', test.claims(:ADMIN, 'aal2', 60, 900), format('SELECT public.admin_set_role(%L, ''student'', true)::text', :NEWA)), 'OK true');
+SELECT test.expect('no aal claim refused', test.try('authenticated', jsonb_build_object('sub', :ADMIN, 'role', 'authenticated'), format('SELECT public.admin_set_role(%L, ''student'', true)::text', :NEWA)), 'ERR Not signed in');
+SELECT test.expect('not signed in refused', test.try('authenticated', NULL, format('SELECT public.admin_set_role(%L, ''student'', true)::text', :NEWA)), 'ERR Not signed in');
+SELECT test.expect('student refused', test.try('authenticated', test.claims(:STUA, 'aal1', 60), format('SELECT public.admin_set_role(%L, ''student'', true)::text', :NEWA)), 'ERR Forbidden: admin access required.');
+SELECT test.expect('admin cannot grant admin', test.try('authenticated', test.claims(:ADMIN, 'aal1', 60), format('SELECT public.admin_set_role(%L, ''admin'', true)::text', :NEWA)), 'ERR Only the super admin can change admin roles.');
+SELECT test.expect('admin cannot touch other university', test.try('authenticated', test.claims(:ADMIN, 'aal1', 60), format('SELECT public.admin_set_role(%L, ''student'', false)::text', :STUB)), 'ERR This account belongs to another university.');
+SELECT test.expect('admin cannot manage super admin', test.try('authenticated', test.claims(:ADMIN, 'aal1', 60), format('SELECT public.admin_set_role(%L, ''student'', true)::text', :SUPER)), 'ERR Only the super admin can manage other admin accounts.');
+SELECT test.expect('nobody removes own admin role', test.try('authenticated', test.claims(:SUPER, 'aal1', 60), format('SELECT public.admin_set_role(%L, ''admin'', false)::text', :SUPER)), 'ERR You cannot remove your own admin role.');
+SELECT test.expect('last super admin cannot remove self', test.try('authenticated', test.claims(:SUPER, 'aal1', 60), format('SELECT public.admin_set_role(%L, ''super_admin'', false)::text', :SUPER)), 'ERR You are the last super admin.');
+SELECT test.expect('super aal1 fresh password grants admin', test.try('authenticated', test.claims(:SUPER, 'aal1', 60), format('SELECT public.admin_set_role(%L, ''admin'', true)::text', :NEWA)), 'OK true');
+SELECT test.expect('super aal1 fresh password revokes admin', test.try('authenticated', test.claims(:SUPER, 'aal1', 60), format('SELECT public.admin_set_role(%L, ''admin'', false)::text', :NEWA)), 'OK true');
+
+\echo '== AC-7: turning the switch on (SQL editor) is audited'
+INSERT INTO public.admin_security_settings (id, require_mfa) VALUES (true, true)
+  ON CONFLICT (id) DO UPDATE SET require_mfa = excluded.require_mfa;
+SELECT test.expect('switch on', (SELECT require_mfa::text FROM public.admin_security_settings), 'true');
+SELECT test.expect('one audit row for the upsert', (SELECT count(*)::text FROM public.admin_audit_log WHERE action = 'security.require_mfa'), '1');
+SELECT test.expect('audit row content', (SELECT actor_email || ' ' || (details->>'old') || '->' || (details->>'new') || ' ' || (details->>'db_role') FROM public.admin_audit_log WHERE action = 'security.require_mfa' ORDER BY created_at DESC LIMIT 1), 'system false->true database');
+
+\echo '== AC-5: require_mfa = true, exactly as #122'
+SELECT test.expect('aal1 fresh password refused', test.try('authenticated', test.claims(:ADMIN, 'aal1', 30), format('SELECT public.admin_set_role(%L, ''student'', true)::text', :NEWA)), 'ERR Two-factor verification required');
+SELECT test.expect('aal2 stale TOTP refused', test.try('authenticated', test.claims(:ADMIN, 'aal2', 30, 660), format('SELECT public.admin_set_role(%L, ''student'', true)::text', :NEWA)), 'ERR Enter a fresh 6-digit code to confirm this action.');
+SELECT test.expect('aal2 no TOTP amr refused', test.try('authenticated', test.claims(:ADMIN, 'aal2', 30), format('SELECT public.admin_set_role(%L, ''student'', true)::text', :NEWA)), 'ERR Enter a fresh 6-digit code to confirm this action.');
+SELECT test.expect('aal2 fresh TOTP accepted', test.try('authenticated', test.claims(:ADMIN, 'aal2', 3600, 30), format('SELECT public.admin_set_role(%L, ''student'', false)::text', :NEWA)), 'OK true');
+SELECT test.expect('aal2 fresh TOTP: university rule unchanged', test.try('authenticated', test.claims(:ADMIN, 'aal2', 3600, 30), format('SELECT public.admin_set_role(%L, ''student'', false)::text', :STUB)), 'ERR This account belongs to another university.');
+
+\echo '== service role switching it off is audited with db_role'
+SELECT test.expect('service role update', test.try('service_role', '{"role":"service_role"}', 'UPDATE public.admin_security_settings SET require_mfa = false RETURNING require_mfa::text'), 'OK false');
+SELECT test.expect('audit row for service role', (SELECT actor_email || ' ' || (details->>'new') || ' ' || (details->>'db_role') FROM public.admin_audit_log WHERE action = 'security.require_mfa' ORDER BY created_at DESC LIMIT 1), 'system false service_role');
+
+\echo '== missing row means false; read error fails closed'
+DELETE FROM public.admin_security_settings;
+SELECT test.expect('delete audited (require_mfa now false)', (SELECT (details->>'op') || ' ' || (details->>'require_mfa') FROM public.admin_audit_log WHERE action = 'security.require_mfa' ORDER BY created_at DESC LIMIT 1), 'DELETE false');
+SELECT test.expect('no row: aal1 fresh password accepted', test.try('authenticated', test.claims(:ADMIN, 'aal1', 60), format('SELECT public.admin_set_role(%L, ''student'', true)::text', :NEWA)), 'OK true');
+SELECT test.expect('no row: aal1 stale password refused', test.try('authenticated', test.claims(:ADMIN, 'aal1', 700), format('SELECT public.admin_set_role(%L, ''student'', false)::text', :NEWA)), 'ERR Confirm your password');
+ALTER TABLE public.admin_security_settings RENAME TO admin_security_settings_hidden;
+SELECT test.expect('settings unreadable: fails closed', test.try('authenticated', test.claims(:ADMIN, 'aal1', 60), format('SELECT public.admin_set_role(%L, ''student'', false)::text', :NEWA)), 'ERR relation "public.admin_security_settings" does not exist');
+ALTER TABLE public.admin_security_settings_hidden RENAME TO admin_security_settings;
+INSERT INTO public.admin_security_settings (id, require_mfa) VALUES (true, false)
+  ON CONFLICT (id) DO UPDATE SET require_mfa = excluded.require_mfa;
+SELECT test.expect('row restored by the one-statement upsert', (SELECT require_mfa::text FROM public.admin_security_settings), 'false');
+SELECT test.expect('second row impossible', test.try('postgres', NULL, 'INSERT INTO public.admin_security_settings (id, require_mfa) VALUES (false, true) RETURNING 1'), 'ERR new row for relation "admin_security_settings" violates check constraint');
+
+\echo '== AC-6: #122 protections unchanged'
+SELECT test.expect('audit log still append-only', test.try('postgres', NULL, 'UPDATE public.admin_audit_log SET action = ''x'' RETURNING 1'), 'ERR admin_audit_log is append-only');
+SELECT test.expect('audit log delete refused', test.try('service_role', '{"role":"service_role"}', 'DELETE FROM public.admin_audit_log RETURNING 1'), 'ERR permission denied');
+SELECT test.expect('last super admin guard (SQL editor)', test.try('postgres', NULL, format('DELETE FROM public.user_roles WHERE user_id = %L AND role = ''super_admin'' RETURNING 1', :SUPER)), 'ERR The last super admin can''t be removed');
+SELECT test.expect('role audit trigger present', (SELECT count(*)::text FROM pg_trigger WHERE tgname IN ('user_roles_audit', 'user_roles_last_super_admin', 'admin_audit_log_no_update') AND NOT tgisinternal), '3');
+SELECT test.expect('direct user_roles write by client refused', test.try('authenticated', test.claims(:SUPER, 'aal2', 30, 30), format('INSERT INTO public.user_roles (user_id, role) VALUES (%L, ''admin'') RETURNING 1', :NEWA)), 'ERR permission denied');
+SELECT test.expect('sign-in attempts still closed to clients', test.try('authenticated', test.claims(:SUPER, 'aal2', 30, 30), 'SELECT count(*)::text FROM public.admin_sign_in_attempts'), 'ERR permission denied');
+SELECT test.expect('admin_set_role not callable by anon', test.try('anon', NULL, format('SELECT public.admin_set_role(%L, ''student'', true)::text', :NEWA)), 'ERR permission denied');
+
+\echo '== results'
+SELECT n, CASE WHEN pass THEN 'PASS' ELSE 'FAIL' END AS r, label, actual FROM test.results ORDER BY n;
+SELECT count(*) FILTER (WHERE pass) AS passed, count(*) FILTER (WHERE NOT pass) AS failed FROM test.results;

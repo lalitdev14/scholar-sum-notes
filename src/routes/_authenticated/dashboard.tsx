@@ -54,6 +54,7 @@ import {
   grotesk,
 } from "@/lib/bold-theme";
 import { NeedsInternet } from "@/components/OfflineStatus";
+import { AskTutorButton } from "@/components/tutor/AskTutorButton";
 import { useOnline } from "@/lib/offline/engine";
 import { cn, friendlyError } from "@/lib/utils";
 
@@ -300,6 +301,11 @@ function Dashboard() {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            <AskTutorButton
+              size="default"
+              className={`h-11 px-5 ${boldOutline}`}
+              data-testid="dashboard-ask-tutor"
+            />
             <Dialog open={enrollOpen} onOpenChange={setEnrollOpen}>
               <NeedsInternet offline={offline}>
                 <DialogTrigger asChild>

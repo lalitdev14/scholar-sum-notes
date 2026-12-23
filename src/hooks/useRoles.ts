@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { hasAdminRole, showAdminPortalLink } from "@/lib/roles";
 
 export function useRoles() {
   const { data, isPending } = useQuery({
@@ -20,8 +21,10 @@ export function useRoles() {
   const roles = data ?? [];
   return {
     roles,
-    isAdmin: roles.includes("admin") || roles.includes("super_admin"),
+    isAdmin: hasAdminRole(roles),
     isSuperAdmin: roles.includes("super_admin"),
     isPending,
+    /** Show the "Admin portal" link: admin accounts only, never while roles load. */
+    showAdminLink: showAdminPortalLink(roles, isPending),
   };
 }
