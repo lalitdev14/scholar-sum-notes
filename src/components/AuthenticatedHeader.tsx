@@ -29,6 +29,7 @@ import { useUniversityTheme } from "@/hooks/useUniversityTheme";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { removeDeviceBeforeSignOut } from "@/lib/push-client";
 import { AvatarCircle } from "@/components/AvatarUploader";
+import { SearchButton } from "@/components/SearchButton";
 import { OfflineIndicator } from "@/components/OfflineStatus";
 import { prepareSignOut, startOffline, useOnline } from "@/lib/offline/engine";
 import { isOffline } from "@/lib/offline/session";
@@ -169,6 +170,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
               <span className="max-w-[12rem] truncate">{universityName}</span>
             </span>
           )}
+          <SearchButton />
           <ThemeToggle className="text-white/85 hover:bg-white/10 hover:text-white focus-visible:outline-white md:ml-1" />
           {/* Always shown: signing out on desktop happens from this menu. */}
           <DropdownMenu>

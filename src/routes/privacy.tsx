@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { CONTACT_EMAIL } from "@/components/SiteFooter";
 import { LegalPage, type LegalSection } from "@/components/LegalPage";
 
-const LAST_UPDATED = "November 18, 2026";
+const LAST_UPDATED = "December 23, 2026";
 
 export const Route = createFileRoute("/privacy")({
   staticData: { sitemap: true },
@@ -40,6 +40,7 @@ const sections: LegalSection[] = [
     body: [
       "To run LectureLoop: sign you in, show your classes and notes, and let you upload and view lecture slides.",
       'To power the AI features you choose to use: when you press "Summarize my notes", your notes for that class are sent to an AI model and the summary is saved with your notes. Handwritten pages are sent to be turned into text, slide headlines are sent to create slide overviews, and in AI transcription mode short chunks of lecture audio are sent to be transcribed.',
+      "When you make flashcards or a practice test in Study, your notes for that class (including converted handwriting) are sent to an AI model. When you ask the concept tutor something, your question and the recent conversation are sent, and your notes for that class only if you turn that on.",
       "We do not use your content to train AI models, and we do not sell it or use it for advertising.",
     ],
   },
@@ -55,7 +56,7 @@ const sections: LegalSection[] = [
     id: "providers",
     title: "Service providers",
     body: [
-      "We use service providers to operate the app, and they process data only to provide their service: Supabase (database, sign-in and file storage), Vercel (web hosting), Google Gemini (summaries, handwriting, slide overviews and AI transcription) and, when enabled, Groq (Whisper speech-to-text for AI transcription).",
+      "We use service providers to operate the app, and they process data only to provide their service: Supabase (database, sign-in and file storage), Vercel (web hosting), Google Gemini (summaries, handwriting, slide overviews, study cards and tests, the concept tutor and AI transcription) and, when enabled, Groq (Whisper speech-to-text for AI transcription).",
       "We send account emails (sign-up confirmation and password reset) through an email delivery service, which receives only your email address and the message.",
       "PDF Studio, the PDF tool shown inside My notes, is a separate app (pdfstudioapp.vercel.app). Files you add there are sent to PDF Studio's own server for processing and, as PDF Studio states, deleted automatically. LectureLoop does not send your notes to PDF Studio.",
       "When you upload a PowerPoint (.pptx) deck, the file is sent once to the PDF Studio server (run by the LectureLoop team) to make an exact PDF copy of the slides, which is saved with your deck in your own storage. PDF Studio does not keep the file: the converted result expires there after an hour.",
