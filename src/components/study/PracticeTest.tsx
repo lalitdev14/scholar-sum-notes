@@ -1,6 +1,7 @@
 /** Practice test (AC-6): made from the student's notes, answered on one page, then reviewed. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Check, Loader2, Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -44,7 +45,8 @@ export function PracticeTest({
   const client = useQueryClient();
   const make = useServerFn(makePracticeTest);
   const offline = !useOnline();
-  const dailyLimit = useStudyAccess().access?.dailyLimit ?? 0;
+  const { access } = useStudyAccess();
+  const dailyLimit = access?.dailyLimit ?? 0;
   // Kept in memory while the app is open, so leaving the page doesn't throw a test away.
   const { data: test } = useQuery<TestState | null>({
     queryKey: testKey(classId),
@@ -80,9 +82,9 @@ export function PracticeTest({
       });
     } catch (err) {
       setError(friendlyError(err, "Could not make a practice test. Please try again."));
-      // It may just have been turned off.
-      void client.invalidateQueries({ queryKey: STUDY_ACCESS_KEY });
     } finally {
+      // It may just have been turned off, or be Pro only since the trial ended.
+      void client.invalidateQueries({ queryKey: STUDY_ACCESS_KEY });
       setMaking(false);
     }
   }
@@ -108,6 +110,21 @@ export function PracticeTest({
     </Button>
   );
 
+  if (!test && access?.unit === "cards")
+    return (
+      <div className="max-w-2xl" data-testid="test-pro-only">
+        {back}
+        {heading("Practice test")}
+        <p className="mt-3 text-[0.95rem] text-bold-text">
+          Practice tests are part of Pro: AI writes multiple-choice questions from your notes for
+          this class, then shows your score with an explanation for every question. Your cards and
+          reviews stay free.
+        </p>
+        <Button asChild className={cn("mt-8 h-11 px-6", boldPrimary)}>
+          <Link to="/plans">See plans</Link>
+        </Button>
+      </div>
+    );
   if (!test) {
     return (
       <div className="max-w-2xl" data-testid="test-setup">

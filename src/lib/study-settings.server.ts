@@ -7,7 +7,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { envEnabled } from "@/lib/tutor-cost";
-import { isMissingTableError } from "@/lib/tutor-settings";
+import {
+  isMissingTableError,
+  migrationFileFor,
+  missingObject,
+  TRIAL_MIGRATION_FILE,
+} from "@/lib/missing-migration";
+import { MAX_NEW_CARDS } from "@/lib/study-content";
 import {
   isStudyOpen,
   STUDY_OFF,
@@ -23,7 +29,7 @@ export const studyEnvEnabled = () => envEnabled(process.env["STUDY_ENABLED"]);
 
 export async function loadStudySettings(db: Db = supabaseAdmin) {
   const { data, error } = await db.from("study_settings").select("*").maybeSingle();
-  if (error && !isMissingTableError(error)) throw new Error(error.message);
+  if (error && !isMissingTableError(error, "study_settings")) throw new Error(error.message);
   return {
     migrated: !error,
     settings: studySettingsFromRow(data),
@@ -56,10 +62,20 @@ export async function loadStudyAccess(
   if (!studyEnvEnabled()) return studyAccessFrom(false, null);
   const { data, error } = await db.rpc("study_access", { _user_id: userId });
   if (!error) return studyAccessFrom(true, data as Record<string, unknown>);
-  if (!isMissingTableError(error)) throw new Error(error.message);
+  const file = migrationFileFor(error);
+  if (!file) throw new Error(error.message);
   const roles = await db.from("user_roles").select("role").eq("user_id", userId);
   const isAdmin = (roles.data ?? []).some((r) => r.role === "admin" || r.role === "super_admin");
-  return studyAccessFrom(true, null, isAdmin);
+  return studyAccessFrom(true, null, isAdmin, file);
+}
+
+/** The SQL file study mode still needs, or null when the limits in use are the newest ones. */
+export async function missingStudyFile(userId: string, db: Db = supabaseAdmin) {
+  const { data, error } = await db.rpc("study_access", { _user_id: userId });
+  if (!error) return (data as { unit?: unknown } | null)?.unit ? null : TRIAL_MIGRATION_FILE;
+  const file = migrationFileFor(error);
+  if (!file) throw new Error(error.message);
+  return file;
 }
 
 export async function assertStudyOpen(userId: string) {
@@ -73,34 +89,88 @@ export async function assertStudyOpen(userId: string) {
   if (!isStudyOpen(access)) throw new Error(STUDY_OFF);
 }
 
-/**
- * Counts one AI generation, runs it, and gives the try back when it fails (the database allows
- * three of those per student per day). The database checks the off switch and both limits again
- * while counting. A crash in between leaves the try counted, never the other way round.
- */
-export async function withStudyCharge<T>(
-  userId: string,
-  generate: () => Promise<T>,
-  db: Pick<Db, "rpc"> = supabaseAdmin,
-): Promise<T> {
-  const { data, error } = await db.rpc("study_charge", { _user_id: userId });
+type Rpc = Pick<Db, "rpc">;
+type Reservation = {
+  /** The most cards the AI may be asked for. */
+  cards: number;
+  settle: (delivered: number) => PromiseLike<{ error: { message: string } | null }>;
+};
+
+const USER_LIMIT =
+  "You've reached today's limit for making cards and practice tests with AI. " +
+  "It resets at midnight (UTC).";
+const CARD_LIMIT =
+  "You've used today's AI cards. You get more after midnight (UTC), or right away with Pro.";
+const PRO_ONLY = {
+  cards: "Making cards with AI is part of Pro. You can still write your own.",
+  test: "Practice tests made with AI are part of Pro.",
+};
+
+/** Counts one AI call in the database, which checks the off switch, the plan and both limits. */
+async function reserve(userId: string, kind: "cards" | "test", db: Rpc): Promise<Reservation> {
+  let { data, error } = await db.rpc("study_reserve", { _user_id: userId, _kind: kind });
+  // Until the Free card limit's SQL file has run, everything is counted as it was before.
+  const before = missingObject(error) === "study_reserve";
+  if (before) ({ data, error } = await db.rpc("study_charge", { _user_id: userId }));
   if (error) {
     console.error("[study] charge", error.message);
     throw new Error("Could not check your AI usage. Please try again.");
   }
-  const charge = data as { result?: string; day?: string } | null;
-  if (charge?.result === "user_limit")
-    throw new Error(
-      "You've reached today's limit for making cards and practice tests with AI. " +
-        "It resets at midnight (UTC).",
-    );
-  if (charge?.result === "site_limit") throw new Error(STUDY_RESTING);
-  if (charge?.result !== "ok" || !charge.day) throw new Error(STUDY_OFF);
+  const r = (data ?? {}) as Record<"result" | "day" | "unit", string | undefined> & {
+    cards?: number;
+  };
+  if (r.result === "pro_only") throw new Error(PRO_ONLY[kind]);
+  if (r.result === "user_limit") throw new Error(r.unit === "cards" ? CARD_LIMIT : USER_LIMIT);
+  if (r.result === "site_limit") throw new Error(STUDY_RESTING);
+  const { day, unit } = r;
+  if (r.result !== "ok" || !day) throw new Error(STUDY_OFF);
+  if (before)
+    return {
+      cards: MAX_NEW_CARDS,
+      settle: async (delivered) =>
+        delivered ? { error: null } : db.rpc("study_refund", { _user_id: userId, _day: day }),
+    };
+  const cards = Math.min(MAX_NEW_CARDS, Number(r.cards) || 0);
+  if (!unit || cards < 1) throw new Error(STUDY_OFF);
+  return {
+    cards,
+    settle: async (delivered) =>
+      delivered >= cards || (unit !== "cards" && delivered > 0)
+        ? { error: null }
+        : db.rpc("study_settle", {
+            _user_id: userId,
+            _day: day,
+            _unit: unit,
+            _reserved: cards,
+            _delivered: delivered,
+          }),
+  };
+}
+
+/**
+ * Counts one AI call, runs it, and gives back what wasn't delivered: the missing cards of a Free
+ * student, or the whole try when it fails (the database allows three of those per student per
+ * day). `generate` gets the most cards it may ask for and return. A crash in between leaves the
+ * try counted, never the other way round.
+ */
+export async function withStudyCharge<T>(
+  userId: string,
+  kind: "cards" | "test",
+  generate: (maxCards: number) => Promise<T[]>,
+  db: Rpc = supabaseAdmin,
+): Promise<T[]> {
+  const reservation = await reserve(userId, kind, db);
+  const settle = async (delivered: number) => {
+    const { error } = await reservation.settle(delivered);
+    if (error) console.error("[study] settle", error.message);
+  };
+  let items: T[];
   try {
-    return await generate();
+    items = await generate(reservation.cards);
   } catch (err) {
-    const refund = await db.rpc("study_refund", { _user_id: userId, _day: charge.day });
-    if (refund.error) console.error("[study] refund", refund.error.message);
+    await settle(0);
     throw err;
   }
+  await settle(items.length);
+  return items;
 }

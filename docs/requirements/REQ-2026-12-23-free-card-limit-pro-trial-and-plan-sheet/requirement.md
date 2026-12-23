@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-23-free-card-limit-pro-trial-and-plan-sheet            |
-| Status       | Ready for build |
+| Status       | In test |
 | Requested by | Product owner     |
 | Created      | 2026-12-23          |
 | Branch       | `claude/pro-trial-free-cards` |
@@ -74,7 +74,34 @@ for new accounts; the texts and admin settings that go with them; a plan feature
 
 ## 7. Build summary (developer)
 
-What was changed and how each acceptance criterion is met.
+New SQL file: `supabase/migrations/20261223150000_pro_trial_free_cards.sql`.
+
+| AC | How it is met |
+| --- | --- |
+| AC-1, AC-2 | `study_reserve()` takes the cards left (at most 20) under the day's row lock before the AI call; the prompt asks for at most that many and the answer is cut to it. `study_settle()` gives back undelivered cards, and a failed call at most 3 times a day (at most 4 calls for a Free student whose every try fails at the limit of 3). |
+| AC-3 | `study_reserve(…, 'test')` answers `pro_only` for Free; the Practice test page explains it and links to Plans. |
+| AC-4 | Pro and admins stay on generations (10 / 50); every AI call counts towards the site limit. |
+| AC-5 | `AiCardsLeft` on the Study page and on each class's cards. |
+| AC-6 | Admin > Study mode: "AI cards a day · Free", 0 to 100. The saved number is not touched. |
+| AC-7, AC-8 | `plan_info()` decides the plan (admin, admin's choice, trial, Free); `my_plan()` and `study_access()` ask it, and through them summaries and the tutor. `pro_trial_settings.starts_at` is set on the first run only. |
+| AC-9 | `trialLabel()` on Plans and Profile, `TrialNote` on the dashboard, `JoinPro` for asking during the trial. |
+| AC-10 | Admin > Pro plans lists running trials apart from Pro members, with their number and "End trial". |
+| AC-11 | No trigger; the trial is worked out when a plan is asked for. |
+| AC-12 | One transaction, safe to run twice, old functions keep their signatures; 7 check rows at the end. The app falls back to `study_charge` / `study_refund` until it has run. |
+| AC-13 | `src/lib/missing-migration.ts` picks the SQL file from the object named in the error. |
+| AC-14 | `planFeatures()` with the limits from `getPlanLimits()`; shared constants are checked against the SQL files by unit tests. |
+| AC-15 | Main session. |
+| AC-16 | See the browser and SQL logs in `evidence/`. |
+
+Decisions the requirement left open:
+
+- Free cards and Pro generations are counted apart, so a change of plan during a day starts with
+  that plan's full limit.
+- Suggested cards count when they are made, also if the student doesn't save them.
+- Without the plans or study mode file the new SQL file stops, changes nothing and names the file.
+- `study_charge` still counts one try for a Free student, because older live code calls it; the new
+  app never does once the new file has run.
+- An account deleted by an admin and signed up again counts as new and gets a trial.
 
 ## 8. Test summary (tester)
 
@@ -104,3 +131,6 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | ---------- | ---- | ------ | ------- |
 | 2026-12-23T19:22:59Z | Requirement analyst | Requirement created | Free card limit, Pro trial and plan sheet |
 | 2026-12-23T19:28:45Z | Requirement analyst | Requirement written | Owner chose 3 AI cards a day (tests Pro only) and a trial for new sign-ups only |
+| 2026-12-23T19:57:16Z | Developer | Built | SQL file 20261223150000_pro_trial_free_cards.sql, plan and study mode code, Plans, Profile, dashboard and admin pages, DEPLOYMENT.md section 3k |
+| 2026-12-23T19:58:23Z | Developer | Tested | Throwaway Postgres 123 checks, study browser suite 106, new browser suite 61, 852 unit tests: 0 failed. Typecheck and build pass, lint 0 errors. Mock data only |
+| 2026-12-23T19:58:23Z | Developer | Handed over | Status set to In test; AC-15 is done by the main session |

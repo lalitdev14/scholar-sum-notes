@@ -40,7 +40,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { dashboardClassesQueryOptions, myEnrollmentsQueryOptions } from "@/lib/class-queries";
 import { formatFullName } from "@/lib/format-name";
 import { NYU_SCHOOLS, programsFor } from "@/lib/nyu-schools";
-import { PLANS, usePlan } from "@/lib/plan";
+import { PLANS, trialLabel, usePlan } from "@/lib/plan";
+import { PRO_SUMMARIES_PER_DAY } from "@/lib/plan-usage";
 import {
   FULL_NAME_MAX,
   REMINDER_LABEL,
@@ -598,6 +599,7 @@ function SchoolSection({ user }: { user: User }) {
 function PlanSection() {
   const { data: plan, isPending } = usePlan();
   const isPro = plan?.plan === "pro";
+  const trial = trialLabel(plan);
   const used = plan?.summariesUsedThisWeek ?? 0;
   const limit = plan?.freeSummariesPerWeek ?? 0;
   const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
@@ -609,12 +611,20 @@ function PlanSection() {
       ) : (
         <dl>
           <Row label="Current plan" testId="profile-plan-name">
-            <span className="font-semibold">{isPro ? PLANS.pro.name : PLANS.free.name}</span>
+            <span className="font-semibold">
+              {trial ?? (isPro ? PLANS.pro.name : PLANS.free.name)}
+            </span>
+            {trial && (
+              <p className="mt-1.5 text-xs text-home-muted">
+                After that you're on Free, with all your notes, cards and summaries.
+              </p>
+            )}
           </Row>
           <Row label="This week">
             {isPro ? (
               <span data-testid="profile-plan-usage">
-                {used} AI summar{used === 1 ? "y" : "ies"} · unlimited (up to 20 a day)
+                {used} AI summar{used === 1 ? "y" : "ies"} · unlimited (up to{" "}
+                {PRO_SUMMARIES_PER_DAY} a day)
               </span>
             ) : (
               <>
@@ -646,7 +656,7 @@ function PlanSection() {
         style={{ color: accent, outlineColor: accent }}
         data-testid="profile-plans-link"
       >
-        {isPro ? "See plans" : "See plans and upgrade"}{" "}
+        {isPro && !trial ? "See plans" : "See plans and upgrade"}{" "}
         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
       </Link>
     </Section>

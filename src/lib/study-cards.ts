@@ -8,7 +8,7 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { isMissingTableError } from "@/lib/tutor-settings";
+import { isMissingTableError } from "@/lib/missing-migration";
 import type { CardText } from "@/lib/study-content";
 import { STUDY_ACCESS_KEY } from "@/lib/study-access";
 import { applyRating } from "@/lib/study-schedule";
@@ -43,7 +43,7 @@ export const studyCardsQueryOptions = () =>
           .order("created_at")
           .order("id")
           .range(cards.length, cards.length + page - 1);
-        if (isMissingTableError(error)) return { ready: false, cards: [] };
+        if (isMissingTableError(error, "study_cards")) return { ready: false, cards: [] };
         if (error) throw error;
         cards.push(...data);
         if (data.length < page) return { ready: true, cards };

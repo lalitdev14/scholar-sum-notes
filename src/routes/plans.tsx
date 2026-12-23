@@ -1,16 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BetaTag, BETA_LOGO_LABEL } from "@/components/BetaTag";
 import { useEffect, useState } from "react";
-import { Crown, GraduationCap, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { GraduationCap } from "lucide-react";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { SiteFooter } from "@/components/SiteFooter";
+import { JoinPro } from "@/components/JoinPro";
 import { PlanCards } from "@/components/PlanCards";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { freeSummariesLeft, usePlan, useRequestPro } from "@/lib/plan";
-import { friendlyError } from "@/lib/utils";
+import { freeSummariesLeft, trialLabel, usePlan, usePlanLimits } from "@/lib/plan";
+import { TRIAL_DAYS } from "@/lib/plan-usage";
 
 export const Route = createFileRoute("/plans")({
   staticData: { sitemap: true },
@@ -39,52 +39,10 @@ function PlansPage() {
     };
   }, []);
   const { data: plan } = usePlan(signedIn === true);
-  const requestPro = useRequestPro();
-  const [sending, setSending] = useState(false);
   const left = freeSummariesLeft(plan);
 
-  const [comingSoon, setComingSoon] = useState(false);
-  async function request() {
-    if (!plan?.canRequestPro) {
-      setComingSoon(true);
-      toast("Pro is coming soon! Keep using Free for now.");
-      return;
-    }
-    setSending(true);
-    try {
-      await requestPro();
-      toast.success("Request sent! An admin will switch you to Pro soon.");
-    } catch (err) {
-      toast.error(friendlyError(err, "Could not send your request. Please try again."));
-    } finally {
-      setSending(false);
-    }
-  }
-
-  const action = !signedIn ? (
-    <Button asChild className="w-full">
-      <Link to="/auth">Sign in to join Pro</Link>
-    </Button>
-  ) : plan?.plan === "pro" ? (
-    <p className="text-sm font-medium text-primary">You're on Pro. Thank you!</p>
-  ) : plan?.proRequested ? (
-    <Button className="w-full" disabled>
-      Request sent · waiting for approval
-    </Button>
-  ) : comingSoon ? (
-    <Button className="w-full" disabled>
-      Pro is coming soon
-    </Button>
-  ) : (
-    <Button className="w-full" onClick={() => void request()} disabled={sending}>
-      {sending ? (
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-      ) : (
-        <Crown className="mr-2 h-4 w-4" />
-      )}
-      Join Pro
-    </Button>
-  );
+  const trial = trialLabel(plan);
+  const trials = usePlanLimits().data?.trial;
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -119,7 +77,14 @@ function PlansPage() {
         <p className="mx-auto mt-5 max-w-xl text-center text-muted-foreground">
           Notes, handwriting, slides and notebooks are free. Pro removes the weekly limit on AI
           summaries of your notes.
+          {trials && !signedIn && ` New accounts start with ${TRIAL_DAYS} days of Pro, free.`}
         </p>
+        {signedIn && trial && (
+          <p className="mt-6 text-center text-sm" data-testid="plan-trial">
+            <strong>{trial}.</strong> After that you're on Free, with all your notes, cards and
+            summaries.
+          </p>
+        )}
         {signedIn && plan && left !== null && (
           <p className="mt-6 text-center text-sm" data-testid="plan-usage">
             You're on <strong>Free</strong>: {left} of {plan.freeSummariesPerWeek} AI summaries left
@@ -129,7 +94,16 @@ function PlansPage() {
         <div className="mt-10">
           <PlanCards
             current={signedIn ? plan?.plan : undefined}
-            action={action}
+            onTrial={trial !== null}
+            action={
+              signedIn ? (
+                <JoinPro plan={plan} />
+              ) : (
+                <Button asChild className="w-full">
+                  <Link to="/auth">Sign in to join Pro</Link>
+                </Button>
+              )
+            }
             freeAction={
               <Button asChild variant="outline" className="w-full">
                 <Link to={signedIn ? "/dashboard" : "/auth"}>

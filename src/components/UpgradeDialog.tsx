@@ -1,7 +1,5 @@
-import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Crown, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { Crown } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -10,9 +8,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { JoinPro } from "@/components/JoinPro";
 import { PlanCards } from "@/components/PlanCards";
-import { freeSummariesLeft, useRequestPro, usePlan } from "@/lib/plan";
-import { friendlyError } from "@/lib/utils";
+import { freeSummariesLeft, usePlan } from "@/lib/plan";
+import { FREE_SUMMARIES_PER_WEEK } from "@/lib/plan-usage";
 
 /**
  * The Pro upgrade page, shown when a Free student asks for an AI summary.
@@ -29,28 +28,8 @@ export function UpgradeDialog({
   onContinueFree?: () => void;
 }) {
   const { data: plan } = usePlan(open);
-  const requestPro = useRequestPro();
-  const [sending, setSending] = useState(false);
-  const [comingSoon, setComingSoon] = useState(false);
   const left = freeSummariesLeft(plan);
-  const perWeek = plan?.freeSummariesPerWeek ?? 3;
-
-  async function joinPro() {
-    if (!plan?.canRequestPro) {
-      setComingSoon(true);
-      toast("Pro is coming soon! Keep using Free for now.");
-      return;
-    }
-    setSending(true);
-    try {
-      await requestPro();
-      toast.success("Request sent! You'll be switched to Pro soon.");
-    } catch (err) {
-      toast.error(friendlyError(err, "Could not send your request. Please try again."));
-    } finally {
-      setSending(false);
-    }
-  }
+  const perWeek = plan?.freeSummariesPerWeek ?? FREE_SUMMARIES_PER_WEEK;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -67,6 +46,7 @@ export function UpgradeDialog({
         </DialogHeader>
         <PlanCards
           current={plan?.plan}
+          onTrial={!!plan?.trialEndsAt}
           compact
           freeAction={
             left === null ? null : left > 0 ? (
@@ -86,28 +66,7 @@ export function UpgradeDialog({
               </Button>
             )
           }
-          action={
-            plan?.plan === "pro" ? (
-              <p className="text-sm font-medium text-primary">You're on Pro. Enjoy!</p>
-            ) : plan?.proRequested ? (
-              <Button className="w-full" disabled>
-                Request sent · waiting for approval
-              </Button>
-            ) : comingSoon ? (
-              <Button className="w-full" disabled>
-                Pro is coming soon
-              </Button>
-            ) : (
-              <Button className="w-full" onClick={() => void joinPro()} disabled={sending}>
-                {sending ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Crown className="mr-2 h-4 w-4" />
-                )}
-                Join Pro
-              </Button>
-            )
-          }
+          action={<JoinPro plan={plan} />}
         />
         <p className="text-xs text-muted-foreground">
           <Link to="/plans" className="underline" onClick={() => onOpenChange(false)}>

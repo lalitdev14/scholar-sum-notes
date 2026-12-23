@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { BookOpen, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AiCardsLeft } from "@/components/study/AiCardsLeft";
 import { StudyGate, StudyMessage, StudyPage, studyBlocker } from "@/components/study/StudyPage";
 import { useStudyCards, useToday } from "@/hooks/useStudyCards";
 import { boldBlock, boldPrimary, grotesk } from "@/lib/bold-theme";
@@ -64,6 +65,7 @@ function StudyHome() {
           "Flashcards from your own notes, shown again just before you'd forget them."
         )}
       </p>
+      <AiCardsLeft className="mt-3" />
 
       <section className="mt-10" aria-label="Your classes">
         {studyBlocker(study) ??
