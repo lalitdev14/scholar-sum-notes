@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { pickGreeting, rememberGreeting } from "@/lib/greetings";
 import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
 import { formatFullName } from "@/lib/format-name";
+import { LAST_CLASS_KEY } from "@/lib/last-class";
 import { isTourDoneOnDevice, startTour } from "@/components/GuidedTour";
 import { shouldAutoStartTour } from "@/lib/tour-steps";
 import { AskTutorButton } from "@/components/tutor/AskTutorButton";
@@ -20,8 +21,6 @@ const ACTIVITY_LABEL: Record<Activity, string> = {
   opened: "You were last here",
 };
 
-/** The class last opened on this device (set by the class page). */
-export const LAST_CLASS_KEY = "lectureloop:last-class";
 function lastVisit(): { id: string; at: number } | null {
   try {
     const v = JSON.parse(localStorage.getItem(LAST_CLASS_KEY) ?? "null");

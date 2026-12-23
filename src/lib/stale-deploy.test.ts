@@ -2,14 +2,28 @@ import { describe, expect, test } from "bun:test";
 
 import {
   CHECK_EVERY_MS,
+  isLoadingInPlace,
   isNewVersionMessage,
   isStaleDeployError,
+  loadInPlace,
+  loadWithoutReload,
   missingAssetUrls,
+  reloadForNewVersion,
   safeReloadTarget,
   shouldCheckForUpdate,
 } from "./stale-deploy";
 
 describe("stale-deploy", () => {
+  test("a load on a page with unsaved work never reloads it", async () => {
+    let reloaded: boolean | null = null;
+    const failed = loadWithoutReload(async () => {
+      reloaded = reloadForNewVersion();
+      throw new Error("missing file");
+    });
+    await expect(failed).rejects.toThrow("missing file");
+    expect(reloaded).toBe(false);
+  });
+
   test("recognises a failed lazy page load", () => {
     expect(
       isStaleDeployError(
@@ -59,5 +73,18 @@ describe("stale-deploy", () => {
       missingAssetUrls(new Error("Unable to preload CSS for /assets/a.css"), [], origin),
     ).toEqual(["https://x.app/assets/a.css"]);
     expect(missingAssetUrls(null, [], origin)).toEqual([]);
+  });
+
+  test("knows while a part of the open page is loading, also after a failure", async () => {
+    expect(isLoadingInPlace()).toBe(false);
+    let finish = () => {};
+    const ok = loadInPlace(() => new Promise<string>((r) => (finish = () => r("part"))));
+    const bad = loadInPlace(() => Promise.reject(new Error("Failed to fetch")));
+    expect(isLoadingInPlace()).toBe(true);
+    await expect(bad).rejects.toThrow("Failed to fetch");
+    expect(isLoadingInPlace()).toBe(true);
+    finish();
+    expect(await ok).toBe("part");
+    expect(isLoadingInPlace()).toBe(false);
   });
 });

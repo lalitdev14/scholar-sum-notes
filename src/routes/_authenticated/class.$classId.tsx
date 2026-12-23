@@ -10,21 +10,28 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import {
   getTranscriptionSetup,
-  saveNote,
   summarizeMyNotes,
   transcribeAudioChunk,
   organizeTranscriptPart,
   transcribeHandwriting,
 } from "@/lib/notes.functions";
-import { AudioTranscriber } from "@/components/AudioTranscriber";
 import {
+  AudioTranscriber,
+  HandwritingNotebook,
+  LectureSlideViewer,
+  NotebookViewer,
   RecordingsList,
-  type Recording,
-  type RecordingExportFormat,
-} from "@/components/RecordingsList";
+  ReportSlidesDialog,
+  ShareSlidesDialog,
+  UpgradeDialog,
+  notebookHandle,
+  pptxToPdf,
+} from "@/components/class-parts";
+import type { Recording, RecordingExportFormat } from "@/components/RecordingsList";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { NoteEditor, noteContentExtensions } from "@/components/NoteEditor";
+import { NoteHistoryButton } from "@/components/NoteHistoryButton";
 import type { ExportFormat, ExportPart } from "@/lib/export-notes";
 import { renderNote } from "@/components/SummaryMarkdown";
 import {
@@ -36,25 +43,18 @@ import {
 } from "@/lib/note-format";
 import { refineTranscript, type RefineProgress } from "@/lib/refine-transcript";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { NotebookViewer } from "@/components/NotebookViewer";
 import { AUDIO_BUCKET, audioPath, listAudioIds } from "@/lib/lecture-audio";
-import { UpgradeDialog } from "@/components/UpgradeDialog";
 import { PRO_REQUIRED, freeSummariesLeft, usePlan } from "@/lib/plan";
-import { LAST_CLASS_KEY } from "@/components/WelcomeHome";
-import {
-  HandwritingNotebook,
-  type NotebookHandle,
-  type OpenPage,
-  type Paper,
-  type RenderedPage,
-  type SavedPageResult,
-  type Stroke,
+import { LAST_CLASS_KEY } from "@/lib/last-class";
+import type {
+  NotebookHandle,
+  OpenPage,
+  Paper,
+  RenderedPage,
+  SavedPageResult,
+  Stroke,
 } from "@/components/HandwritingNotebook";
-import { LectureSlideViewer } from "@/components/LectureSlideViewer";
-import { ShareSlidesDialog } from "@/components/ShareSlidesDialog";
-import { ReportSlidesDialog } from "@/components/ReportSlidesDialog";
 import { deleteMySharedSlide, listSharedSlides } from "@/lib/shared-slides.functions";
-import { ensurePdfCopy, forgetDeck } from "@/lib/pptx-to-pdf";
 import { slideStorageFiles } from "@/lib/slide-copy-path";
 import { AdjustableClassWorkspace } from "@/components/AdjustableClassWorkspace";
 import { UploadProgressIcon, useUploadProgress } from "@/components/UploadProgress";
@@ -64,16 +64,18 @@ import { classQueryOptions, myNoteQueryOptions, preloadClass } from "@/lib/class
 import { toast } from "sonner";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
 import { NeedsInternet, SyncStateLabel } from "@/components/OfflineStatus";
+import { NoteSaveStatus } from "@/components/NoteSaveStatus";
+import { useTypedNotes } from "@/hooks/use-typed-notes";
 import {
   forgetFile,
   noteKey,
   pendingNote,
   pendingSlides,
   queueHandwriting,
-  queueNote,
   queueSlide,
   queueSummary,
   removeQueued,
+  removeQueuedNote,
   slideKey,
   useOfflineState,
 } from "@/lib/offline/engine";
@@ -177,7 +179,6 @@ function ClassPage() {
     }
   }, [classId]);
   const queryClient = useQueryClient();
-  const save = useServerFn(saveNote);
   const summarize = useServerFn(summarizeMyNotes);
   const { data: myPlan, refetch: refetchPlan } = usePlan();
   const summariesLeft = freeSummariesLeft(myPlan);
@@ -196,8 +197,6 @@ function ClassPage() {
   const [rightView, setRightView] = useState<"slides" | "summary">("slides");
   const rightViewChosen = useRef(false);
 
-  const [content, setContent] = useState("");
-  const [noteId, setNoteId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // Which notes tab is open: the top Save button saves what belongs to it.
   const [notesTab, setNotesTab] = useState<NotesTab>("type");
@@ -206,8 +205,6 @@ function ClassPage() {
     rightViewChosen.current = true;
     setRightView("summary");
   });
-  // Typed notes last saved by the Save button (until the refetched copy catches up).
-  const [lastSavedContent, setLastSavedContent] = useState<string | null>(null);
   const [notebookUnsaved, setNotebookUnsaved] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -413,7 +410,7 @@ function ClassPage() {
       }
       // Start the exact PDF copy of a PowerPoint right away; the viewer shows the deck meanwhile
       // and joins this conversion.
-      if (contentType === PPTX_TYPE) void ensurePdfCopy(filePath, file);
+      if (contentType === PPTX_TYPE) pptxToPdf((m) => void m.ensurePdfCopy(filePath, file));
       setSelectedSlideId(row.id);
       await queryClient.invalidateQueries({ queryKey: ["lecture-slides", classId] });
       uploaded = true;
@@ -467,7 +464,7 @@ function ClassPage() {
     }
     setRemovingSlideId(activeSlides.id);
     try {
-      forgetDeck(activeSlides.file_path);
+      pptxToPdf((m) => m.forgetDeck(activeSlides.file_path));
       const { error } = await supabase.storage
         .from("lecture-slides")
         // A PowerPoint's exact PDF copy goes with it.
@@ -668,7 +665,7 @@ function ClassPage() {
         toast.error("Nothing legible found on this page.");
         return null;
       }
-      setContent(
+      typedNotes.saver.update(
         (prev) => (noteToPlainText(prev) ? toEditorHtml(prev) : "") + plainTextToHtml(res.text),
       );
       const saved = await saveHandwritingPage(page, res.text);
@@ -704,7 +701,7 @@ function ClassPage() {
         });
       }
     }
-    notebookRef.current?.openSaved({
+    (await notebookHandle(notebookRef))?.openSaved({
       id: row.id,
       imagePath: row.image_path,
       strokes: (Array.isArray(row.strokes) ? row.strokes : []) as Stroke[],
@@ -804,7 +801,7 @@ function ClassPage() {
     if (!group.id) return;
     const loaded = await Promise.all(group.pages.map(toOpenPage));
     setNotesTab("write");
-    notebookRef.current?.openNotebook({
+    (await notebookHandle(notebookRef))?.openNotebook({
       id: group.id,
       title: group.title,
       pages: loaded,
@@ -1046,7 +1043,7 @@ function ClassPage() {
   }
 
   function addRecordingToNotes(rec: Recording) {
-    setContent(
+    typedNotes.saver.update(
       (prev) =>
         (noteToPlainText(prev) ? toEditorHtml(prev) : "") +
         `<h2>${escapeHtml(rec.title)}</h2>` +
@@ -1112,82 +1109,54 @@ function ClassPage() {
   const queuedNoteRef = useRef(queuedNote);
   queuedNoteRef.current = queuedNote;
 
-  // Show the server copy, unless this device has a newer copy still waiting to sync.
-  useEffect(() => {
-    if (myNote) setNoteId(myNote.id);
-    const local = queuedNoteRef.current;
-    if (local) setContent(local.content);
-    else if (myNote) setContent(myNote.content);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myNote, queuedNote !== null]);
+  // The typed notes: autosave, refreshes from the server and leaving the page (see NoteSaver).
+  const typedNotes = useTypedNotes(classId, myNote, queuedNote?.content ?? null, offline);
+  const content = typedNotes.text;
+  const noteId = typedNotes.noteId ?? myNote?.id ?? null;
 
-  /** Saves the notes on this device and queues them for the server. */
-  async function saveOnDevice(text: string) {
-    await queueNote({
-      classId,
-      noteId: noteId ?? myNote?.id ?? null,
-      content: text,
-      baseUpdatedAt: myNote?.updated_at ?? null,
-      baseContent: myNote?.content ?? null,
-    });
+  /**
+   * Saves the typed notes: "saved" on the server, or "queued" on the device when offline.
+   * Resolves false on failure.
+   */
+  async function saveTypedNotes(): Promise<"saved" | "queued" | false> {
+    const result = await typedNotes.saver.save({ manual: true });
+    switch (result.status) {
+      case "empty":
+        toast.error(NOTHING_TO_SAVE);
+        return false;
+      case "failed":
+        toast.error(friendlyError(result.error, "Could not save notes"));
+        return false;
+      case "queued":
+        toast.success("Saved on this device · will sync");
+        return "queued";
+      default:
+        toast.success("Notes saved");
+        return "saved";
+    }
   }
 
-  // Offline (or with an older copy still waiting): every edit is saved on the device right away
-  // and uploads by itself when the connection is back.
-  useEffect(() => {
-    if (!offline && !queuedNote) return;
-    const known = queuedNote?.content ?? myNote?.content ?? "";
-    if (content === known || !noteToPlainText(content)) return;
-    const t = setTimeout(() => {
-      saveOnDevice(content).catch((err) =>
-        toast.error(friendlyError(err, "Could not save notes on this device")),
-      );
-    }, 300);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [content, offline, queuedNote?.content]);
-
-  /** Saves the typed notes (queued on the device when offline). Resolves false on failure. */
-  async function saveTypedNotes(): Promise<boolean> {
-    if (!noteToPlainText(content)) {
-      toast.error(NOTHING_TO_SAVE);
-      return false;
-    }
-    const text = content;
+  /**
+   * Version history: saves unsaved edits first, then puts `text` in the editor and saves it.
+   * The edits have to reach the server, because the database keeps the text a save replaces.
+   */
+  async function restoreVersion(text: string): Promise<boolean> {
+    if (saving || queuedNoteRef.current) return false;
+    setSaving(true);
     try {
-      // Offline, or an older offline copy is still waiting: queue behind it (keeps the order).
-      if (isOffline() || queuedNoteRef.current) {
-        await saveOnDevice(text);
-        setLastSavedContent(text);
-        toast.success(isOffline() ? "Saved on this device · will sync" : "Notes saved");
-        return true;
-      }
-      const res = await save({ data: { classId, noteId, content: text } });
-      setNoteId(res.id);
-      setLastSavedContent(text);
-      toast.success("Notes saved");
-      queryClient.invalidateQueries({ queryKey: ["my-note", classId] });
-      return true;
-    } catch (err) {
-      if (isNetworkError(err)) {
-        try {
-          await saveOnDevice(text);
-          setLastSavedContent(text);
-          toast.success("Saved on this device · will sync");
-          return true;
-        } catch {
-          /* fall through to the error below */
-        }
-      }
-      toast.error(friendlyError(err, "Could not save notes"));
-      return false;
+      if (typedUnsaved && (await saveTypedNotes()) !== "saved") return false;
+      setNotesTab("type");
+      typedNotes.saver.update(() => text);
+      return (await saveTypedNotes()) !== false;
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleSave() {
     setSaving(true);
     try {
-      await saveTypedNotes();
+      return await saveTypedNotes();
     } finally {
       setSaving(false);
     }
@@ -1216,17 +1185,22 @@ function ClassPage() {
       const { data: userData } = await supabase.auth.getUser();
       const userId = userData.user?.id;
       if (!userId) throw new Error("Not signed in");
-      const { error } = await supabase
-        .from("notes")
-        .delete()
-        .eq("class_id", classId)
-        .eq("user_id", userId);
-      if (error) throw error;
-      setNoteId(null);
-      setContent("");
+      const queryKey = ["my-note", classId];
+      await typedNotes.saver.remove(async () => {
+        await removeQueuedNote(classId);
+        const { error } = await supabase
+          .from("notes")
+          .delete()
+          .eq("class_id", classId)
+          .eq("user_id", userId);
+        if (error) throw error;
+        // A refresh already on its way must not bring the deleted text back.
+        await queryClient.cancelQueries({ queryKey });
+        queryClient.setQueryData(queryKey, null);
+      });
       setConfirmDelete(false);
       toast.success("Your notes were deleted");
-      queryClient.invalidateQueries({ queryKey: ["my-note", classId] });
+      queryClient.invalidateQueries({ queryKey });
     } catch (err) {
       toast.error(friendlyError(err, "Could not delete your notes"));
     } finally {
@@ -1254,7 +1228,7 @@ function ClassPage() {
 
   async function queueSummaryOffline() {
     try {
-      await saveOnDevice(content);
+      await typedNotes.saver.queueNow();
       await queueSummary(classId);
       toast.success("Summary requested", {
         description: "Needs internet — it will be made when you're back online.",
@@ -1271,7 +1245,8 @@ function ClassPage() {
     }
     setSummarizing(true);
     try {
-      await handleSave();
+      // Not saved (the reason is on screen): a summary now would be of older notes.
+      if (typedNotes.unsaved && !(await handleSave())) return;
       // Notes still waiting to sync: the summary runs after them, from the queue.
       if (queuedNoteRef.current || isOffline()) {
         await queueSummary(classId);
@@ -1311,9 +1286,7 @@ function ClassPage() {
 
   // What the top Save button would save right now on the open tab.
   const typedHasText = Boolean(noteToPlainText(content));
-  const savedTypedContent = queuedNote?.content ?? myNote?.content ?? "";
-  const typedUnsaved =
-    typedHasText && content !== savedTypedContent && content !== lastSavedContent;
+  const typedUnsaved = typedNotes.unsaved;
   function currentSavePlan() {
     return planSave({
       tab: notesTab,
@@ -1563,8 +1536,9 @@ function ClassPage() {
                   </span>
                 </h2>
                 {/* Sync state of these notes; its own line on phones. */}
-                <SyncStateLabel
-                  itemKey={noteKey(classId)}
+                <NoteSaveStatus
+                  classId={classId}
+                  notes={typedNotes}
                   className="order-last w-full sm:order-none sm:ml-auto sm:w-auto"
                 />
                 <div className="flex flex-wrap items-center gap-2">
@@ -1688,6 +1662,13 @@ function ClassPage() {
                       )}
                     </Tooltip>
                   </TooltipProvider>
+                  <NoteHistoryButton
+                    noteId={noteId}
+                    content={content}
+                    offline={offline}
+                    busy={saving || queuedNote !== null}
+                    onRestore={restoreVersion}
+                  />
                   <NeedsInternet offline={offline}>
                     <Button
                       variant="outline"
@@ -1751,8 +1732,11 @@ function ClassPage() {
                 </TabsList>
                 <TabsContent value="type" className="flex min-h-0 flex-1 flex-col">
                   <NoteEditor
+                    // A new editor per class: undo must never bring back another class's text.
+                    key={classId}
+                    ref={typedNotes.saver.editor}
                     value={content}
-                    onChange={setContent}
+                    onChange={typedNotes.saver.edit}
                     fill
                     placeholder="Start writing what the professor is covering…"
                   />

@@ -1,4 +1,5 @@
-# Typecheck and build every PR before it reaches preprod or main.
+# Typecheck, test, lint and build every PR before it reaches preprod or main.
+# The four jobs run at the same time and don't stop each other, so one run shows every problem.
 name: Checks
 
 on:
@@ -8,7 +9,39 @@ on:
 permissions:
   contents: read
 
+# A new push to the same PR replaces the run that is still going.
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # Pinned so a new bun release can't change the result of a PR. Update it on purpose.
+  BUN_VERSION: "1.4.5"
+
 jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Typecheck
+            run: bun run typecheck
+          - name: Test
+            run: bun run test
+          - name: Lint
+            run: bun run lint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -16,10 +49,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: ${{ env.BUN_VERSION }}
       - run: bun install --frozen-lockfile
-      - name: Typecheck
-        run: bun run typecheck
       - name: Build
         run: bun run build
         env:

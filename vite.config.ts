@@ -93,6 +93,14 @@ function vercelAssetCache(nitroApp: {
   });
 }
 
+/**
+ * The note editor's libraries (TipTap and what it is built on) in their own file. The class page
+ * needs them at once and still asks for them together with its own script, but they rarely change:
+ * after a deploy, students keep the copy they have instead of downloading it again with the page.
+ */
+const EDITOR_LIBRARIES =
+  /node_modules\/(@tiptap|prosemirror-[a-z-]+|linkifyjs|orderedmap|rope-sequence|w3c-keyname|fast-equals)\//;
+
 export default defineConfig(({ command, mode }) => {
   // Expose VITE_* vars to both the client and SSR bundles.
   const env = loadEnv(mode, process.cwd(), "VITE_");
@@ -103,6 +111,21 @@ export default defineConfig(({ command, mode }) => {
   return {
     define: envDefine,
     css: { transformer: "lightningcss" },
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                // Only these packages: React and other shared code stay in their own files.
+                includeDependenciesRecursively: false,
+                groups: [{ name: "editor", test: EDITOR_LIBRARIES }],
+              },
+            },
+          },
+        },
+      },
+    },
     resolve: {
       alias: { "@": `${process.cwd()}/src` },
       dedupe: [

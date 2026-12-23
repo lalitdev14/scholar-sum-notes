@@ -44,8 +44,8 @@ feature branch ──PR──▶ preprod ──release PR──▶ main
         lectureloop-preprod.vercel.app      lectureloop.org
 ```
 
-1. **Open each PR against `preprod`** (not `main`). The "Checks" workflow runs typecheck and
-   build on it.
+1. **Open each PR against `preprod`** (not `main`). The "Checks" workflow runs typecheck,
+   tests, lint and build on it, side by side.
 2. **Merge it into `preprod`.** Vercel deploys the branch to
    **https://lectureloop-preprod.vercel.app** within a couple of minutes.
 3. **Test there.** The address asks you to sign in to Vercel (Vercel Authentication is on for
@@ -633,6 +633,21 @@ delimited sections after them.
 Settings are cached per server instance for up to 60 seconds (the instance where the admin
 saved applies them at once). `TUTOR_SETTINGS_CACHE_MS` can only lower that cache time (tests
 use `0`).
+
+## 3j. Note version history
+
+Run `supabase/migrations/20261223130000_note_versions.sql` in the Supabase SQL editor (safe while
+older code is live, safe to run twice; pre-prod shares the live database, so once is enough). It
+adds the `note_versions` table and a trigger on `notes` that keeps the text each save replaces.
+Order doesn't matter: until it runs, notes save as before and the class page's **Version history**
+says it isn't available yet. No environment variables.
+
+- Kept: at most one version per note every 10 minutes, plus every large loss and every text
+  replaced by a restore; the newest 50 per note.
+- Students read only their own versions; the admin portal and service role have no access.
+- A failure in the trigger never stops a note from saving. It logs
+  `keep_note_version: version not kept (SQLSTATE …)` in the Postgres logs.
+- To switch it off: `DROP TRIGGER notes_keep_version ON public.notes;` (kept versions stay).
 
 ## 4. Post-deploy checklist
 

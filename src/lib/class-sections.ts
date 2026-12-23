@@ -164,3 +164,11 @@ export async function savePendingSections(
   }
   return failed;
 }
+
+/** "CSCI-GA 1170" → "csci-ga-1170", for element ids. */
+export const courseSlug = (s: string) =>
+  s
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
