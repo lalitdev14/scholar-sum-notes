@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-23-study-mode-with-flashcards-and-practice-            |
-| Status       | In test           |
+| Status       | PR raised |
 | Requested by | Product owner     |
 | Created      | 2026-12-23          |
 | Branch       | `claude/study-mode-with-flashcards-and-practice-` |
@@ -200,3 +200,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-23T04:11:20Z | Developer | Off switch, admin preview and limits built | Study mode is off for students until a super admin turns it on; admin preview; Admin > Study mode; atomic site-wide and per-student limits; failed tries given back (3 a day); kill switch STUDY_ENABLED; offline ratings kept while off. AC-13 to AC-18 added, AC-7 and AC-9 updated. |
 | 2026-12-23T04:11:20Z | Developer | Checks | Typecheck, lint (0 errors), build and 740 unit tests pass; SQL on throwaway PostgreSQL: 60 checks pass, 42 of 42 forbidden actions refused; browser with mocks: study 107 pass, search 79 pass. |
 | 2026-12-23T04:11:20Z | Developer | Header crowding fixed | Class page header with Study shown was cut off at 1024 px and overlapped at 1536 px; checked again at 390 to 1536 px with Study shown and hidden. |
+| 2026-12-23T16:34:44Z | Developer | Merged and rechecked (main session) | Combined with the typing fix, search and foundations; 835 unit, 107 study, 79 search, 119 notes browser checks and 60 SQL checks pass |

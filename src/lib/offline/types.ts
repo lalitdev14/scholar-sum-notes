@@ -16,6 +16,8 @@ export type NotePayload = {
   baseUpdatedAt: string | null;
   /** Content of that server copy (to tell a real edit elsewhere from e.g. a new summary). */
   baseContent: string | null;
+  /** Texts saved from here whose answer never came: the server may have one of them. */
+  sent?: string[];
   /** When the student last typed (ms), to decide which version is the latest. */
   editedAt: number;
 };
@@ -106,8 +108,6 @@ export type OpResult = {
   note?: { id: string; content: string; updatedAt: string };
   /** Review ops: the card with its new schedule, or null when the card no longer exists. */
   card?: StudyCard | null;
-  /** True when a note conflict was resolved by keeping a conflict copy. */
-  conflict?: boolean;
   /** Something the student should hear about (e.g. a queued summary that could not run). */
   notice?: string;
 };
