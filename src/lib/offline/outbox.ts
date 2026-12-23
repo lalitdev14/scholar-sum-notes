@@ -99,20 +99,31 @@ export function dueOps(ops: Op[], now: number): Op[] {
   return due;
 }
 
-/** After an op reached the server: later ops of the same note start from the new server copy. */
+/**
+ * After an op reached the server: later ops of the same note start from the new server copy.
+ * When it was merged with another device's text, they keep their base, so that text isn't
+ * overwritten; `sent` tells them which part of the merge is theirs.
+ */
 export function rebaseAfter(ops: Op[], done: Op, result: OpResult | void): Op[] {
   if (done.kind !== "note" || !result?.note) return ops;
   const note = result.note;
+  const merged = note.content.trim() !== done.payload.content.trim();
   return ops.map((o) =>
     o.kind === "note" && o.key === done.key && o.id !== done.id
       ? {
           ...o,
-          payload: {
-            ...o.payload,
-            noteId: note.id,
-            baseUpdatedAt: note.updatedAt,
-            baseContent: note.content,
-          },
+          payload: merged
+            ? {
+                ...o.payload,
+                noteId: note.id,
+                sent: [...(o.payload.sent ?? []), done.payload.content],
+              }
+            : {
+                ...o.payload,
+                noteId: note.id,
+                baseUpdatedAt: note.updatedAt,
+                baseContent: note.content,
+              },
         }
       : o,
   );

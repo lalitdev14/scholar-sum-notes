@@ -14,6 +14,8 @@ export type NotePayload = {
   baseUpdatedAt: string | null;
   /** Content of that server copy (to tell a real edit elsewhere from e.g. a new summary). */
   baseContent: string | null;
+  /** Texts saved from here whose answer never came: the server may have one of them. */
+  sent?: string[];
   /** When the student last typed (ms), to decide which version is the latest. */
   editedAt: number;
 };

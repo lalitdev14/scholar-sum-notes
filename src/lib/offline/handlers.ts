@@ -6,6 +6,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { summarizeMyNotes } from "@/lib/notes.functions";
 import { PRO_REQUIRED } from "@/lib/plan-constants";
+import { noteIdFor } from "@/lib/note-id";
 import { resolveNoteSync } from "./conflict";
 import { isAlreadyExists } from "./outbox";
 import type { KV } from "./store";
@@ -21,7 +22,7 @@ export type StoredFile = {
 
 const NOTE_COLUMNS = "id, content, updated_at";
 
-async function syncNote(op: Op<"note">, userId: string, retried = false): Promise<OpResult> {
+async function syncNote(op: Op<"note">, userId: string, attempt = 0): Promise<OpResult> {
   const p = op.payload;
   const { data: server, error } = await supabase
     .from("notes")
@@ -39,6 +40,7 @@ async function syncNote(op: Op<"note">, userId: string, retried = false): Promis
       baseUpdatedAt: p.baseUpdatedAt,
       baseContent: p.baseContent,
       editedAt: p.editedAt,
+      sent: p.sent,
     },
     server,
   );
@@ -47,26 +49,35 @@ async function syncNote(op: Op<"note">, userId: string, retried = false): Promis
     return { note: { id: server.id, content: server.content, updatedAt: server.updated_at } };
   }
   if (plan.action === "insert") {
+    // The id every first save of this class uses, so two of them can't make two notes. (If it
+    // is taken by a row this student can't see, fall back to the op's own id.)
+    const id = attempt < 2 ? await noteIdFor(userId, p.classId) : p.newNoteId;
     const { data: row, error: insertError } = await supabase
       .from("notes")
-      .insert({ id: p.newNoteId, class_id: p.classId, user_id: userId, content: plan.content })
+      .insert({ id, class_id: p.classId, user_id: userId, content: plan.content })
       .select(NOTE_COLUMNS)
       .single();
     if (insertError) {
       // Created by an earlier attempt whose answer was lost: compare again.
-      if (isAlreadyExists(insertError) && !retried) return syncNote(op, userId, true);
+      if (isAlreadyExists(insertError) && attempt < 3) return syncNote(op, userId, attempt + 1);
       throw insertError;
     }
     return { note: { id: row.id, content: row.content, updatedAt: row.updated_at } };
   }
-  const { data: row, error: updateError } = await supabase
+  // Only over the copy just compared with: another save may have come in between.
+  const { data: rows, error: updateError } = await supabase
     .from("notes")
     .update({ content: plan.content })
     .eq("id", server!.id)
     .eq("user_id", userId)
-    .select(NOTE_COLUMNS)
-    .single();
+    .eq("updated_at", server!.updated_at)
+    .select(NOTE_COLUMNS);
   if (updateError) throw updateError;
+  const row = rows[0];
+  if (!row) {
+    if (attempt < 5) return syncNote(op, userId, attempt + 1);
+    throw new Error("The notes kept changing on the server.");
+  }
   return {
     note: { id: row.id, content: row.content, updatedAt: row.updated_at },
     conflict: plan.conflict !== null,

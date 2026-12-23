@@ -1,5 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import {
+  createDocument,
+  EditorContent,
+  useEditor,
+  useEditorState,
+  type Editor,
+} from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Color, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import Highlight from "@tiptap/extension-highlight";
@@ -34,6 +40,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toEditorHtml } from "@/lib/note-format";
+import type { EditorHandle } from "@/lib/typed-notes-saver";
 
 /** The document schema used by the editor (also used to export notes to Word/PDF). */
 export function noteContentExtensions() {
@@ -52,9 +59,43 @@ export function noteContentExtensions() {
   ];
 }
 
+/** The editor's text as it is saved: empty when there is nothing in it. */
+const htmlOf = (editor: Editor) => (editor.isEmpty ? "" : editor.getHTML());
+/** The editor adds an empty line after a closing list or heading by itself. */
+const withoutBlankEnd = (html: string) => html.replace(/(<p><\/p>)+$/, "");
+
+/**
+ * Replaces the document, changing only the part that differs so the cursor stays where it was.
+ * `undoable`: Ctrl+Z may take it back (a loaded note can't be undone into an empty one).
+ */
+function applyHtml(editor: Editor, html: string, undoable: boolean) {
+  const content = toEditorHtml(html);
+  const { doc, tr } = editor.state;
+  const finish = () =>
+    editor.view.dispatch(tr.setMeta("preventUpdate", true).setMeta("addToHistory", undoable));
+  try {
+    const next = createDocument(content, editor.schema);
+    const start = doc.content.findDiffStart(next.content);
+    if (start === null) return;
+    let { a, b } = doc.content.findDiffEnd(next.content)!;
+    const overlap = start - Math.min(a, b);
+    if (overlap > 0) {
+      a += overlap;
+      b += overlap;
+    }
+    tr.replace(start, a, next.slice(start, b));
+    if (tr.doc.eq(next)) return finish();
+  } catch (err) {
+    console.warn("[note-editor] replacing the whole text", err);
+  }
+  editor.commands.setContent(content, { emitUpdate: false });
+}
+
 type Props = {
+  /** The text to open with. Later changes from outside go through `ref`. */
   value: string;
   onChange: (html: string) => void;
+  ref?: Ref<EditorHandle>;
   placeholder?: string;
   /** On desktop, grow to fill the parent's remaining height instead of a fixed height. */
   fill?: boolean;
@@ -77,7 +118,9 @@ const TEXT_COLORS = [
 const HIGHLIGHTS = ["#fef08a", "#bbf7d0", "#bfdbfe", "#fbcfe8", "#fed7aa", "#e9d5ff"];
 const FONT_SIZES = ["12", "14", "16", "18", "20", "24", "30", "36"];
 
-export function NoteEditor({ value, onChange, placeholder, fill }: Props) {
+export function NoteEditor({ value, onChange, placeholder, fill, ref }: Props) {
+  // The text last put in from outside, and how the editor writes that same text.
+  const loaded = useRef({ value, html: "" });
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -93,17 +136,36 @@ export function NoteEditor({ value, onChange, placeholder, fill }: Props) {
         "aria-label": "Note editor",
       },
     },
-    onUpdate: ({ editor }) => onChange(editor.isEmpty ? "" : editor.getHTML()),
+    onUpdate: ({ editor }) => {
+      const html = htmlOf(editor);
+      // Only written differently (or typed and undone): the same text, nothing to save.
+      const same = withoutBlankEnd(html) === withoutBlankEnd(loaded.current.html);
+      onChange(same ? loaded.current.value : html);
+    },
   });
 
-  // Content replaced from outside (note loaded, handwriting appended): sync into the editor.
+  // Text from outside (note loaded, transcript added) goes in at once, not on a later render:
+  // a key pressed in between can't bring back the old text, nor be lost itself.
+  const apply = useRef((html: string, undoable: boolean) => {
+    void html;
+    void undoable;
+  });
+  apply.current = (html, undoable) => {
+    if (!editor || editor.isDestroyed) return;
+    applyHtml(editor, html, undoable);
+    loaded.current = { value: html, html: htmlOf(editor) };
+  };
+  useImperativeHandle(
+    ref,
+    () => ({ apply: (html, undoable) => apply.current(html, undoable) }),
+    [],
+  );
+
+  // The editor was created after the first render: it may have missed text that came since.
   useEffect(() => {
-    if (!editor) return;
-    const current = editor.isEmpty ? "" : editor.getHTML();
-    if (value !== current) {
-      editor.commands.setContent(toEditorHtml(value), { emitUpdate: false });
-    }
-  }, [editor, value]);
+    apply.current(value, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor]);
 
   return (
     // Fixed-height document: the toolbar and word count stay put, only the text scrolls.

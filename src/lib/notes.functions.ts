@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { noteToPlainText } from "@/lib/note-format";
+import { noteIdFor } from "@/lib/note-id";
 
 /** Turns AI provider failures into a message a student can act on. */
 function aiError(err: unknown, fallback: string): Error {
@@ -89,34 +90,83 @@ function saveError(error: { code?: string; message: string }): Error {
 const SaveNoteInput = z.object({
   classId: z.string().uuid(),
   noteId: z.string().uuid().nullable().optional(),
+  /**
+   * `updated_at` of the copy the text is based on (null: no note seen yet). Pages opened before
+   * this field existed don't send it and overwrite, as they always did.
+   */
+  baseUpdatedAt: z.string().max(64).nullable().optional(),
   content: z.string().min(1).max(500_000),
 });
 
+type SavedNote = { status: "saved"; id: string; updatedAt: string };
+type ChangedNote = {
+  status: "changed";
+  note: { id: string; content: string; updatedAt: string } | null;
+};
+
+/**
+ * Saves the typed notes, only over the copy they are based on. If the server has another one,
+ * nothing is written and that copy is returned (null: the note was deleted). This also stops a
+ * slow save that arrives late from replacing newer text.
+ */
 export const saveNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => SaveNoteInput.parse(input))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }): Promise<SavedNote | ChangedNote> => {
     const { supabase, userId } = context;
 
-    if (data.noteId) {
-      const { data: row, error } = await supabase
+    async function update(id: string, basedOn: string | null | undefined) {
+      let query = supabase
         .from("notes")
         .update({ content: data.content })
-        .eq("id", data.noteId)
-        .eq("user_id", userId)
-        .select("id")
-        .single();
+        .eq("id", id)
+        .eq("user_id", userId);
+      if (basedOn) query = query.eq("updated_at", basedOn);
+      const { data: rows, error } = await query.select("id, updated_at");
       if (error) throw saveError(error);
-      return { id: row.id };
+      const row = rows[0];
+      return row ? ({ status: "saved", id: row.id, updatedAt: row.updated_at } as const) : null;
+    }
+    async function changed(): Promise<ChangedNote> {
+      const { data: row, error } = await supabase
+        .from("notes")
+        .select("id, content, updated_at")
+        .eq("class_id", data.classId)
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw saveError(error);
+      return {
+        status: "changed",
+        note: row && { id: row.id, content: row.content, updatedAt: row.updated_at },
+      };
     }
 
-    const { data: row, error } = await supabase
-      .from("notes")
-      .insert({ class_id: data.classId, user_id: userId, content: data.content })
-      .select("id")
-      .single();
-    if (error) throw saveError(error);
-    return { id: row.id };
+    const oldPage = data.baseUpdatedAt === undefined;
+    if (data.noteId) {
+      const saved = await update(data.noteId, data.baseUpdatedAt);
+      if (saved) return saved;
+      if (oldPage) throw new Error("Could not save your notes. Please try again.");
+      return changed();
+    }
+
+    // The first save. Every first save of a class uses the same id, so two can't make two notes.
+    for (const id of [await noteIdFor(userId, data.classId), crypto.randomUUID()]) {
+      const existing = await changed();
+      if (existing.note) {
+        const saved = oldPage ? await update(existing.note.id, null) : null;
+        return saved ?? existing;
+      }
+      const { data: row, error } = await supabase
+        .from("notes")
+        .insert({ id, class_id: data.classId, user_id: userId, content: data.content })
+        .select("id, updated_at")
+        .single();
+      if (!error) return { status: "saved", id: row.id, updatedAt: row.updated_at };
+      if (error.code !== "23505") throw saveError(error);
+    }
+    throw new Error("Could not save your notes. Please try again.");
   });
 
 const SummarizeInput = z.object({ classId: z.string().uuid() });

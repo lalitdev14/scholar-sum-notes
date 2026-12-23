@@ -6,7 +6,9 @@
 import { onlineManager, type QueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
+import { waitAtMost } from "@/lib/wait-at-most";
 import { supabaseHandlers, type StoredFile } from "./handlers";
+import { mergeDraft, dropDraft, dropDrafts, orphanDrafts } from "./drafts";
 import { persistQueries, restoreQueries } from "./persist";
 import { isOffline, readLocalSession } from "./session";
 import { idbStoreFactory, type KV, type StoreFactory } from "./store";
@@ -242,6 +244,11 @@ async function open(client: QueryClient): Promise<Session | null> {
   } catch (err) {
     console.warn("[offline] could not restore cached data", err);
   }
+  try {
+    await adoptDrafts(userId, queue);
+  } catch (err) {
+    console.warn("[offline] could not queue unsaved notes", err);
+  }
   const unpersist = persistQueries(kv, client);
   const tick = setInterval(() => {
     if (!isOffline() && state.ops.some((o) => o.nextAttemptAt <= Date.now())) void syncNow();
@@ -288,6 +295,22 @@ export function startOffline(client: QueryClient): Promise<Session | null> {
     starting = null;
   });
   return starting;
+}
+
+/** Queues typed notes a closed or crashed tab didn't get to save (see drafts.ts). */
+async function adoptDrafts(userId: string, queue: SyncQueue) {
+  for (const { key, draft } of await orphanDrafts(userId)) {
+    const waiting = (await queue.list()).filter((o) => o.key === noteKey(draft.classId)).pop();
+    const payload = mergeDraft(waiting?.kind === "note" ? waiting.payload : null, draft);
+    if (payload)
+      await queue.enqueue({
+        kind: "note",
+        key: noteKey(draft.classId),
+        group: classGroup(draft.classId),
+        payload: { ...payload, newNoteId: crypto.randomUUID() },
+      });
+    dropDraft(key);
+  }
 }
 
 function stopSession() {
@@ -434,6 +457,20 @@ export async function forgetFile(path: string): Promise<void> {
 
 /* ------------------------------------------------------------------ sign-out */
 
+/** The typed notes of open class pages (typed-notes-client.ts), which sign-out has to save. */
+export type NoteKeeper = {
+  /** Saves what isn't saved yet, on the server or in the queue. */
+  flush: () => Promise<void>;
+  /** Classes whose notes are neither on the server nor in the queue. */
+  unsaved: () => number;
+  /** Forgets everything: the student signed out. */
+  abandon: () => void;
+};
+let noteKeeper: NoteKeeper | null = null;
+export function setNoteKeeper(k: NoteKeeper) {
+  noteKeeper = k;
+}
+
 /** Number of changes saved only on this device. */
 export function unsyncedCount(): number {
   return state.ops.length;
@@ -445,7 +482,10 @@ export function unsyncedCount(): number {
  */
 export async function prepareSignOut(opts: { confirm?: (msg: string) => boolean } = {}) {
   const ask = opts.confirm ?? ((m: string) => window.confirm(m));
-  const n = unsyncedCount();
+  if (noteKeeper?.unsaved()) {
+    await waitAtMost(noteKeeper.flush(), 6000);
+  }
+  const n = unsyncedCount() + (noteKeeper?.unsaved() ?? 0);
   if (
     n > 0 &&
     !ask(
@@ -462,9 +502,11 @@ export async function prepareSignOut(opts: { confirm?: (msg: string) => boolean 
 export async function clearOfflineData(userId?: string): Promise<void> {
   const id = userId ?? session?.userId ?? readLocalSession()?.userId;
   const client = session?.client;
+  noteKeeper?.abandon();
   stopSession();
   announce = null;
   client?.clear();
+  if (id) dropDrafts(id);
   if (id) await factory.destroy(id);
   try {
     if (typeof caches !== "undefined") await caches.delete(FILES_CACHE);
@@ -487,6 +529,9 @@ export function useOfflineState(): OfflineState {
     () => SERVER_STATE,
   );
 }
+
+/** The state right now, for code outside React. */
+export const currentOfflineState = () => state;
 
 /** False while the device is offline (or the last request found no connection). */
 export function useOnline(): boolean {

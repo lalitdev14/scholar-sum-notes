@@ -11,6 +11,8 @@ export type DeviceNote = {
   baseContent: string | null;
   /** When the device copy was last edited (ms). */
   editedAt: number;
+  /** Earlier texts from this device that may have reached the server without an answer. */
+  sent?: string[] | undefined;
 };
 
 export type ServerNote = { content: string; updated_at: string };
@@ -42,6 +44,22 @@ function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+const LABEL_START = "<hr><p><strong>Conflict copy (";
+const LABEL_END = "</strong></p>";
+
+/**
+ * `merged` was made from this device's text `sent` and another copy (see `withConflictCopy`).
+ * Returns the same merge with the newer text `now` in place of `sent`, or null if it isn't one.
+ */
+export function carryEdits(merged: string, sent: string, now: string): string | null {
+  if (!sent.trim()) return null;
+  if (merged.startsWith(sent + LABEL_START)) return now + merged.slice(sent.length);
+  const head = merged.slice(0, -sent.length);
+  if (merged.endsWith(sent) && head.endsWith(LABEL_END) && head.includes(LABEL_START))
+    return head + now;
+  return null;
+}
+
 /** The kept version followed by the other one under a conflict heading. */
 export function withConflictCopy(kept: string, other: string, label: string): string {
   return `${kept}<hr><p><strong>${escapeHtml(label)}</strong></p>${other}`;
@@ -66,7 +84,14 @@ export function resolveNoteSync(
   const unchangedOnServer =
     (device.baseUpdatedAt !== null && server.updated_at === device.baseUpdatedAt) ||
     (device.baseContent !== null && sameText(server.content, device.baseContent));
-  if (unchangedOnServer) return { action: "update", content: device.content, conflict: null };
+  // Or an earlier save from this device that got through although its answer didn't.
+  const sent = device.sent ?? [];
+  if (unchangedOnServer || sent.some((s) => sameText(server.content, s)))
+    return { action: "update", content: device.content, conflict: null };
+  for (const s of sent) {
+    const merged = carryEdits(server.content, s, device.content);
+    if (merged !== null) return { action: "update", content: merged, conflict: null };
+  }
 
   // One already contains the other: nothing would be lost by keeping the longer one.
   if (device.content.trim() && server.content.includes(device.content.trim()))
