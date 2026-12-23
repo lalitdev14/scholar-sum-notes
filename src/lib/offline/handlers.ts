@@ -39,7 +39,6 @@ async function syncNote(op: Op<"note">, userId: string, attempt = 0): Promise<Op
       content: p.content,
       baseUpdatedAt: p.baseUpdatedAt,
       baseContent: p.baseContent,
-      editedAt: p.editedAt,
       sent: p.sent,
     },
     server,
@@ -78,10 +77,7 @@ async function syncNote(op: Op<"note">, userId: string, attempt = 0): Promise<Op
     if (attempt < 5) return syncNote(op, userId, attempt + 1);
     throw new Error("The notes kept changing on the server.");
   }
-  return {
-    note: { id: row.id, content: row.content, updatedAt: row.updated_at },
-    conflict: plan.conflict !== null,
-  };
+  return { note: { id: row.id, content: row.content, updatedAt: row.updated_at } };
 }
 
 async function uploadOnce(bucket: string, path: string, blob: Blob, contentType: string) {

@@ -4,8 +4,7 @@
  * leaving the page or opening another class can't stop a save or mix up two classes. Browser-free
  * (everything it touches is passed in); `typed-notes-client.ts` wires it to the app.
  */
-import { toEditorHtml, noteToPlainText } from "@/lib/note-format";
-import { conflictLabel, withConflictCopy } from "@/lib/offline/conflict";
+import { noteToPlainText } from "@/lib/note-format";
 import { autosaveDelay, decideServerCopy, isOlder, type ServerCopy } from "@/lib/typed-notes";
 
 /** `changed`: the server has another copy than the one we started from; nothing was written. */
@@ -39,6 +38,12 @@ export type SaverDeps = {
   /** The student these notes belong to is still the one signed in. */
   allowed: () => boolean;
   onSaved: (classId: string, note: ServerCopy) => void;
+  /** Asks the server: "same" if it still has the copy saved at `updatedAt`, null if none. */
+  look: (classId: string, updatedAt: string | null) => Promise<ServerCopy | "same" | null>;
+  /** The notes turned out to be deleted, on another device or tab. */
+  onGone: (classId: string) => void;
+  /** The student deleted the notes here. */
+  onDeleted: (classId: string) => void;
   /** Remembers unsaved text in case the tab closes (`closing`: it is); null forgets it. */
   keepDraft: (classId: string, draft: DeviceCopy | null, closing: boolean) => void;
   isNetworkError: (err: unknown) => boolean;
@@ -48,9 +53,7 @@ export type SaverDeps = {
 };
 
 export type SaveOutcome =
-  /** `merged`: another copy was kept below the student's text. */
-  | { status: "saved" | "merged" | "queued" | "clean" | "empty" | "conflict" }
-  | { status: "failed"; error: unknown };
+  { status: "saved" | "queued" | "clean" | "empty" } | { status: "failed"; error: unknown };
 
 /** What the page shows next to the notes. */
 export type SaveStatus = "idle" | "saving" | "saved" | "unsaved" | "failed" | "cleared";
@@ -62,12 +65,14 @@ export type SaverSnapshot = {
   /** There is text that is neither on the server nor queued on the device. */
   unsaved: boolean;
   status: SaveStatus;
-  /** A different copy from another device or tab, waiting for the student to choose. */
-  other: ServerCopy | null;
 };
 
-/** Puts text in the open editor at once. `undoable`: Ctrl+Z may take it back. */
-export type EditorHandle = { apply: (html: string, undoable: boolean) => void };
+export type EditorHandle = {
+  /** Puts text in the open editor at once. `undoable`: Ctrl+Z may take it back. */
+  apply: (html: string, undoable: boolean) => void;
+  /** A word is being composed (Chinese, Japanese, a phone keyboard…): resolves when it is done. */
+  composing: () => Promise<void> | null;
+};
 
 const MAX_SENT = 6;
 const MAX_ROUNDS = 6;
@@ -80,7 +85,9 @@ export class NoteSaver {
   private text = "";
   private base: ServerCopy | null = null;
   private sent: string[] = [];
-  private other: ServerCopy | null = null;
+  /** Arrived during a save or while a word was being composed: looked at right after. */
+  private waiting: ServerCopy | null = null;
+  private checking = false;
   /** Text handed to the offline queue, until the server's copy has been seen again. */
   private deviceText: string | null = null;
   private lastEditAt = 0;
@@ -140,7 +147,7 @@ export class NoteSaver {
     const hasText = this.hasText();
     const unsaved = this.unsaved;
     let status: SaveStatus = "idle";
-    if (this.running && unsaved && !this.other) status = "saving";
+    if (this.running && unsaved) status = "saving";
     else if (unsaved) status = this.failures ? "failed" : "unsaved";
     else if (!hasText && this.dirty && noteToPlainText(this.base?.content ?? ""))
       status = "cleared";
@@ -151,7 +158,6 @@ export class NoteSaver {
       noteId: this.base?.id ?? null,
       unsaved,
       status,
-      other: this.other,
     };
   }
   private emit() {
@@ -199,24 +205,78 @@ export class NoteSaver {
     // The queue compares with the server itself; its result arrives here once it is done.
     if (this.abandoned || this.held || this.deps.queuedText(this.classId) !== null) return;
     this.started = true;
+    if (this.running) {
+      this.waiting = note;
+      return;
+    }
+    const composing = this.editor.current?.composing();
+    if (composing) {
+      this.waiting = note;
+      void composing.then(this.receiveWaiting);
+      return;
+    }
     this.deviceText = null;
     this.take(note);
     this.schedule();
     this.emit();
   }
 
+  private receiveWaiting = () => {
+    if (this.running || !this.waiting) return;
+    const note = this.waiting;
+    this.waiting = null;
+    this.receive(note);
+  };
+
+  /** Asks the server whether another device or tab changed or deleted the notes. */
+  async check(): Promise<void> {
+    const quiet = () => !this.abandoned && !this.held && !this.running && !this.toDevice();
+    if (this.checking || !this.deps.allowed()) return;
+    this.checking = true;
+    try {
+      while (this.running) await this.running;
+      const seen = this.base;
+      if (!quiet()) return;
+      const found = await this.deps.look(this.classId, seen?.updatedAt ?? null);
+      // Saved, deleted or loaded here meanwhile: that is newer than this answer.
+      if (found === "same" || this.base !== seen || !quiet() || !this.deps.allowed()) return;
+      if (found) this.receive(found);
+      else if (seen) this.gone();
+    } catch {
+      // No connection: the next look, or the next save, finds out.
+    } finally {
+      this.checking = false;
+    }
+  }
+
+  /** Deleted elsewhere: gone here too, unless something typed here isn't saved yet. */
+  private gone() {
+    const keep = this.unsaved;
+    this.base = null;
+    this.sent = [];
+    this.waiting = null;
+    this.deviceText = null;
+    if (!keep) {
+      this.savedHere = false;
+      this.replace("", false);
+    }
+    this.deps.onGone(this.classId);
+    this.schedule();
+    this.writeDraft();
+    this.emit();
+  }
+
+  /** Shows the server's copy, merged with what was typed here since. */
   private take(note: ServerCopy) {
     const d = decideServerCopy({ text: this.text, base: this.base, sent: this.sent }, note);
     if (d.action === "ignore") return;
-    if (d.action === "offer") {
-      this.other = note;
-      return;
-    }
-    const arrived = this.sent.lastIndexOf(note.content);
-    if (arrived >= 0) this.sent = this.sent.slice(arrived + 1);
+    // A save based on an older copy can't arrive any more.
+    if (this.base?.id !== note.id || this.base.updatedAt !== note.updatedAt) this.sent = [];
     this.base = note;
-    this.other = null;
-    if (d.action === "show") this.replace(d.text, false);
+    if (d.action === "show" && d.text !== this.text) {
+      this.replace(d.text, false);
+      if (this.dirty) this.firstUnsavedAt ??= this.now();
+    }
   }
 
   /** The page opened with notes from an earlier visit still waiting to sync. */
@@ -229,73 +289,22 @@ export class NoteSaver {
     this.emit();
   }
 
-  /* ---------------------------------------------------------------- two copies */
-
-  /** Keeps both: the other copy goes below the student's text. */
-  keepBoth() {
-    if (!this.other) return;
-    this.mergeOther();
-    this.edited();
-  }
-
-  private mergeOther() {
-    const other = this.other!;
-    this.other = null;
-    this.base = other;
-    const theirs = toEditorHtml(other.content);
-    this.replace(
-      this.hasText()
-        ? withConflictCopy(
-            toEditorHtml(this.text),
-            theirs,
-            conflictLabel("server", Date.parse(other.updatedAt) || this.now()),
-          )
-        : theirs,
-      true,
-    );
-  }
-
-  /** Keeps the student's text; the other copy is replaced by the next save. Returns it. */
-  keepMine(): string {
-    const other = this.other;
-    if (!other) return "";
-    this.other = null;
-    this.base = other;
-    this.edited();
-    return other.content;
-  }
-
-  /** Shows the other copy instead. Returns the student's text, so it can be put back. */
-  useOther(): string {
-    const other = this.other;
-    const mine = this.text;
-    if (!other) return mine;
-    this.other = null;
-    this.base = other;
-    this.sent = [];
-    this.replace(other.content, true);
-    this.schedule();
-    this.emit();
-    return mine;
-  }
-
   /* ---------------------------------------------------------------- saving */
 
   /**
    * Saves what isn't saved yet, after any save already on its way. `manual`: the student asked,
-   * so a server error is reported instead of falling back to the device, and a different copy on
-   * the server is kept below the text instead of waiting for a choice.
+   * so a server error is reported instead of falling back to the device.
    */
   async save({ manual = false } = {}): Promise<SaveOutcome> {
     while (this.running) await this.running;
     if (!this.hasText()) return { status: "empty" };
     if (!this.unsaved || this.held) return { status: "clean" };
-    if (this.other && !manual) return { status: "conflict" };
     if (!this.deps.allowed())
       return { status: "failed", error: new Error("Sign in again to save your notes.") };
     this.stopTimer();
     const p = this.run(manual).then((outcome) => {
       this.running = null;
+      this.receiveWaiting();
       this.schedule();
       this.writeDraft();
       this.emit();
@@ -310,12 +319,7 @@ export class NoteSaver {
     const since = this.firstUnsavedAt;
     // Edits from here on belong to the next save.
     this.firstUnsavedAt = null;
-    let merged = false;
     try {
-      if (this.other) {
-        this.mergeOther();
-        merged = true;
-      }
       for (let round = 0; round < MAX_ROUNDS; round++) {
         if (!this.dirty || !this.hasText()) return { status: "clean" };
         if (this.toDevice()) {
@@ -323,6 +327,7 @@ export class NoteSaver {
           return { status: "queued" };
         }
         const text = this.text;
+        const sentBefore = this.sent;
         this.noteSent(text);
         const reply = await this.deps.save({
           classId: this.classId,
@@ -333,26 +338,24 @@ export class NoteSaver {
         if (this.abandoned || !this.deps.allowed()) return { status: "clean" };
         if (reply.status === "saved") {
           this.saved({ id: reply.id, content: text, updatedAt: reply.updatedAt });
-          return { status: merged ? "merged" : "saved" };
+          return { status: "saved" };
         }
         if (!reply.note) {
           // Deleted on another device: the text here is saved as a new note.
           this.base = null;
           this.sent = [];
+          this.waiting = null;
           continue;
         }
+        // This text was refused, so what the server has came from somewhere else.
+        this.sent = sentBefore;
+        for (let word; (word = this.editor.current?.composing());) await word;
+        if (this.abandoned || !this.deps.allowed()) return { status: "clean" };
         this.take(reply.note);
-        if (this.other) {
-          if (!manual) {
-            this.firstUnsavedAt ??= since;
-            return { status: "conflict" };
-          }
-          this.mergeOther();
-          merged = true;
-        } else if (reply.note.content === text) {
-          // An earlier attempt got through although its answer didn't.
+        // Nothing left to save: an earlier attempt got through although its answer didn't.
+        if (!this.dirty) {
           this.saved(reply.note);
-          return { status: merged ? "merged" : "saved" };
+          return { status: "saved" };
         }
       }
       throw new Error("Could not save your notes. Please try again.");
@@ -380,11 +383,6 @@ export class NoteSaver {
     // A refresh may already have brought something newer than this answer.
     if (!this.base || this.base.id !== note.id || !isOlder(note.updatedAt, this.base.updatedAt))
       this.base = note;
-    const other = this.other;
-    if (other) {
-      this.other = null;
-      this.take(other);
-    }
     this.deps.onSaved(this.classId, this.base);
   }
 
@@ -424,8 +422,6 @@ export class NoteSaver {
     while (this.running) await this.running;
     if (!this.hasText() || !this.dirty) return;
     await this.saveOnDevice();
-    // The queue keeps both copies when it syncs.
-    this.other = null;
     this.schedule();
     this.writeDraft();
     this.emit();
@@ -449,7 +445,7 @@ export class NoteSaver {
     if (!this.dirty) this.firstUnsavedAt = null;
     this.draftTimer ??= this.setTimer(() => this.writeDraft(), DRAFT_EVERY_MS);
     // A running save schedules the next one when it ends.
-    if (this.running || this.held || this.other || !this.unsaved || !this.deps.allowed()) return;
+    if (this.running || this.held || !this.unsaved || !this.deps.allowed()) return;
     const now = this.now();
     const delay = autosaveDelay({
       now,
@@ -482,7 +478,6 @@ export class NoteSaver {
   async leave(): Promise<void> {
     if (!this.hasText() && this.dirty) {
       // Cleared notes are never saved by themselves: show the saved ones next time.
-      this.other = null;
       this.replace(this.base?.content ?? "", false);
       this.schedule();
       this.emit();
@@ -490,17 +485,6 @@ export class NoteSaver {
     }
     this.writeDraft();
     await this.save();
-    // Nobody is there to choose: the queue keeps both copies when it syncs.
-    if (this.other && this.unsaved && !this.held && this.deps.allowed()) {
-      try {
-        await this.saveOnDevice();
-        this.other = null;
-      } catch (err) {
-        console.warn("[typed-notes] could not save on this device", err);
-      }
-      this.writeDraft();
-      this.emit();
-    }
   }
 
   /** Deletes the notes with `del`, with no save running or starting meanwhile. */
@@ -511,12 +495,13 @@ export class NoteSaver {
       while (this.running) await this.running;
       await del();
       this.base = null;
-      this.other = null;
+      this.waiting = null;
       this.sent = [];
       this.deviceText = null;
       this.firstUnsavedAt = null;
       this.savedHere = false;
       this.replace("", false);
+      this.deps.onDeleted(this.classId);
     } catch (err) {
       // Not deleted. The queued copy may be gone though, so save the text again if it differs.
       this.deviceText = null;

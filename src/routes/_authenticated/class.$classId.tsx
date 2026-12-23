@@ -64,7 +64,7 @@ import { classQueryOptions, myNoteQueryOptions, preloadClass } from "@/lib/class
 import { toast } from "sonner";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
 import { NeedsInternet, SyncStateLabel } from "@/components/OfflineStatus";
-import { NoteSaveStatus, OtherCopyNotice } from "@/components/NoteSaveStatus";
+import { NoteSaveStatus } from "@/components/NoteSaveStatus";
 import { useTypedNotes } from "@/hooks/use-typed-notes";
 import {
   forgetFile,
@@ -1112,16 +1112,9 @@ function ClassPage() {
       case "failed":
         toast.error(friendlyError(result.error, "Could not save notes"));
         return false;
-      case "conflict":
-        return false;
       case "queued":
         toast.success("Saved on this device · will sync");
         return "queued";
-      case "merged":
-        toast.message("Your notes changed on another device too — both versions were kept.", {
-          description: "Look for “Conflict copy” at the end of your notes.",
-        });
-        return "saved";
       default:
         toast.success("Notes saved");
         return "saved";
@@ -1699,8 +1692,6 @@ function ClassPage() {
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
-
-              <OtherCopyNotice saver={typedNotes.saver} notes={typedNotes} />
 
               <Tabs
                 value={notesTab}

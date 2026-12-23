@@ -6,7 +6,6 @@
  * Each tab holds a Web Lock while it has drafts, so another tab never takes a live tab's draft.
  * A tab that closes or reloads normally marks its drafts `closed`; the lock covers crashes.
  */
-import { conflictLabel, withConflictCopy } from "./conflict";
 import type { NotePayload } from "./types";
 
 export type NoteDraft = Omit<NotePayload, "newNoteId">;
@@ -96,27 +95,4 @@ export async function orphanDrafts(userId: string): Promise<{ key: string; draft
     }
   }
   return found.sort((a, b) => a.draft.editedAt - b.draft.editedAt);
-}
-
-/**
- * What to queue for a draft when `waiting` is already queued for the same class (null: nothing
- * to do). Two tabs' texts are both kept, the newer one first.
- */
-export function mergeDraft(
-  waiting: Pick<NotePayload, "content" | "editedAt"> | null,
-  draft: NoteDraft,
-): NoteDraft | null {
-  if (!waiting || draft.sent?.includes(waiting.content)) return draft;
-  if (waiting.content.includes(draft.content)) return null;
-  if (draft.content.includes(waiting.content)) return draft;
-  const [newer, older] = draft.editedAt >= waiting.editedAt ? [draft, waiting] : [waiting, draft];
-  return {
-    ...draft,
-    editedAt: newer.editedAt,
-    content: withConflictCopy(
-      newer.content,
-      older.content,
-      conflictLabel("device", older.editedAt),
-    ),
-  };
 }

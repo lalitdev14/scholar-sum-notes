@@ -124,7 +124,6 @@ describe("an op merged with another device's text", () => {
     ops = add(ops, note("A", "v2"), 2, "op1");
     const [, later] = rebaseAfter(ops, ops[0]!, {
       note: { id: "n1", content: "v1 + phone", updatedAt: "T2" },
-      conflict: true,
     });
     expect((later as Op<"note">).payload).toMatchObject({
       noteId: "n1",

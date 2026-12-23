@@ -2,7 +2,8 @@
  * Pure outbox rules (no browser APIs): ordering, coalescing repeated edits of one item,
  * retry backoff and error classification. Unit-tested in outbox.test.ts.
  */
-import type { NewOp, Op, OpResult } from "./types";
+import { mergeWithServer } from "@/lib/note-merge";
+import type { NewOp, NotePayload, Op, OpResult } from "./types";
 
 export const BACKOFF_BASE_MS = 2_000;
 export const BACKOFF_MAX_MS = 5 * 60_000;
@@ -46,6 +47,25 @@ export function enqueueOp(
   return { ops: [...ops, op], op };
 }
 
+/**
+ * The text to send when `next` joins the waiting `was`: `next` itself when it was typed on top of
+ * it (it lists that text as sent), else both are merged: two tabs, or the draft of a closed one.
+ */
+function waitingText(was: Op<"note">, next: NotePayload): Pick<NotePayload, "content" | "sent"> {
+  const { content, sent = [] } = was.payload;
+  // A failed attempt may have reached the server all the same.
+  const maybeThere = was.attempts > 0 ? [...sent, content] : sent;
+  const list = (texts: string[]) =>
+    texts.length ? { sent: [...new Set(texts)].slice(-MAX_SENT) } : {};
+  if (!next.sent || next.sent.includes(content))
+    return { content: next.content, ...list(maybeThere) };
+  return {
+    content: mergeWithServer(next.baseContent, next.sent, next.content, content),
+    ...list([...maybeThere, ...next.sent]),
+  };
+}
+const MAX_SENT = 8;
+
 function mergeOp(existing: Op, next: NewOp): Op {
   // New data: try it straight away again.
   const fresh = { attempts: 0, nextAttemptAt: 0, lastError: undefined };
@@ -58,7 +78,7 @@ function mergeOp(existing: Op, next: NewOp): Op {
         payload: {
           ...existing.payload,
           // The base stays the server copy the first offline edit started from.
-          content: p.content,
+          ...waitingText(existing, p),
           editedAt: p.editedAt,
           noteId: existing.payload.noteId ?? p.noteId,
         },

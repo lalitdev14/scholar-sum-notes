@@ -2,7 +2,8 @@
  * Typed notes are never lost (REQ-2026-12-23-typed-notes-are-never-lost): the decisions, without
  * any browser or React code. `NoteSaver` (typed-notes-saver.ts) carries them out.
  */
-import { carryEdits } from "@/lib/offline/conflict";
+import { mergeWithServer, sameNote } from "@/lib/note-merge";
+import { noteToPlainText } from "@/lib/note-format";
 
 /** The note as the server has it. */
 export type ServerCopy = { id: string; content: string; updatedAt: string };
@@ -22,17 +23,13 @@ export type Decision =
   /** The server has text we know: later saves build on this copy, the editor isn't touched. */
   | { action: "rebase" }
   /** Put this text in the editor; nothing the student typed is missing from it. */
-  | { action: "show"; text: string }
-  /** The student has unsaved text and the server has something else: let them choose. */
-  | { action: "offer" };
+  | { action: "show"; text: string };
 
 export const AUTOSAVE_IDLE_MS = 3_000;
 export const AUTOSAVE_MAX_MS = 30_000;
 /** Offline, edits go to the device this soon after typing stops. */
 export const DEVICE_SAVE_MS = 300;
 const RETRY_MAX_MS = 60_000;
-
-const same = (a: string, b: string) => a.trim() === b.trim();
 
 /**
  * True when `a` was written before `b`. Falls back to comparing the text, because the database
@@ -51,18 +48,15 @@ export function decideServerCopy(state: EditorState, incoming: ServerCopy): Deci
   if (base && base.id === incoming.id && isOlder(incoming.updatedAt, base.updatedAt))
     return { action: "ignore" };
   // E.g. only the AI summary changed, or the answer to our own save.
-  if (same(incoming.content, base?.content ?? "")) return { action: "rebase" };
-  if (same(incoming.content, text)) return { action: "rebase" };
-  if (sent.some((s) => same(s, incoming.content))) return { action: "rebase" };
-  if (text === (base?.content ?? "")) return { action: "show", text: incoming.content };
-  // Our text was merged with another device's: keep the merge, with what was typed since.
-  for (const s of [...sent].reverse()) {
-    const merged = carryEdits(incoming.content, s, text);
-    if (merged !== null) return { action: "show", text: merged };
-  }
-  if (sent.includes(text) && incoming.content.includes(text.trim()))
-    return { action: "show", text: incoming.content };
-  return { action: "offer" };
+  if (sameNote(incoming.content, base?.content ?? "")) return { action: "rebase" };
+  if (sameNote(incoming.content, text)) return { action: "rebase" };
+  if (sent.some((s) => sameNote(s, incoming.content))) return { action: "rebase" };
+  // Cleared notes are never saved, so clearing them deletes nothing on the other side.
+  if (!noteToPlainText(text)) return { action: "show", text: incoming.content };
+  return {
+    action: "show",
+    text: mergeWithServer(base?.content ?? null, sent, text, incoming.content),
+  };
 }
 
 /** How long to wait before saving by itself. */

@@ -1,11 +1,13 @@
 /** Connects each class's `NoteSaver` to the server, the offline queue and the page's life. */
 import type { QueryClient } from "@tanstack/react-query";
+import { myNoteChangedAt, myNoteQueryOptions } from "@/lib/class-queries";
 import { saveNote } from "@/lib/notes.functions";
 import { forgetDraft, keepDraft } from "@/lib/offline/drafts";
 import {
   currentOfflineState,
   pendingNote,
   queueNote,
+  refreshOps,
   setNoteKeeper,
   syncNow,
 } from "@/lib/offline/engine";
@@ -52,10 +54,51 @@ function rememberSaved(client: QueryClient, classId: string, note: ServerCopy) {
   if (client.isFetching({ queryKey })) void client.invalidateQueries({ queryKey });
 }
 
+/* ------------------------------------------------------------------ other tabs */
+
+type Message = { classId: string; note: ServerCopy | null };
+
+/** Tells this student's other tabs what was saved (`note`) or deleted (null). */
+let channel: { userId: string; port: BroadcastChannel } | null = null;
+
+function listenToTabs(client: QueryClient, userId: string) {
+  if (channel?.userId === userId || !userId || typeof BroadcastChannel === "undefined") return;
+  channel?.port.close();
+  const port = new BroadcastChannel(`lectureloop:notes:${userId}`);
+  channel = { userId, port };
+  port.onmessage = async ({ data }: MessageEvent<Message>) => {
+    const { classId, note } = data;
+    // The other tab may have sent this tab's queued text along.
+    await refreshOps();
+    if (channel?.port !== port || readLocalSession()?.userId !== userId) return;
+    const saver = savers.get(`${userId}:${classId}`);
+    if (note && saver?.getSnapshot().noteId === note.id) saver.receive(note);
+    else if (saver) void saver.check();
+    if (note && client.getQueryData(["my-note", classId])) rememberSaved(client, classId, note);
+  };
+}
+
+function tellTabs(classId: string, note: ServerCopy | null) {
+  try {
+    channel?.port.postMessage({ classId, note } satisfies Message);
+  } catch {
+    /* they find out at their next look */
+  }
+}
+
+async function look(client: QueryClient, classId: string, updatedAt: string | null) {
+  const changedAt = await myNoteChangedAt(classId);
+  if (changedAt === null) return null;
+  if (changedAt === updatedAt) return "same";
+  const row = await client.fetchQuery({ ...myNoteQueryOptions(classId), staleTime: 0 });
+  return row && { id: row.id, content: row.content, updatedAt: row.updated_at };
+}
+
 export function getNoteSaver(client: QueryClient, classId: string): NoteSaver {
   listen();
   const userId = readLocalSession()?.userId ?? "";
   const key = `${userId}:${classId}`;
+  listenToTabs(client, userId);
   const existing = savers.get(key);
   if (existing) return existing;
   const allowed = () => userId !== "" && readLocalSession()?.userId === userId;
@@ -65,7 +108,16 @@ export function getNoteSaver(client: QueryClient, classId: string): NoteSaver {
     queuedText: (id) => pendingNote(currentOfflineState(), id)?.content ?? null,
     offline: () => isOffline() || !currentOfflineState().online,
     allowed,
-    onSaved: (id, note) => rememberSaved(client, id, note),
+    onSaved: (id, note) => {
+      rememberSaved(client, id, note);
+      tellTabs(id, note);
+    },
+    look: (id, updatedAt) => look(client, id, updatedAt),
+    onGone: (id) => {
+      client.setQueryData(["my-note", id], null);
+      void client.invalidateQueries({ queryKey: ["classes"] });
+    },
+    onDeleted: (id) => tellTabs(id, null),
     keepDraft: (id, draft, closing) => {
       if (!draft) forgetDraft(userId, id);
       else if (allowed()) keepDraft(userId, draft, closing);
@@ -109,6 +161,9 @@ function listen() {
     abandon: () => {
       for (const s of all()) s.abandon();
       savers.clear();
+      channel?.port.close();
+      channel = null;
     },
+    synced: tellTabs,
   });
 }

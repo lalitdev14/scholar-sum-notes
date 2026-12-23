@@ -8,7 +8,7 @@ import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { waitAtMost } from "@/lib/wait-at-most";
 import { supabaseHandlers, type StoredFile } from "./handlers";
-import { mergeDraft, dropDraft, dropDrafts, orphanDrafts } from "./drafts";
+import { dropDraft, dropDrafts, orphanDrafts } from "./drafts";
 import { persistQueries, restoreQueries } from "./persist";
 import { isOffline, readLocalSession } from "./session";
 import { idbStoreFactory, type KV, type StoreFactory } from "./store";
@@ -112,7 +112,8 @@ function toView(op: Op): OpView {
   return view;
 }
 
-async function refreshOps() {
+/** Reads the queue again: another tab may have changed it. */
+export async function refreshOps() {
   const s = session;
   if (!s) return;
   const ops = await s.queue.list();
@@ -149,7 +150,6 @@ function afterSync(
   op: Op,
   result: {
     note?: { id: string; content: string; updatedAt: string };
-    conflict?: boolean;
     notice?: string;
   },
 ) {
@@ -173,11 +173,8 @@ function afterSync(
             updated_at: note.updatedAt,
           }),
         );
+        noteKeeper?.synced(classId, note);
       }
-      if (result.conflict)
-        toast.message("Your notes changed on another device too — both versions were kept.", {
-          description: "Look for “Conflict copy” at the end of your notes.",
-        });
       void client.invalidateQueries({ queryKey: ["classes"] });
       break;
     }
@@ -221,6 +218,26 @@ function handleOffline() {
   announce ??= { count: 0 };
 }
 
+/** The tabs of this browser share one outbox: only one changes it at a time. */
+async function withOutboxLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+  if (typeof navigator === "undefined" || !navigator.locks) return fn();
+  let ran = false;
+  try {
+    return await navigator.locks.request(
+      `lectureloop:outbox:${userId}`,
+      { signal: AbortSignal.timeout(3000) },
+      () => {
+        ran = true;
+        return fn();
+      },
+    );
+  } catch (err) {
+    // The lock wasn't free in time (a suspended tab): saving matters more.
+    if (ran) throw err;
+    return fn();
+  }
+}
+
 async function open(client: QueryClient): Promise<Session | null> {
   const local = readLocalSession();
   if (!local) return null;
@@ -240,7 +257,7 @@ async function open(client: QueryClient): Promise<Session | null> {
   const queue = new SyncQueue(
     kv,
     supabaseHandlers(() => userId, kv),
-    { onEvent: onSyncEvent },
+    { onEvent: onSyncEvent, exclusive: (fn) => withOutboxLock(userId, fn) },
   );
   try {
     await restoreQueries(kv, client);
@@ -303,15 +320,13 @@ export function startOffline(client: QueryClient): Promise<Session | null> {
 /** Queues typed notes a closed or crashed tab didn't get to save (see drafts.ts). */
 async function adoptDrafts(userId: string, queue: SyncQueue) {
   for (const { key, draft } of await orphanDrafts(userId)) {
-    const waiting = (await queue.list()).filter((o) => o.key === noteKey(draft.classId)).pop();
-    const payload = mergeDraft(waiting?.kind === "note" ? waiting.payload : null, draft);
-    if (payload)
-      await queue.enqueue({
-        kind: "note",
-        key: noteKey(draft.classId),
-        group: classGroup(draft.classId),
-        payload: { ...payload, newNoteId: crypto.randomUUID() },
-      });
+    await queue.enqueue({
+      kind: "note",
+      key: noteKey(draft.classId),
+      group: classGroup(draft.classId),
+      // `sent` set: merged with what may be waiting for this class already.
+      payload: { ...draft, sent: draft.sent ?? [], newNoteId: crypto.randomUUID() },
+    });
     dropDraft(key);
   }
 }
@@ -480,6 +495,8 @@ export type NoteKeeper = {
   flush: () => Promise<void>;
   /** Classes whose notes are neither on the server nor in the queue. */
   unsaved: () => number;
+  /** Queued notes reached the server. */
+  synced: (classId: string, note: { id: string; content: string; updatedAt: string }) => void;
   /** Forgets everything: the student signed out. */
   abandon: () => void;
 };

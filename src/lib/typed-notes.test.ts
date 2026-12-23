@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { withConflictCopy } from "@/lib/offline/conflict";
 import {
   AUTOSAVE_IDLE_MS,
   AUTOSAVE_MAX_MS,
@@ -65,32 +64,30 @@ describe("decideServerCopy", () => {
         .action,
     ).toBe("show");
   });
-  test("unsaved edits and a different copy: the student chooses (AC-3)", () => {
-    expect(
-      decideServerCopy({ text: "<p>mine</p>", base, sent: [] }, copy("<p>phone</p>", 5)).action,
-    ).toBe("offer");
+  test("unsaved edits and a different copy: merged (AC-3)", () => {
+    const state = { text: "<p>base</p><p>mine</p>", base, sent: [] };
+    expect(decideServerCopy(state, copy("<p>phone</p><p>base</p>", 5))).toEqual({
+      action: "show",
+      text: "<p>phone</p><p>base</p><p>mine</p>",
+    });
   });
-  test("typed before the note finished loading: not replaced", () => {
-    expect(decideServerCopy({ text: "<p>early</p>", base: null, sent: [] }, base).action).toBe(
-      "offer",
-    );
+  test("typed before the note finished loading: kept with the note", () => {
+    expect(decideServerCopy({ text: "<p>early</p>", base: null, sent: [] }, base)).toEqual({
+      action: "show",
+      text: "<p>base</p><p>early</p>",
+    });
   });
-  test("cleared editor and a different copy: not refilled", () => {
-    expect(decideServerCopy({ text: "", base, sent: [] }, copy("<p>phone</p>", 5)).action).toBe(
-      "offer",
-    );
+  test("cleared editor and a different copy: shown, as clearing is never saved", () => {
+    expect(decideServerCopy({ text: "", base, sent: [] }, copy("<p>phone</p>", 5))).toEqual({
+      action: "show",
+      text: "<p>phone</p>",
+    });
   });
   test("a merge made from our text is shown with what was typed since", () => {
-    const mineFirst = withConflictCopy("<p>v1</p>", "<p>phone</p>", "Conflict copy (server, x)");
-    const theirsFirst = withConflictCopy("<p>phone</p>", "<p>v1</p>", "Conflict copy (device, x)");
-    const state = { text: "<p>v2</p>", base, sent: ["<p>v1</p>"] };
-    expect(decideServerCopy(state, copy(mineFirst, 5))).toEqual({
+    const state = { text: "<p>base</p><p>v2</p>", base, sent: ["<p>base</p><p>v1</p>"] };
+    expect(decideServerCopy(state, copy("<p>phone</p><p>base</p><p>v1</p>", 5))).toEqual({
       action: "show",
-      text: mineFirst.replace("<p>v1</p>", "<p>v2</p>"),
-    });
-    expect(decideServerCopy(state, copy(theirsFirst, 5))).toEqual({
-      action: "show",
-      text: theirsFirst.replace("<p>v1</p>", "<p>v2</p>"),
+      text: "<p>phone</p><p>base</p><p>v2</p>",
     });
   });
 });

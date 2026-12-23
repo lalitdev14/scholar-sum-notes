@@ -93,8 +93,6 @@ export type NewOp<K extends OpKind = OpKind> = K extends OpKind
 export type OpResult = {
   /** Note ops: the server copy after the write (used to rebase later ops of the same note). */
   note?: { id: string; content: string; updatedAt: string };
-  /** True when a note conflict was resolved by keeping a conflict copy. */
-  conflict?: boolean;
   /** Something the student should hear about (e.g. a queued summary that could not run). */
   notice?: string;
 };

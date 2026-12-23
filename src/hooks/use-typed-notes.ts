@@ -2,6 +2,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { getNoteSaver } from "@/lib/typed-notes-client";
 
+const LOOK_EVERY_MS = 18_000;
+
 type NoteRow = { id: string; content: string; updated_at: string };
 
 /**
@@ -31,6 +33,21 @@ export function useTypedNotes(
   }, [saver, serverNote, queued]);
 
   useEffect(() => saver.poke(), [saver, offline, queued]);
+
+  // Changes from other devices: now and then while the page is looked at, and when it is again.
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === "visible") void saver.check();
+    };
+    const timer = setInterval(look, LOOK_EVERY_MS);
+    window.addEventListener("focus", look);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", look);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [saver]);
 
   // Leaving the page or opening another class: save now.
   useEffect(() => () => void saver.leave(), [saver]);
