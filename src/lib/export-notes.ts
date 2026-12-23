@@ -8,6 +8,7 @@
 import { generateJSON, type JSONContent, type Extensions } from "@tiptap/core";
 import { legacyToHtml, toEditorHtml, transcriptToHtml } from "@/lib/note-format";
 import type * as Docx from "docx";
+import type { Alignment, Content } from "pdfmake/build/pdfmake";
 
 export type ExportFormat = "docx" | "pdf";
 export type ExportPart = "notes" | "summary" | "both" | "transcript";
@@ -72,9 +73,16 @@ function buildSections(input: ExportInput, part: ExportPart): Section[] {
   return sections;
 }
 
+/** T with every property that may be undefined made optional instead. */
+type Cleaned<T> = {
+  [K in keyof T as undefined extends T[K] ? never : K]: T[K];
+} & {
+  [K in keyof T as undefined extends T[K] ? K : never]?: Exclude<T[K], undefined>;
+};
+
 /** Drops undefined values (the docx types reject explicit undefined under exactOptionalPropertyTypes). */
-function clean<T extends Record<string, unknown>>(o: T): any {
-  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+function clean<T extends Record<string, unknown>>(o: T): Cleaned<T> {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Cleaned<T>;
 }
 
 function escape(text: string) {
@@ -393,18 +401,26 @@ async function exportDocx(input: ExportInput, part: ExportPart) {
 
 // ---------------------------------------------------------------- PDF
 
+type PdfMake = typeof import("pdfmake/build/pdfmake");
+/** A pdfmake element written as an object (not plain text or an array). */
+type PdfBlock = Exclude<Content, string | number | Content[]>;
+type PdfText = Extract<PdfBlock, { text: Content }>;
+type Margins = [number, number, number, number];
+
+function isPdfText(b: PdfBlock | undefined): b is PdfText {
+  return b !== undefined && "text" in b;
+}
+
 async function exportPdf(input: ExportInput, part: ExportPart) {
-  const pdfMake =
-    ((await import("pdfmake/build/pdfmake")) as any).default ??
-    (await import("pdfmake/build/pdfmake"));
-  const vfs = ((await import("pdfmake/build/vfs_fonts")) as any).default;
-  if (typeof pdfMake.addVirtualFileSystem === "function") pdfMake.addVirtualFileSystem(vfs);
-  else pdfMake.vfs = vfs;
+  // A CommonJS file: the bundler puts its exports on `default`.
+  const pdfModule: PdfMake & { default?: PdfMake } = await import("pdfmake/build/pdfmake");
+  const pdfMake = pdfModule.default ?? pdfModule;
+  pdfMake.addVirtualFileSystem((await import("pdfmake/build/vfs_fonts")).default);
 
   const sections = buildSections(input, part);
 
-  const inline = (nodes: JSONContent[] | undefined, extra: Marks = {}): any[] => {
-    const out: any[] = [];
+  const inline = (nodes: JSONContent[] | undefined, extra: Marks = {}): PdfText[] => {
+    const out: PdfText[] = [];
     for (const n of nodes ?? []) {
       if (n.type === "hardBreak") {
         out.push({ text: "\n" });
@@ -412,10 +428,9 @@ async function exportPdf(input: ExportInput, part: ExportPart) {
       }
       if (n.type !== "text" || !n.text) continue;
       const m = { ...extra, ...readMarks(n) };
-      const deco = [
-        m.underline || m.href ? "underline" : null,
-        m.strike ? "lineThrough" : null,
-      ].filter(Boolean);
+      const deco: ("underline" | "lineThrough")[] = [];
+      if (m.underline || m.href) deco.push("underline");
+      if (m.strike) deco.push("lineThrough");
       out.push({
         text: n.text,
         bold: m.bold,
@@ -430,13 +445,13 @@ async function exportPdf(input: ExportInput, part: ExportPart) {
     return out.length ? out : [{ text: " " }];
   };
 
-  const blocks = (nodes: JSONContent[] | undefined, quote = false): any[] => {
-    const out: any[] = [];
+  const blocks = (nodes: JSONContent[] | undefined, quote = false): PdfBlock[] => {
+    const out: PdfBlock[] = [];
     for (const n of nodes ?? []) {
       const a = (n.attrs ?? {}) as Record<string, unknown>;
-      const alignment = ["center", "right", "justify"].includes(String(a["textAlign"]))
-        ? String(a["textAlign"])
-        : undefined;
+      const alignment = (["center", "right", "justify"] as Alignment[]).find(
+        (v) => v === a["textAlign"],
+      );
       switch (n.type) {
         case "paragraph":
           out.push({
@@ -456,13 +471,15 @@ async function exportPdf(input: ExportInput, part: ExportPart) {
           const items = (n.content ?? []).map((item) => {
             const ia = (item.attrs ?? {}) as Record<string, unknown>;
             const inner = blocks(item.content, quote);
-            if (n.type === "taskList" && inner[0]?.text) {
+            const first = inner[0];
+            if (n.type === "taskList" && isPdfText(first) && Array.isArray(first.text)) {
               inner[0] = {
-                ...inner[0],
-                text: [{ text: ia["checked"] ? "[x] " : "[ ] ", bold: true }, ...inner[0].text],
+                ...first,
+                text: [{ text: ia["checked"] ? "[x] " : "[ ] ", bold: true }, ...first.text],
               };
             }
-            return { stack: inner.map((b: any) => ({ ...b, margin: [0, 0, 0, 2] })) };
+            const margin: Margins = [0, 0, 0, 2];
+            return { stack: inner.map((b) => Object.assign({}, b, { margin })) };
           });
           if (n.type === "orderedList")
             out.push({ ol: items, start: Number(a["start"]) || 1, margin: [0, 0, 0, 6] });
@@ -505,7 +522,7 @@ async function exportPdf(input: ExportInput, part: ExportPart) {
     return out;
   };
 
-  const content: any[] = [
+  const content: Content[] = [
     { text: `${input.subject} (${input.code})`, style: "title" },
     { text: metaLine(input), color: "#666666", fontSize: 9, margin: [0, 2, 0, 14] },
   ];
@@ -515,7 +532,7 @@ async function exportPdf(input: ExportInput, part: ExportPart) {
     content.push(...blocks(s.doc.content));
   });
 
-  const docDefinition = {
+  const docDefinition: Parameters<PdfMake["createPdf"]>[0] = {
     info: {
       title: `${input.subject} — ${part === "summary" ? "AI summary" : part === "transcript" ? "transcript" : "notes"}`,
       creator: "LectureLoop",
@@ -538,23 +555,7 @@ async function exportPdf(input: ExportInput, part: ExportPart) {
       h3: { fontSize: 12, bold: true, margin: [0, 6, 0, 3] },
     },
   };
-  const pdf = pdfMake.createPdf(docDefinition);
-  const blob: Blob = await new Promise((resolve, reject) => {
-    let settled = false;
-    const done = (b: Blob) => {
-      if (!settled) {
-        settled = true;
-        resolve(b);
-      }
-    };
-    try {
-      // pdfmake 0.3 returns a promise from getBlob; older versions use a callback.
-      const maybe = pdf.getBlob(done);
-      if (maybe && typeof maybe.then === "function") maybe.then(done, reject);
-    } catch (err) {
-      reject(err);
-    }
-  });
+  const blob = await pdfMake.createPdf(docDefinition).getBlob();
   download(blob, safeName(input, part, "pdf"));
 }
 

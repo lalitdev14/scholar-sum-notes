@@ -16,12 +16,19 @@ import {
   organizeTranscriptPart,
   transcribeHandwriting,
 } from "@/lib/notes.functions";
-import { AudioTranscriber } from "@/components/AudioTranscriber";
 import {
+  AudioTranscriber,
+  HandwritingNotebook,
+  LectureSlideViewer,
+  NotebookViewer,
   RecordingsList,
-  type Recording,
-  type RecordingExportFormat,
-} from "@/components/RecordingsList";
+  ReportSlidesDialog,
+  ShareSlidesDialog,
+  UpgradeDialog,
+  notebookHandle,
+  pptxToPdf,
+} from "@/components/class-parts";
+import type { Recording, RecordingExportFormat } from "@/components/RecordingsList";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { NoteEditor, noteContentExtensions } from "@/components/NoteEditor";
@@ -36,25 +43,18 @@ import {
 } from "@/lib/note-format";
 import { refineTranscript, type RefineProgress } from "@/lib/refine-transcript";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { NotebookViewer } from "@/components/NotebookViewer";
 import { AUDIO_BUCKET, audioPath, listAudioIds } from "@/lib/lecture-audio";
-import { UpgradeDialog } from "@/components/UpgradeDialog";
 import { PRO_REQUIRED, freeSummariesLeft, usePlan } from "@/lib/plan";
-import { LAST_CLASS_KEY } from "@/components/WelcomeHome";
-import {
-  HandwritingNotebook,
-  type NotebookHandle,
-  type OpenPage,
-  type Paper,
-  type RenderedPage,
-  type SavedPageResult,
-  type Stroke,
+import { LAST_CLASS_KEY } from "@/lib/last-class";
+import type {
+  NotebookHandle,
+  OpenPage,
+  Paper,
+  RenderedPage,
+  SavedPageResult,
+  Stroke,
 } from "@/components/HandwritingNotebook";
-import { LectureSlideViewer } from "@/components/LectureSlideViewer";
-import { ShareSlidesDialog } from "@/components/ShareSlidesDialog";
-import { ReportSlidesDialog } from "@/components/ReportSlidesDialog";
 import { deleteMySharedSlide, listSharedSlides } from "@/lib/shared-slides.functions";
-import { ensurePdfCopy, forgetDeck } from "@/lib/pptx-to-pdf";
 import { slideStorageFiles } from "@/lib/slide-copy-path";
 import { AdjustableClassWorkspace } from "@/components/AdjustableClassWorkspace";
 import { UploadProgressIcon, useUploadProgress } from "@/components/UploadProgress";
@@ -398,7 +398,7 @@ function ClassPage() {
       }
       // Start the exact PDF copy of a PowerPoint right away; the viewer shows the deck meanwhile
       // and joins this conversion.
-      if (contentType === PPTX_TYPE) void ensurePdfCopy(filePath, file);
+      if (contentType === PPTX_TYPE) pptxToPdf((m) => void m.ensurePdfCopy(filePath, file));
       setSelectedSlideId(row.id);
       await queryClient.invalidateQueries({ queryKey: ["lecture-slides", classId] });
       uploaded = true;
@@ -452,7 +452,7 @@ function ClassPage() {
     }
     setRemovingSlideId(activeSlides.id);
     try {
-      forgetDeck(activeSlides.file_path);
+      pptxToPdf((m) => m.forgetDeck(activeSlides.file_path));
       const { error } = await supabase.storage
         .from("lecture-slides")
         // A PowerPoint's exact PDF copy goes with it.
@@ -689,7 +689,7 @@ function ClassPage() {
         });
       }
     }
-    notebookRef.current?.openSaved({
+    (await notebookHandle(notebookRef))?.openSaved({
       id: row.id,
       imagePath: row.image_path,
       strokes: (Array.isArray(row.strokes) ? row.strokes : []) as Stroke[],
@@ -789,7 +789,7 @@ function ClassPage() {
     if (!group.id) return;
     const loaded = await Promise.all(group.pages.map(toOpenPage));
     setNotesTab("write");
-    notebookRef.current?.openNotebook({
+    (await notebookHandle(notebookRef))?.openNotebook({
       id: group.id,
       title: group.title,
       pages: loaded,

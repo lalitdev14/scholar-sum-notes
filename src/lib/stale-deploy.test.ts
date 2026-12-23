@@ -2,8 +2,10 @@ import { describe, expect, test } from "bun:test";
 
 import {
   CHECK_EVERY_MS,
+  isLoadingInPlace,
   isNewVersionMessage,
   isStaleDeployError,
+  loadInPlace,
   missingAssetUrls,
   safeReloadTarget,
   shouldCheckForUpdate,
@@ -59,5 +61,18 @@ describe("stale-deploy", () => {
       missingAssetUrls(new Error("Unable to preload CSS for /assets/a.css"), [], origin),
     ).toEqual(["https://x.app/assets/a.css"]);
     expect(missingAssetUrls(null, [], origin)).toEqual([]);
+  });
+
+  test("knows while a part of the open page is loading, also after a failure", async () => {
+    expect(isLoadingInPlace()).toBe(false);
+    let finish = () => {};
+    const ok = loadInPlace(() => new Promise<string>((r) => (finish = () => r("part"))));
+    const bad = loadInPlace(() => Promise.reject(new Error("Failed to fetch")));
+    expect(isLoadingInPlace()).toBe(true);
+    await expect(bad).rejects.toThrow("Failed to fetch");
+    expect(isLoadingInPlace()).toBe(true);
+    finish();
+    expect(await ok).toBe("part");
+    expect(isLoadingInPlace()).toBe(false);
   });
 });
