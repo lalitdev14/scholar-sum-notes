@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { NoteEditor, noteContentExtensions } from "@/components/NoteEditor";
+import { NoteHistoryButton } from "@/components/NoteHistoryButton";
 import type { ExportFormat, ExportPart } from "@/lib/export-notes";
 import { renderNote } from "@/components/SummaryMarkdown";
 import {
@@ -61,6 +62,7 @@ import { UploadProgressIcon, useUploadProgress } from "@/components/UploadProgre
 import { useTabIndicator } from "@/hooks/use-tab-indicator";
 import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
 import { classQueryOptions, myNoteQueryOptions, preloadClass } from "@/lib/class-queries";
+import { waitAtMost } from "@/lib/wait-at-most";
 import { toast } from "sonner";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
 import { NeedsInternet, SyncStateLabel } from "@/components/OfflineStatus";
@@ -1132,40 +1134,63 @@ function ClassPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [content, offline, queuedNote?.content]);
 
-  /** Saves the typed notes (queued on the device when offline). Resolves false on failure. */
-  async function saveTypedNotes(): Promise<boolean> {
-    if (!noteToPlainText(content)) {
+  /**
+   * Saves the typed notes: "saved" on the server, or "queued" on the device when offline.
+   * Resolves false on failure.
+   */
+  async function saveTypedNotes(text = content): Promise<"saved" | "queued" | false> {
+    if (!noteToPlainText(text)) {
       toast.error(NOTHING_TO_SAVE);
       return false;
     }
-    const text = content;
     try {
       // Offline, or an older offline copy is still waiting: queue behind it (keeps the order).
       if (isOffline() || queuedNoteRef.current) {
         await saveOnDevice(text);
         setLastSavedContent(text);
         toast.success(isOffline() ? "Saved on this device · will sync" : "Notes saved");
-        return true;
+        return "queued";
       }
       const res = await save({ data: { classId, noteId, content: text } });
       setNoteId(res.id);
       setLastSavedContent(text);
       toast.success("Notes saved");
       queryClient.invalidateQueries({ queryKey: ["my-note", classId] });
-      return true;
+      return "saved";
     } catch (err) {
       if (isNetworkError(err)) {
         try {
           await saveOnDevice(text);
           setLastSavedContent(text);
           toast.success("Saved on this device · will sync");
-          return true;
+          return "queued";
         } catch {
           /* fall through to the error below */
         }
       }
       toast.error(friendlyError(err, "Could not save notes"));
       return false;
+    }
+  }
+
+  /**
+   * Version history: saves unsaved edits first, then puts `text` in the editor and saves it.
+   * The edits have to reach the server, because the database keeps the text a save replaces.
+   */
+  async function restoreVersion(text: string): Promise<boolean> {
+    if (saving || queuedNoteRef.current) return false;
+    setSaving(true);
+    try {
+      if (typedUnsaved && (await saveTypedNotes()) !== "saved") return false;
+      setNotesTab("type");
+      setContent(text);
+      if (!(await saveTypedNotes(text))) return false;
+      // The first save's refresh may have put the older text back meanwhile.
+      setContent(text);
+      await waitAtMost(queryClient.invalidateQueries({ queryKey: ["my-note", classId] }), 3000);
+      return true;
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -1673,6 +1698,13 @@ function ClassPage() {
                       )}
                     </Tooltip>
                   </TooltipProvider>
+                  <NoteHistoryButton
+                    noteId={noteId}
+                    content={content}
+                    offline={offline}
+                    busy={saving || queuedNote !== null}
+                    onRestore={restoreVersion}
+                  />
                   <NeedsInternet offline={offline}>
                     <Button
                       variant="outline"

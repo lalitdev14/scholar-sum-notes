@@ -3,10 +3,10 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-23-note-version-history            |
-| Status       | Ready for build   |
+| Status       | In test           |
 | Requested by | Product owner     |
 | Created      | 2026-12-23          |
-| Branch       | `claude/note-version-history` |
+| Branch       | `claude/note-history` |
 | PR           | (added in step 6) |
 
 Status values: Draft → Ready for build → In build → In test → In PM review → Changes requested
@@ -58,11 +58,58 @@ Out of scope:
 
 ## 6. Design / technical notes
 
-Pages and files affected, data or database changes (migrations), environment settings, risks.
+**Database** (`supabase/migrations/20261223130000_note_versions.sql`, no environment settings):
+
+- `note_versions`: `note_id` (deleted with the note), `user_id`, `content`, `words`, `saved_at`
+  (when that text was last saved as the note, shown in the list), `created_at` (when it was
+  replaced; used for spacing, order and pruning).
+- `keep_note_version()`, an `AFTER UPDATE` trigger on `notes` that runs only when `content`
+  changed. It can't alter the save. Every error is caught (including a statement timeout) and
+  logged as a warning with the error code only; it waits at most 1 second for a lock.
+- `note_visible_text()`: the text without editor tags, for word counts and the large-loss rule.
+  `visibleNoteText()` in `src/lib/note-versions.ts` follows the same rules.
+
+**App:** `NoteHistoryButton` (in the class page's notes toolbar) loads `NoteHistoryPanel` when
+first opened. The class route only gains the button and `restoreVersion()`.
+
+Decisions:
+
+- **Restores are a second exception to the 10-minute rule.** AC-5 needs the replaced text to
+  become a version, but AC-2 alone would skip it when a version was kept minutes earlier. When
+  the new text equals one of the note's versions, the trigger always keeps the old text.
+- The large-loss rule measures visible text, so pasting a short, heavily styled text over long
+  notes still counts as a loss.
+- An empty note isn't kept as a version: there is nothing to restore, and it would use up the
+  10-minute slot.
+- The service role has no access either, so admin portal code can't read versions.
+- Restore is off while edits still wait to sync: queued edits are merged into one upload, so
+  the replaced text would never reach the database.
+
+Known limit: a note that already has 50 versions, with unsaved edits, restored to its very
+oldest version: saving the edits can prune that version first, so the edits may not be kept as a
+version. The restore itself works.
 
 ## 7. Build summary (developer)
 
-What was changed and how each acceptance criterion is met.
+- **AC-1** Trigger on `notes`, so every way of saving is covered; summary-only updates are skipped.
+- **AC-2** 10-minute spacing, large-loss rule, and the restore exception described above.
+- **AC-3** The trigger deletes everything after the newest 50 of that note.
+- **AC-4** "Version history" next to Save and Delete: date and time, words and change from the
+  version before; preview with `SafeNoteHtml`, the renderer My notes uses for typed notes.
+- **AC-5** Confirm, save unsaved edits, put the text in the editor, save with `saveTypedNotes`.
+  If the edits can't be saved to the server, nothing is restored and they stay in the editor.
+- **AC-6** RLS select-own policy; `SELECT` is the only grant, to `authenticated`.
+- **AC-7** Tested with a failing constraint, a missing column, function and table, a locked table
+  and a statement timeout: the note saved every time.
+- **AC-8** A missing table shows "isn't available yet"; offline shows "Needs internet".
+- **AC-9** Checked at 390 and 1280 px, light and dark, and with the keyboard only.
+
+A code file that fails to load normally reloads the page. For this panel it shows a message
+instead (`loadWithoutReload` in `src/lib/stale-deploy.ts`), so unsaved notes aren't lost.
+
+Developer checks: 61 SQL checks on a throwaway PostgreSQL 16 (`evidence/dev-sql-test.log`), 54
+browser checks on the built app with a mock Supabase (`evidence/dev-ui-test.log`), unit tests in
+`src/lib/note-versions.test.ts`.
 
 ## 8. Test summary (tester)
 
@@ -93,3 +140,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-23T01:19:26Z | Requirement analyst | Requirement created | Note version history |
 | 2026-12-23T01:19:27Z | Requirement analyst | Requirement written | From the 2026-12-23 project audit |
 | 2026-12-23T01:19:27Z | Product owner | Steps 3-5 waived | Develop-and-PR workflow per user instruction |
+| 2026-12-23T01:33:28Z | Developer | Build complete | Migration with trigger, history panel and restore; 61 SQL and 54 browser checks pass; typecheck, unit tests, lint and build pass |
