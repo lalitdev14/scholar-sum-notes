@@ -31,12 +31,9 @@ export function useUniversityTheme() {
         .eq("id", userId)
         .single();
       if (error) throw error;
-      const uni = (Array.isArray(profile?.universities)
-        ? profile?.universities[0]
-        : profile?.universities) as
-        | { name: string; primary_color: string; accent_color: string }
-        | null
-        | undefined;
+      const uni = (
+        Array.isArray(profile?.universities) ? profile?.universities[0] : profile?.universities
+      ) as { name: string; primary_color: string; accent_color: string } | null | undefined;
       if (!uni) return null;
       return {
         name: uni.name,

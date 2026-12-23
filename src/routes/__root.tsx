@@ -15,6 +15,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { GuidedTour } from "@/components/GuidedTour";
 import {
   CHECK_VERSION_MESSAGE,
+  isLoadingInPlace,
   isNewVersionMessage,
   isStaleDeployError,
   reloadClearingMissingAssets,
@@ -268,6 +269,8 @@ function RootComponent() {
   // Vite reports a code file that failed to load (usually: a new version was deployed).
   useEffect(() => {
     const onPreloadError = (e: Event) => {
+      // A part of the open page (LazyPart) handles this itself, keeping unsaved notes.
+      if (isLoadingInPlace()) return;
       if (reloadForNewVersion()) e.preventDefault();
     };
     window.addEventListener("vite:preloadError", onPreloadError);

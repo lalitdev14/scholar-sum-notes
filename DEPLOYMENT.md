@@ -44,8 +44,8 @@ feature branch ──PR──▶ preprod ──release PR──▶ main
         lectureloop-preprod.vercel.app      lectureloop.org
 ```
 
-1. **Open each PR against `preprod`** (not `main`). The "Checks" workflow runs typecheck and
-   build on it.
+1. **Open each PR against `preprod`** (not `main`). The "Checks" workflow runs typecheck,
+   tests, lint and build on it, side by side.
 2. **Merge it into `preprod`.** Vercel deploys the branch to
    **https://lectureloop-preprod.vercel.app** within a couple of minutes.
 3. **Test there.** The address asks you to sign in to Vercel (Vercel Authentication is on for
