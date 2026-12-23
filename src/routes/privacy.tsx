@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { CONTACT_EMAIL } from "@/components/SiteFooter";
 import { LegalPage, type LegalSection } from "@/components/LegalPage";
 
-const LAST_UPDATED = "November 18, 2026";
+const LAST_UPDATED = "December 23, 2026";
 
 export const Route = createFileRoute("/privacy")({
   staticData: { sitemap: true },
@@ -31,7 +31,7 @@ const sections: LegalSection[] = [
       'Lecture audio: when you use the Transcribe tab we store the resulting text. The audio itself is saved only if you turn on "Save the audio recording too" for that recording; it is kept in your private storage, and deleting the transcript deletes the audio.',
       "Class activity: the classes you join or create, and your role (student or admin).",
       "Plan and usage: whether you are on the Free or Pro plan, and how many AI features you used each day, so we can apply the plan limits.",
-      "On your device: your browser keeps small preferences (such as the notes/slides split) and an unsaved transcript draft, so a reload doesn't lose a lecture. These stay in your browser.",
+      "On your device: your browser keeps small preferences (such as the notes/slides split) and an unsaved transcript draft, so a reload doesn't lose a lecture. Your concept tutor chats are also kept there, not in our database. These stay in your browser.",
     ],
   },
   {
@@ -40,6 +40,7 @@ const sections: LegalSection[] = [
     body: [
       "To run LectureLoop: sign you in, show your classes and notes, and let you upload and view lecture slides.",
       'To power the AI features you choose to use: when you press "Summarize my notes", your notes for that class are sent to an AI model and the summary is saved with your notes. Handwritten pages are sent to be turned into text, slide headlines are sent to create slide overviews, and in AI transcription mode short chunks of lecture audio are sent to be transcribed.',
+      'When you ask the concept tutor something, your question, the recent messages in that chat and the class subject are sent to an AI model. Your own notes for that class are sent only if you turn on "Use my notes for this class". We count how much you use the tutor to apply daily limits, but we do not store your questions or its answers.',
       "We do not use your content to train AI models, and we do not sell it or use it for advertising.",
     ],
   },
@@ -48,6 +49,7 @@ const sections: LegalSection[] = [
     title: "Who can see your content",
     body: [
       "Your notes, handwriting, transcripts and summaries are private: other students cannot see them.",
+      'Slides you add are private unless you choose "Share with class". Shared slides can be opened by the students in that class and by admins. Classmates see "Shared by a classmate", not your name; admins can see who shared them. You can delete slides you shared at any time.',
       "LectureLoop admins can manage accounts and classes. To do this they can see account details, class lists, and a short preview (the first line or so) of notes, for moderation and support. Admins cannot edit your notes.",
     ],
   },
@@ -55,7 +57,7 @@ const sections: LegalSection[] = [
     id: "providers",
     title: "Service providers",
     body: [
-      "We use service providers to operate the app, and they process data only to provide their service: Supabase (database, sign-in and file storage), Vercel (web hosting), Google Gemini (summaries, handwriting, slide overviews and AI transcription) and, when enabled, Groq (Whisper speech-to-text for AI transcription).",
+      "We use service providers to operate the app, and they process data only to provide their service: Supabase (database, sign-in and file storage), Vercel (web hosting), Google Gemini (summaries, handwriting, slide overviews and AI transcription), the AI provider that answers concept tutor questions (Google Gemini or another AI model provider) and, when enabled, Groq (Whisper speech-to-text for AI transcription).",
       "We send account emails (sign-up confirmation and password reset) through an email delivery service, which receives only your email address and the message.",
       "PDF Studio, the PDF tool shown inside My notes, is a separate app (pdfstudioapp.vercel.app). Files you add there are sent to PDF Studio's own server for processing and, as PDF Studio states, deleted automatically. LectureLoop does not send your notes to PDF Studio.",
       "When you upload a PowerPoint (.pptx) deck, the file is sent once to the PDF Studio server (run by the LectureLoop team) to make an exact PDF copy of the slides, which is saved with your deck in your own storage. PDF Studio does not keep the file: the converted result expires there after an hour.",
