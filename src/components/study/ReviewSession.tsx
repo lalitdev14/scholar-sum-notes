@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { StudyMessage, StudyText } from "@/components/study/StudyPage";
+import { BackToNotes, StudyMessage, StudyText } from "@/components/study/StudyPage";
 import { rateCard, useToday } from "@/hooks/useStudyCards";
 import { boldBlock, boldOutline, boldPrimary } from "@/lib/bold-theme";
 import type { StudyCard } from "@/lib/study-cards";
@@ -34,11 +34,13 @@ const BUTTONS: { rating: Rating; label: string }[] = [
 const TYPING = "input, textarea, select, [contenteditable], [role=dialog], [role=menu]";
 
 export function ReviewSession({
+  classId,
   cards,
   subject,
   onExit,
   onTest,
 }: {
+  classId: string;
   /** The class's cards. */
   cards: StudyCard[];
   subject: string;
@@ -132,6 +134,7 @@ export function ReviewSession({
             <Button className={cn("h-11 px-6", boldOutline)} onClick={onTest}>
               Practice test
             </Button>
+            <BackToNotes classId={classId} className="h-11 px-4 sm:h-11" />
           </>
         }
       >
