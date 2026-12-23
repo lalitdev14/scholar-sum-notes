@@ -4,7 +4,8 @@ import { noteKey, useItemSyncState } from "@/lib/offline/engine";
 import type { SaverSnapshot, SaveStatus } from "@/lib/typed-notes-saver";
 import { cn } from "@/lib/utils";
 
-const LABELS: Record<Exclude<SaveStatus, "idle">, string> = {
+const LABELS: Record<SaveStatus, string> = {
+  idle: "Saved",
   saving: "Saving…",
   saved: "Saved",
   unsaved: "Not saved yet",
@@ -27,11 +28,12 @@ export function NoteSaveStatus({
   const quiet = status === "idle" || status === "saved";
   if (sync && (sync !== "synced" || quiet))
     return <SyncStateLabel itemKey={noteKey(classId)} className={cn(className)} />;
-  if (status === "idle") return null;
+  // Nothing typed since the page opened: what is on screen is the saved copy, if there is one.
+  if (status === "idle" && !notes.noteId) return null;
   const Icon =
     status === "saving"
       ? Loader2
-      : status === "saved"
+      : quiet
         ? Check
         : status === "failed"
           ? AlertTriangle
@@ -54,7 +56,10 @@ export function NoteSaveStatus({
         )}
         aria-hidden
       />
-      <span className="truncate">{LABELS[status]}</span>
+      {/* Narrow panels show only the icon while all is well (its row is an @container). */}
+      <span className={cn("truncate", (quiet || status === "saving") && "@max-[27rem]:sr-only")}>
+        {LABELS[status]}
+      </span>
     </span>
   );
 }

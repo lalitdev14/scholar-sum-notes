@@ -230,6 +230,12 @@ export async function syncNow(): Promise<void> {
   }
 }
 
+/** "Try again": sends everything that is waiting now, as coming back online does. */
+export async function retrySync(): Promise<void> {
+  await session?.queue.retryNow();
+  await syncNow();
+}
+
 function handleOnline() {
   onlineManager.setOnline(true);
   setState({ online: true, lastNetworkFailure: false });

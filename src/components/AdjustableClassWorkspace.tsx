@@ -30,11 +30,11 @@ function DesktopWorkspace({ children }: { children: [ReactNode, ReactNode] }) {
     onlySaveAfterUserInteractions: true,
   });
 
-  // The panel library sets an inline `height: 100%` on the group, so the viewport-based
-  // height must live on this wrapper (otherwise the panels grow to fit their content).
-  // 9.5rem = site header + the compact class header + bottom padding.
+  // The page is a column as tall as the window; the panels take what the headers leave, whatever
+  // their height. The panel library sets an inline `height: 100%` on the group, so this wrapper
+  // needs a definite height: it is absolutely placed in the room its parent has.
   return (
-    <div className="h-[calc(100dvh-9.5rem)] min-h-[30rem] max-h-[100rem]">
+    <div className="absolute inset-0">
       <ResizablePanelGroup
         orientation="horizontal"
         defaultLayout={defaultLayout}
@@ -52,7 +52,7 @@ function DesktopWorkspace({ children }: { children: [ReactNode, ReactNode] }) {
           withHandle
           aria-label="Resize notes and slides"
           title="Resize notes and slides"
-          className="mx-3 shrink-0 touch-none"
+          className="mx-2 shrink-0 touch-none"
         />
         <ResizablePanel
           id="slides"
@@ -150,7 +150,7 @@ export function AdjustableClassWorkspace({ children }: { children: [ReactNode, R
   }, []);
 
   return (
-    <div className="min-w-0 lg:col-span-2">
+    <div className="relative min-w-0 lg:min-h-[26rem] lg:max-h-[100rem] lg:flex-1">
       {desktop ? (
         <DesktopWorkspace>{children}</DesktopWorkspace>
       ) : (
