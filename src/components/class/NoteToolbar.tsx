@@ -54,7 +54,20 @@ const TOOL =
   "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-foreground/80 transition-colors hover:bg-accent hover:text-foreground max-sm:h-10 max-sm:w-10 pointer-coarse:h-10 pointer-coarse:w-10 [&_svg]:size-4";
 /** 16 px text on touch devices: smaller, and iPads and iPhones zoom the page in on focus. */
 const SELECT =
-  "h-8 shrink-0 rounded-md border border-transparent bg-transparent text-sm hover:bg-accent focus:border-ring focus:outline-none max-sm:h-10 max-sm:text-base pointer-coarse:h-10 pointer-coarse:text-base";
+  // No list arrow of the browser's own: Safari would draw the whole thing as a grey button.
+  "h-8 appearance-none rounded-md border border-transparent bg-transparent text-sm hover:bg-accent focus:border-ring focus:outline-none max-sm:h-10 max-sm:text-base pointer-coarse:h-10 pointer-coarse:text-base";
+
+function PlainSelect({ children }: { children: ReactNode }) {
+  return (
+    <span className="relative inline-flex shrink-0 items-center">
+      {children}
+      <ChevronDown
+        className="pointer-events-none absolute right-1.5 !size-3.5 text-muted-foreground"
+        aria-hidden
+      />
+    </span>
+  );
+}
 
 /** Every formatting tool of the typed notes, by name, for the toolbars to arrange. */
 function useNoteTools(editor: Editor) {
@@ -226,24 +239,26 @@ function useNoteTools(editor: Editor) {
       </Tool>
     ),
     style: () => (
-      <select
-        aria-label="Text style"
-        className={cn(SELECT, "w-[7.75rem] px-2 max-sm:px-1")}
-        value={s.block}
-        onChange={(e) => {
-          const v = e.target.value;
-          if (v === "p") chain().setParagraph().run();
-          else
-            chain()
-              .setHeading({ level: Number(v.slice(1)) as 1 | 2 | 3 })
-              .run();
-        }}
-      >
-        <option value="p">Normal text</option>
-        <option value="h1">Heading 1</option>
-        <option value="h2">Heading 2</option>
-        <option value="h3">Heading 3</option>
-      </select>
+      <PlainSelect>
+        <select
+          aria-label="Text style"
+          className={cn(SELECT, "w-[7.75rem] pl-2 pr-6 max-sm:pl-1")}
+          value={s.block}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === "p") chain().setParagraph().run();
+            else
+              chain()
+                .setHeading({ level: Number(v.slice(1)) as 1 | 2 | 3 })
+                .run();
+          }}
+        >
+          <option value="p">Normal text</option>
+          <option value="h1">Heading 1</option>
+          <option value="h2">Heading 2</option>
+          <option value="h3">Heading 3</option>
+        </select>
+      </PlainSelect>
     ),
     // The same as a small menu: a tablet's own list would close the on-screen keyboard.
     styleMenu: () => (
@@ -255,23 +270,28 @@ function useNoteTools(editor: Editor) {
       />
     ),
     size: () => (
-      <select
-        aria-label="Font size"
-        className={cn(SELECT, "w-[4.25rem] px-1 max-sm:w-[4.75rem] pointer-coarse:w-[4.75rem]")}
-        value={s.fontSize}
-        onChange={(e) => {
-          const v = e.target.value;
-          if (!v) chain().unsetFontSize().run();
-          else chain().setFontSize(`${v}px`).run();
-        }}
-      >
-        <option value="">Size</option>
-        {FONT_SIZES.map((size) => (
-          <option key={size} value={size}>
-            {size}
-          </option>
-        ))}
-      </select>
+      <PlainSelect>
+        <select
+          aria-label="Font size"
+          className={cn(
+            SELECT,
+            "w-[4.25rem] pl-1.5 pr-5 max-sm:w-[4.75rem] pointer-coarse:w-[4.75rem]",
+          )}
+          value={s.fontSize}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (!v) chain().unsetFontSize().run();
+            else chain().setFontSize(`${v}px`).run();
+          }}
+        >
+          <option value="">Size</option>
+          {FONT_SIZES.map((size) => (
+            <option key={size} value={size}>
+              {size}
+            </option>
+          ))}
+        </select>
+      </PlainSelect>
     ),
     color: () => (
       <Swatches

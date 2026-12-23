@@ -13,8 +13,12 @@ export function useMenuAction() {
     triggerRef,
     run: (action: () => void) => () => {
       acted.current = true;
-      triggerRef.current?.focus({ preventScroll: true });
-      setTimeout(action, 0);
+      const focus = () => triggerRef.current?.focus({ preventScroll: true });
+      focus();
+      setTimeout(() => {
+        focus(); // the closing menu may have taken it back
+        action();
+      }, 0);
     },
     contentProps: {
       onCloseAutoFocus: (e: Event) => {
