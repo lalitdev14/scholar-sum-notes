@@ -297,7 +297,7 @@ function Dashboard() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col" style={{ backgroundColor: SOFT_GREY, color: INK }}>
+    <div className="flex min-h-dvh flex-col" style={{ backgroundColor: SOFT_GREY, color: INK }}>
       <AuthenticatedHeader />
 
       <main className="mx-auto w-full max-w-[100rem] flex-1 px-4 pb-20 pt-12 sm:px-6 sm:pt-16 lg:px-10 xl:px-16">
@@ -543,7 +543,7 @@ function Dashboard() {
                   <div className="flex items-start justify-between gap-4 max-sm:flex-col-reverse max-sm:gap-2">
                     <div className="min-w-0 max-sm:w-full">
                       <h2
-                        className="line-clamp-2 break-words text-xl font-bold tracking-tight text-bold-ink sm:line-clamp-none sm:truncate"
+                        className="line-clamp-2 break-words text-xl font-bold tracking-tight text-bold-ink"
                         style={grotesk}
                       >
                         {klass.subject}

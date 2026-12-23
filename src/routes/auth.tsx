@@ -208,9 +208,9 @@ function AuthPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col" style={{ backgroundColor: SOFT_GREY, color: INK }}>
+    <div className="flex min-h-dvh flex-col" style={{ backgroundColor: SOFT_GREY, color: INK }}>
       <header
-        className="pt-[env(safe-area-inset-top)] text-white"
+        className="pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-white"
         style={{ backgroundColor: INK_PANEL }}
       >
         <div className="mx-auto flex w-full max-w-[100rem] items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-10 xl:px-16">

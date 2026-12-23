@@ -1431,7 +1431,7 @@ function ClassPage() {
   // The class was removed (e.g. moved to Recently deleted by an admin) or never existed.
   if (classMissing) {
     return (
-      <div className="flex min-h-screen flex-col">
+      <div className="flex min-h-dvh flex-col">
         <AuthenticatedHeader />
         <main className="mx-auto flex w-full max-w-[100rem] flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center sm:px-6 lg:px-10 xl:px-16">
           <h1 className="text-2xl">This class isn't available</h1>
@@ -1452,7 +1452,7 @@ function ClassPage() {
   return (
     // From 1024 px the page is as tall as the window and the notes and slides fill what the
     // headers leave (a very short window scrolls).
-    <div className="min-h-screen lg:flex lg:h-dvh lg:min-h-0 lg:flex-col">
+    <div className="min-h-dvh lg:flex lg:h-dvh lg:min-h-0 lg:flex-col">
       <AuthenticatedHeader trailing={klass && <Badge variant="secondary">{klass.code}</Badge>} />
 
       <main className="mx-auto w-full max-w-[100rem] px-4 pt-3 pb-6 sm:px-6 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:px-10 lg:pb-3 xl:px-16">

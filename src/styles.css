@@ -176,6 +176,15 @@
     line-height: 1.2;
   }
 
+  /*
+   * Beside a notch (phones held sideways), pages keep to the same edges as the site header,
+   * which adds these insets too. They are 0 on iPads and computers.
+   */
+  main, header.mx-auto {
+    border-left: env(safe-area-inset-left, 0px) solid transparent;
+    border-right: env(safe-area-inset-right, 0px) solid transparent;
+  }
+
   h2, h3 {
     font-weight: 600;
   }
@@ -183,6 +192,18 @@
   h1, h2, h3 {
     color: oklch(0.1 0 0);
   }
+}
+
+/*
+ * iPhones and iPads zoom into a field with text under 16px, and the page stays zoomed and shifted
+ * afterwards. Outside of the layers, so it also wins from a field's own text size. The second
+ * rule is for an iPad with a trackpad, where the main pointer isn't a finger.
+ */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: max(16px, 1rem); }
+}
+@supports (-webkit-touch-callout: none) {
+  input, select, textarea { font-size: max(16px, 1rem); }
 }
 
 @utility surface-paper {

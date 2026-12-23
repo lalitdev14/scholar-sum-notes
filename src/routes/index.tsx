@@ -82,7 +82,7 @@ function Landing() {
   }, []);
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-dvh flex-col">
       {signedIn ? <AuthenticatedHeader /> : <LandingHeader />}
       {signedIn ? <WelcomeHome /> : <LandingMain />}
 
