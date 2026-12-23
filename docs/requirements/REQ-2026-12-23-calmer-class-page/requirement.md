@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-23-calmer-class-page            |
-| Status       | In build |
+| Status       | In test |
 | Requested by | Product owner     |
 | Created      | 2026-12-23          |
 | Branch       | `claude/calmer-class-page` |
@@ -98,17 +98,18 @@ left out.
 
 | Size | Controls | Class header | Writing area | Slide |
 | --- | --- | --- | --- | --- |
-| 1440 x 900 | 52 → **28** | 90 → **44** px | 492 → **623** px (+27%) | 560 → **645** px (+15%) |
-| 1280 x 800 | 52 → 28 | 90 → 44 px | 352 → 523 px (+49%) | 460 → 545 px (+18%) |
-| 1024 x 768, two decks | 49 → 26 | 120 → 44 px | 246 → 491 px (+100%) | 360 → 477 px (+33%) |
-| 390 x 844 | 21 → 17 | 289 → 122 px | starts at 745 → **402** px | 378 → 378 px |
+| 1440 x 900 | 52 → **29** | 90 → **44** px | 492 → **623** px (+27%) | 560 → **645** px (+15%) |
+| 1280 x 800 | 52 → 29 | 90 → 44 px | 352 → 523 px (+49%) | 460 → 545 px (+18%) |
+| 1024 x 768, two decks | 49 → 27 | 120 → 44 px | 246 → 491 px (+100%) | 360 → 477 px (+33%) |
+| 390 x 844 | 21 → 18 | 289 → 122 px | starts at 745 → **402** px | 378 → 378 px |
 
 - The whole page now fits the window at 1024 px and wider: today's was 61 px taller at 1440 x 900, so
   the slide tools were cut off.
-- With topic news showing (1440 x 900) the numbers are 52 → 33 controls (five belong to the news),
+- With topic news showing (1440 x 900) the numbers are 52 → 34 controls (five belong to the news),
   writing area 492 → 571 px (+16%) and slide 560 → 593 px (+6%): the news takes its room from the
   panels instead of pushing the page down.
-- The full-screen button (AC-14) adds one control: 29 with it.
+- **One over the AC-9 limit of 28:** the page had 28 controls until the "Full screen" button of AC-14
+  was added. Both criteria can't be met as written, so this is for the product manager to accept.
 
 ### 7.2 Where each action went (AC-1)
 
@@ -138,6 +139,9 @@ left out.
 | Page number, previous / next | Under the slide | Under the slide |
 | Zoom out, in, fit | Bar over the slide | Zoom level under the slide opens them, and stays open |
 | Laser (and L), AI overview, bookmark this page | Under / over the slide | Under the slide |
+| Full screen, typed notes | (new) | Notes panel; Esc or Exit leaves |
+| Full screen, handwriting | Handwriting tools | Same place; its tools now float |
+| Handwriting in full screen: Move, Laser, paper, page tools | Full-screen tool rows | Pen, highlighter, eraser, colour, undo, redo, page, save on the toolbar; the rest under More options |
 
 ### 7.3 What was built
 
@@ -151,6 +155,85 @@ left out.
 - "Try again" also shows when the notes are kept on the device but could not be sent. It calls the
   offline queue's existing "try now" (`retrySync`); saving and syncing themselves are unchanged.
 - Tour texts for the notes and the class timer name the ⋯ menus.
+
+**Full screen (AC-14 to AC-20)**
+
+- `FullScreenNotes` is a shell around the notes panel. The editor, the notebook and the recording stay
+  the same elements inside and outside it, so cursor, undo, unsaved text and ink are kept.
+- `FloatingToolbar` is the one bar for both modes: edges, dragging, "Move toolbar", collapse.
+  `FullScreenSlides` is the slides panel, moved out of the notebook.
+- Hooks: `use-input-kind` (type of the last pointer), `use-keyboard-area` (space above the on-screen
+  keyboard), `use-pen-guard` (a palm can't press the toolbar), `use-full-screen`.
+- `AdjustableClassWorkspace` keeps one set of elements for stacked and side by side, so turning a
+  tablet doesn't rebuild the editor or a recording.
+- Decisions: the bar starts at the top; collapse is hidden on phones; phones show one button for the
+  other mode; Alt+F10 moves from the text to the toolbar; saved notebooks and transcripts are hidden.
+
+**iPad layout (AC-21)**
+
+- Shared: page edges and header follow the safe areas, pages use the height the browser really shows
+  (`dvh`), and fields have 16 px text on touch devices. Pinch zoom is untouched.
+- Home, Plans, Profile and Feedback use the shared page edges; from 1400 px they look as before.
+- Header: menu button on the right edge, no overlap when offline. Dashboard cards wrap long names.
+- Text style and size lists draw the same in every browser (Safari's engine drew a grey button).
+
+### 7.4 iPad measurements, before → after
+
+Each cell: sideways scroll / left edge of logo / title / content, in px; one value means unchanged.
+On the class page the title follows the back arrow, and below 1024 px the content value 0 is the
+full-width bar "My notes / Slides & summary"; its panels start at the logo's edge. Profile's title
+follows the picture. Sign-in centres its form, and About is a centred reading column.
+
+| Page | 507 x 1180 | 678 x 1180 | 744 x 1133 | 820 x 1180 | 1024 x 1366 | 1133 x 744 | 1180 x 820 | 1366 x 1024 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| sign-in | 0/16/58/30 | 0/24/151/115 | 0/24/184/148 | 0/24/222/186 | 0/40/572/40 | 0/40/681/40 | 0/40/728/40 | 0/64/890/64 |
+| landing | 0/16/16/16 | 0/24/24/24 | 0/24/24/24 | 0/24/24/24 | 0/40/40/40 | 0/40/40/40 | 0/40/40/40 | 0/64/64/64 |
+| home | 0/16/16/16 | 0/24/24/24 | 0/24/24/24 | 0/24/24/24 | 0/40/40/40 | 0/40/40/40 | 0/40/54/54 → **0/40/40/40** | 0/64/147/147 → **0/64/64/64** |
+| dashboard | 0/16/16/16 | 0/24/24/24 | 0/24/24/24 | 0/24/24/24 | 0/40/40/40 | 0/40/40/40 | 0/40/40/40 | 0/64/64/64 |
+| class-type | 0/16/68/0 → **0/16/56/0** | 0/24/143/0 → **0/24/64/0** | 0/24/143/0 → **0/24/64/0** | 0/24/74/0 → **0/24/64/0** | 0/40/90/40 → **0/40/76/40** | 0/40/90/40 → **0/40/76/40** | 0/40/90/40 → **0/40/76/40** | 0/64/114/64 → **0/64/100/64** |
+| class-write | 0/16/68/0 → **0/16/56/0** | 0/24/143/0 → **0/24/64/0** | 0/24/143/0 → **0/24/64/0** | 0/24/74/0 → **0/24/64/0** | 0/40/90/40 → **0/40/76/40** | 0/40/90/40 → **0/40/76/40** | 0/40/90/40 → **0/40/76/40** | 0/64/114/64 → **0/64/100/64** |
+| class-record | 0/16/68/0 → **0/16/56/0** | 0/24/143/0 → **0/24/64/0** | 0/24/143/0 → **0/24/64/0** | 0/24/74/0 → **0/24/64/0** | 0/40/90/40 → **0/40/76/40** | 0/40/90/40 → **0/40/76/40** | 0/40/90/40 → **0/40/76/40** | 0/64/114/64 → **0/64/100/64** |
+| class-slides | 0/16/68/0 → **0/16/56/0** | 0/24/143/0 → **0/24/64/0** | 0/24/143/0 → **0/24/64/0** | 0/24/74/0 → **0/24/64/0** | 0/40/90/40 → **0/40/76/40** | 0/40/90/40 → **0/40/76/40** | 0/40/90/40 → **0/40/76/40** | 0/64/114/64 → **0/64/100/64** |
+| class-summary | 0/16/68/0 → **0/16/56/0** | 0/24/143/0 → **0/24/64/0** | 0/24/143/0 → **0/24/64/0** | 0/24/74/0 → **0/24/64/0** | 0/40/90/40 → **0/40/76/40** | 0/40/90/40 → **0/40/76/40** | 0/40/90/40 → **0/40/76/40** | 0/64/114/64 → **0/64/100/64** |
+| my-notes | 0/16/16/16 | 0/24/24/24 | 0/24/24/24 | 0/24/24/24 | 0/40/40/40 | 0/40/40/40 | 0/40/40/40 | 0/64/64/64 |
+| pdf-studio | 0/16/16/16 | 0/24/24/24 | 0/24/24/24 | 0/24/24/24 | 0/40/40/40 | 0/40/40/40 | 0/40/40/40 | 0/64/64/64 |
+| study | 0/16/16/16 | 0/24/24/24 | 0/24/24/24 | 0/24/24/24 | 0/40/40/40 | 0/40/40/40 | 0/40/40/40 | 0/64/64/64 |
+| study-class | 0/16/16/16 | 0/24/24/24 | 0/24/24/24 | 0/24/24/24 | 0/40/40/40 | 0/40/40/40 | 0/40/40/40 | 0/64/64/64 |
+| plans | 0/16/16/16 | 0/24/24/24 | 0/24/24/24 | 0/24/24/24 | 0/40/88/88 → **0/40/40/40** | 0/40/143/143 → **0/40/40/40** | 0/40/166/166 → **0/40/40/40** | 0/64/259/259 → **0/64/64/64** |
+| profile | 0/16/96/16 | 0/24/128/24 | 0/24/128/24 | 0/24/128/24 | 0/40/168/64 → **0/40/144/40** | 0/40/223/119 → **0/40/144/40** | 0/40/246/142 → **0/40/144/40** | 0/64/339/235 → **0/64/168/64** |
+| feedback | 0/16/16/16 | 0/24/24/24 | 0/24/24/24 | 0/24/24/24 | 0/40/40/40 | 0/40/40/40 | 0/40/40/40 | 0/64/64/64 |
+| contact | 0/16/16/16 | 0/24/24/24 | 0/24/24/24 | 0/24/24/24 | 0/40/40/40 | 0/40/40/40 | 0/40/40/40 | 0/64/64/64 |
+| about | 0/16/49/16 | 0/24/57/24 | 0/24/57/24 | 0/24/89/24 | 0/40/153/88 | 0/40/208/143 | 0/40/231/166 | 0/64/324/259 |
+
+Faults **reproduced** before and gone after (Chromium at iPad sizes with touch):
+
+| Page | Size | Fault | Screenshots |
+| --- | --- | --- | --- |
+| Home | 1180, 1366 wide | Content 14 and 83 px inside the header's edge | `ipad-before/after-home-1180x820` |
+| Plans | 1024 to 1366 wide | Content 48 to 195 px inside | `ipad-before/after-plans-1366x1024` |
+| Profile | 1024 to 1366 wide | Content 24 to 171 px inside | `ipad-before/after-profile-1366x1024` |
+| Feedback | 1133 to 1366 wide | Right edge short of the header's | measured only |
+| Class page | 507, 1024, 1133, 1180 wide | Deck tabs under Rename and Remove | `ipad-before/after-class-type-1180x820`, `-507x1180` |
+| Dashboard | 744, 820, 1366 wide | Class name cut off | `ipad-before/after-dashboard-820x1180` |
+| Site header, offline | 1024, 1280 wide | "Offline" over "Feedback" | measured only |
+| Transcribe | 507 wide | 2 px sideways scroll, in the WebKit engine only | measured only |
+| Sign-in, class page, My notes, Profile, Feedback, Contact, tutor, class dialogs | 678 to 1366 wide | Fields at 14 px, which makes iPadOS zoom in on focus | measured only |
+
+Fixed **from reading the code**, not reproduced: the zoom itself on focus, page height behind
+Safari's toolbars, and the safe areas (checked with simulated insets only).
+
+The final pages were also measured in WebKitGTK 2.52.6 (Safari's engine family, on Linux): 12 pages
+at 8 sizes, no sideways scroll, nothing past the edge, same edges as above.
+**Real iPad Safari, iPad Chrome and a real Apple Pencil were not tested.**
+
+### 7.5 Developer checks (made-up data only)
+
+| Check | Result |
+| --- | --- |
+| Every action of 7.2, keyboard, offline, recording, tour, sizes | 161 pass, 0 fail |
+| Full screen (touch, pen with palm, keyboard area, rotation, undo, unsaved ink) | 119 pass, 0 fail |
+| iPad header, offline, safe areas, dialogs, tutor, rotation | 93 pass, 0 fail (before: 67 pass, 26 fail) |
+| Typed notes 113, version history 54, class page parts 41, search 79, study 106 | 393 pass, 0 fail |
 
 ## 8. Test summary (tester)
 
@@ -184,3 +267,7 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-23T20:26:16Z | Developer | Built AC-1 to AC-13 | 28 controls, writing area 623 px (+27%), slide 645 px (+15%); every action clicked through with made-up data |
 | 2026-12-23T20:42:15Z | Requirement analyst | Scope added: AC-14 to AC-20 | Full screen for typed notes and one floating toolbar per mode, in the owner's words |
 | 2026-12-23T20:42:15Z | Requirement analyst | Scope added: AC-21 | iPad layout on every page, in the owner's words |
+| 2026-12-23T21:27:42Z | Developer | Built AC-14 to AC-20 | Full screen for typed notes and one floating toolbar per mode; 29 controls at 1440 x 900 with the new button |
+| 2026-12-23T21:27:43Z | Developer | Built AC-21 | Shared page edges, field size, page height and safe areas on every page; before and after table in 7.4 |
+| 2026-12-23T21:27:43Z | Developer | Merged preprod | One conflict in the class page, resolved; free card limit and Pro trial kept |
+| 2026-12-23T21:27:43Z | Developer | Checked the build | 161 + 119 + 93 + 393 browser checks pass, 0 fail; real iPad and Apple Pencil not tested; ready for test |
