@@ -14,6 +14,8 @@ export type NotePayload = {
   baseUpdatedAt: string | null;
   /** Content of that server copy (to tell a real edit elsewhere from e.g. a new summary). */
   baseContent: string | null;
+  /** Texts saved from here whose answer never came: the server may have one of them. */
+  sent?: string[];
   /** When the student last typed (ms), to decide which version is the latest. */
   editedAt: number;
 };
@@ -91,8 +93,6 @@ export type NewOp<K extends OpKind = OpKind> = K extends OpKind
 export type OpResult = {
   /** Note ops: the server copy after the write (used to rebase later ops of the same note). */
   note?: { id: string; content: string; updatedAt: string };
-  /** True when a note conflict was resolved by keeping a conflict copy. */
-  conflict?: boolean;
   /** Something the student should hear about (e.g. a queued summary that could not run). */
   notice?: string;
 };

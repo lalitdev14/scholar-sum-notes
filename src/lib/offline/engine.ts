@@ -6,7 +6,9 @@
 import { onlineManager, type QueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
+import { waitAtMost } from "@/lib/wait-at-most";
 import { supabaseHandlers, type StoredFile } from "./handlers";
+import { dropDraft, dropDrafts, orphanDrafts } from "./drafts";
 import { persistQueries, restoreQueries } from "./persist";
 import { isOffline, readLocalSession } from "./session";
 import { idbStoreFactory, type KV, type StoreFactory } from "./store";
@@ -110,10 +112,14 @@ function toView(op: Op): OpView {
   return view;
 }
 
-async function refreshOps() {
-  if (!session) return;
-  const ops = await session.queue.list();
-  setState({ ops: ops.map(toView), inflightId: session.queue.inflightId });
+/** Reads the queue again: another tab may have changed it. */
+export async function refreshOps() {
+  const s = session;
+  if (!s) return;
+  const ops = await s.queue.list();
+  // Signed out meanwhile.
+  if (session !== s) return;
+  setState({ ops: ops.map(toView), inflightId: s.queue.inflightId });
 }
 
 function onSyncEvent(e: SyncEvent) {
@@ -144,7 +150,6 @@ function afterSync(
   op: Op,
   result: {
     note?: { id: string; content: string; updatedAt: string };
-    conflict?: boolean;
     notice?: string;
   },
 ) {
@@ -168,11 +173,8 @@ function afterSync(
             updated_at: note.updatedAt,
           }),
         );
+        noteKeeper?.synced(classId, note);
       }
-      if (result.conflict)
-        toast.message("Your notes changed on another device too — both versions were kept.", {
-          description: "Look for “Conflict copy” at the end of your notes.",
-        });
       void client.invalidateQueries({ queryKey: ["classes"] });
       break;
     }
@@ -216,6 +218,26 @@ function handleOffline() {
   announce ??= { count: 0 };
 }
 
+/** The tabs of this browser share one outbox: only one changes it at a time. */
+async function withOutboxLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+  if (typeof navigator === "undefined" || !navigator.locks) return fn();
+  let ran = false;
+  try {
+    return await navigator.locks.request(
+      `lectureloop:outbox:${userId}`,
+      { signal: AbortSignal.timeout(3000) },
+      () => {
+        ran = true;
+        return fn();
+      },
+    );
+  } catch (err) {
+    // The lock wasn't free in time (a suspended tab): saving matters more.
+    if (ran) throw err;
+    return fn();
+  }
+}
+
 async function open(client: QueryClient): Promise<Session | null> {
   const local = readLocalSession();
   if (!local) return null;
@@ -235,12 +257,17 @@ async function open(client: QueryClient): Promise<Session | null> {
   const queue = new SyncQueue(
     kv,
     supabaseHandlers(() => userId, kv),
-    { onEvent: onSyncEvent },
+    { onEvent: onSyncEvent, exclusive: (fn) => withOutboxLock(userId, fn) },
   );
   try {
     await restoreQueries(kv, client);
   } catch (err) {
     console.warn("[offline] could not restore cached data", err);
+  }
+  try {
+    await adoptDrafts(userId, queue);
+  } catch (err) {
+    console.warn("[offline] could not queue unsaved notes", err);
   }
   const unpersist = persistQueries(kv, client);
   const tick = setInterval(() => {
@@ -288,6 +315,20 @@ export function startOffline(client: QueryClient): Promise<Session | null> {
     starting = null;
   });
   return starting;
+}
+
+/** Queues typed notes a closed or crashed tab didn't get to save (see drafts.ts). */
+async function adoptDrafts(userId: string, queue: SyncQueue) {
+  for (const { key, draft } of await orphanDrafts(userId)) {
+    await queue.enqueue({
+      kind: "note",
+      key: noteKey(draft.classId),
+      group: classGroup(draft.classId),
+      // `sent` set: merged with what may be waiting for this class already.
+      payload: { ...draft, sent: draft.sent ?? [], newNoteId: crypto.randomUUID() },
+    });
+    dropDraft(key);
+  }
 }
 
 function stopSession() {
@@ -394,6 +435,20 @@ export async function removeQueued(key: string): Promise<void> {
   await refreshOps();
 }
 
+/**
+ * Drops a class's queued notes before they are deleted, waiting for one being sent right now.
+ * Throws when that takes too long: it would create the notes again.
+ */
+export async function removeQueuedNote(classId: string): Promise<void> {
+  const s = await ready();
+  for (let waited = 0; waited < 10_000; waited += 100) {
+    await removeQueued(noteKey(classId));
+    if (!(await s.queue.list()).some((o) => o.key === noteKey(classId))) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error("Your notes are still syncing. Please try again in a moment.");
+}
+
 /* ------------------------------------------------------------------ files */
 
 /** A slide file kept on this device (added offline, or viewed before), or null. */
@@ -434,6 +489,22 @@ export async function forgetFile(path: string): Promise<void> {
 
 /* ------------------------------------------------------------------ sign-out */
 
+/** The typed notes of open class pages (typed-notes-client.ts), which sign-out has to save. */
+export type NoteKeeper = {
+  /** Saves what isn't saved yet, on the server or in the queue. */
+  flush: () => Promise<void>;
+  /** Classes whose notes are neither on the server nor in the queue. */
+  unsaved: () => number;
+  /** Queued notes reached the server. */
+  synced: (classId: string, note: { id: string; content: string; updatedAt: string }) => void;
+  /** Forgets everything: the student signed out. */
+  abandon: () => void;
+};
+let noteKeeper: NoteKeeper | null = null;
+export function setNoteKeeper(k: NoteKeeper) {
+  noteKeeper = k;
+}
+
 /** Number of changes saved only on this device. */
 export function unsyncedCount(): number {
   return state.ops.length;
@@ -445,7 +516,10 @@ export function unsyncedCount(): number {
  */
 export async function prepareSignOut(opts: { confirm?: (msg: string) => boolean } = {}) {
   const ask = opts.confirm ?? ((m: string) => window.confirm(m));
-  const n = unsyncedCount();
+  if (noteKeeper?.unsaved()) {
+    await waitAtMost(noteKeeper.flush(), 6000);
+  }
+  const n = unsyncedCount() + (noteKeeper?.unsaved() ?? 0);
   if (
     n > 0 &&
     !ask(
@@ -462,9 +536,11 @@ export async function prepareSignOut(opts: { confirm?: (msg: string) => boolean 
 export async function clearOfflineData(userId?: string): Promise<void> {
   const id = userId ?? session?.userId ?? readLocalSession()?.userId;
   const client = session?.client;
+  noteKeeper?.abandon();
   stopSession();
   announce = null;
   client?.clear();
+  if (id) dropDrafts(id);
   if (id) await factory.destroy(id);
   try {
     if (typeof caches !== "undefined") await caches.delete(FILES_CACHE);
@@ -487,6 +563,9 @@ export function useOfflineState(): OfflineState {
     () => SERVER_STATE,
   );
 }
+
+/** The state right now, for code outside React. */
+export const currentOfflineState = () => state;
 
 /** False while the device is offline (or the last request found no connection). */
 export function useOnline(): boolean {
