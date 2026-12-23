@@ -1,11 +1,20 @@
 /**
  * Study mode's two AI actions (REQ-2026-12-23-study-mode…): flashcards and a practice test made
  * from the signed-in student's OWN notes for a class. Both run with the student's session (RLS)
- * and return suggestions only; the browser saves what the student keeps.
+ * and return suggestions only; the browser saves what the student keeps. Both refuse while study
+ * mode is off for this person.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+/** Whether study mode is open to the signed-in person, and how often they can use its AI. */
+export const getStudyAccess = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { loadStudyAccess } = await import("./study-settings.server");
+    return loadStudyAccess(context.userId);
+  });
 
 const CardsInput = z.object({ classId: z.string().uuid() });
 

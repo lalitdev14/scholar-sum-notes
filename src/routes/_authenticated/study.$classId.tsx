@@ -19,7 +19,13 @@ import { CardDialog } from "@/components/study/CardDialog";
 import { DraftCards, type Drafts } from "@/components/study/DraftCards";
 import { PracticeTest } from "@/components/study/PracticeTest";
 import { ReviewSession } from "@/components/study/ReviewSession";
-import { StudyMessage, StudyPage, StudyText, studyBlocker } from "@/components/study/StudyPage";
+import {
+  StudyGate,
+  StudyMessage,
+  StudyPage,
+  StudyText,
+  studyBlocker,
+} from "@/components/study/StudyPage";
 import { Button } from "@/components/ui/button";
 import { useStudyCards, useToday } from "@/hooks/useStudyCards";
 import { boldBlock, boldOutline, boldPrimary, grotesk } from "@/lib/bold-theme";
@@ -29,6 +35,7 @@ import {
   myEnrollmentsQueryOptions,
 } from "@/lib/class-queries";
 import { useOnline } from "@/lib/offline/engine";
+import { STUDY_ACCESS_KEY } from "@/lib/study-access";
 import { deleteCard, restoreCard, type StudyCard } from "@/lib/study-cards";
 import { daysUntilDue, dueLabel, isDue } from "@/lib/study-schedule";
 import { makeStudyCards } from "@/lib/study.functions";
@@ -50,7 +57,11 @@ const PAGE = 30;
 function StudyClassPage() {
   const { classId } = Route.useParams();
   // A new class starts with fresh state.
-  return <StudyClass key={classId} classId={classId} />;
+  return (
+    <StudyGate>
+      <StudyClass key={classId} classId={classId} />
+    </StudyGate>
+  );
 }
 
 function StudyClass({ classId }: { classId: string }) {
@@ -158,6 +169,8 @@ function Deck({
       });
     } catch (err) {
       setError(friendlyError(err, "Could not make cards. Please try again."));
+      // It may just have been turned off.
+      void client.invalidateQueries({ queryKey: STUDY_ACCESS_KEY });
     } finally {
       setMaking(false);
     }

@@ -8,9 +8,59 @@
 --    that arrive late or from two devices therefore end in the same state whatever the order
 --    they arrive in. The rules are the same as src/lib/study-schedule.ts (keep the two in sync).
 -- 4. record_study_review(): stores one rating and returns the card's new schedule.
--- 5. consume_ai_quota(): one new feature, 'study' (10 a day). Every other limit is unchanged.
+-- 5. study_settings (one row, changed in Admin -> Study mode) and study_open(): study mode starts
+--    OFF for students; admins can try it.
+-- 6. study_usage, study_usage_days, study_charge(), study_refund(): the daily limits for making
+--    cards and tests with AI, per student and for the whole site. Server (service role) only.
+--    consume_ai_quota() and every other AI limit are not touched.
 --
--- Additive only (safe while the current production code is live). Idempotent: safe to run twice.
+-- Additive only (safe while the current production code is live). Idempotent: safe to run twice,
+-- and running it again keeps the saved settings and the counts.
+
+-- ============================================================ 0. Settings and the off switch
+-- RLS on, no policies and no grants for anon / authenticated: browsers can't read or write it.
+-- The bounds match src/lib/study-settings.ts.
+CREATE TABLE IF NOT EXISTS public.study_settings (
+  id boolean PRIMARY KEY DEFAULT true CONSTRAINT study_settings_single_row CHECK (id),
+  -- On for students. Admins can always use study mode, to try it first.
+  enabled boolean NOT NULL DEFAULT false,
+  -- AI generations (a set of cards or a practice test) per student per day (UTC).
+  daily_free integer NOT NULL DEFAULT 3
+    CONSTRAINT study_settings_daily_free CHECK (daily_free BETWEEN 1 AND 100),
+  daily_pro integer NOT NULL DEFAULT 10
+    CONSTRAINT study_settings_daily_pro CHECK (daily_pro BETWEEN 1 AND 100),
+  -- AI generations per day for everyone together, admins included.
+  site_daily integer NOT NULL DEFAULT 200
+    CONSTRAINT study_settings_site_daily CHECK (site_daily BETWEEN 1 AND 10000),
+  -- Only true when a super admin explicitly chose "no limit".
+  site_unlimited boolean NOT NULL DEFAULT false,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  updated_by uuid REFERENCES auth.users (id) ON DELETE SET NULL
+);
+INSERT INTO public.study_settings (id) VALUES (true) ON CONFLICT (id) DO NOTHING;
+ALTER TABLE public.study_settings ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.study_settings FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.study_settings TO service_role;
+
+-- Whether the signed-in person may use study mode now: on for students, or an admin.
+-- Used by the rules below, so writing cards and ratings is refused while study mode is off.
+CREATE OR REPLACE FUNCTION public.study_open()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT auth.uid() IS NOT NULL AND (
+    EXISTS (SELECT 1 FROM public.study_settings WHERE enabled)
+    OR EXISTS (
+      SELECT 1 FROM public.user_roles
+      WHERE user_id = auth.uid() AND role::text IN ('admin', 'super_admin')
+    )
+  );
+$$;
+REVOKE ALL ON FUNCTION public.study_open() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.study_open() TO authenticated, service_role;
 
 -- ============================================================ 1. Cards
 CREATE TABLE IF NOT EXISTS public.study_cards (
@@ -61,6 +111,8 @@ COMMENT ON TABLE public.study_reviews IS
 
 -- ============================================================ 3. Access
 -- Students choose the text and the class; the schedule columns are not theirs to write.
+-- While study mode is off, nothing can be added or changed. Reading and deleting one's own cards
+-- always works: removing a class "with my data" must delete them too.
 REVOKE ALL ON public.study_cards, public.study_reviews FROM PUBLIC, anon, authenticated;
 GRANT SELECT, DELETE ON public.study_cards TO authenticated;
 GRANT INSERT (id, user_id, class_id, front, back, source) ON public.study_cards TO authenticated;
@@ -84,6 +136,7 @@ CREATE POLICY study_cards_insert_enrolled ON public.study_cards
   FOR INSERT TO authenticated
   WITH CHECK (
     auth.uid() = user_id
+    AND (SELECT public.study_open())
     AND EXISTS (
       SELECT 1 FROM public.enrollments e
       WHERE e.class_id = study_cards.class_id AND e.user_id = auth.uid()
@@ -91,7 +144,8 @@ CREATE POLICY study_cards_insert_enrolled ON public.study_cards
   );
 DROP POLICY IF EXISTS study_cards_update_own ON public.study_cards;
 CREATE POLICY study_cards_update_own ON public.study_cards
-  FOR UPDATE TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+  FOR UPDATE TO authenticated USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id AND (SELECT public.study_open()));
 
 DROP POLICY IF EXISTS study_reviews_select_own ON public.study_reviews;
 CREATE POLICY study_reviews_select_own ON public.study_reviews
@@ -102,6 +156,7 @@ CREATE POLICY study_reviews_insert_own ON public.study_reviews
   FOR INSERT TO authenticated
   WITH CHECK (
     auth.uid() = user_id
+    AND (SELECT public.study_open())
     AND EXISTS (
       SELECT 1 FROM public.study_cards c
       WHERE c.id = study_reviews.card_id AND c.user_id = auth.uid()
@@ -203,6 +258,8 @@ CREATE TRIGGER study_reviews_apply
 
 -- Stores one rating (once, however often it is sent) and returns the card with its new
 -- schedule. No row back means the card no longer exists. Runs as the student: RLS applies.
+-- While study mode is off it refuses with the text the app knows (STUDY_OFF in
+-- src/lib/study-settings.ts); the device then keeps the rating and sends it again later.
 CREATE OR REPLACE FUNCTION public.record_study_review(
   _id uuid, _card_id uuid, _rating integer, _reviewed_at timestamptz, _review_day date
 )
@@ -214,6 +271,9 @@ AS $$
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Not signed in' USING ERRCODE = '28000';
+  END IF;
+  IF NOT public.study_open() THEN
+    RAISE EXCEPTION 'Study mode isn''t available right now.' USING ERRCODE = 'P0001';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM public.study_cards c WHERE c.id = _card_id AND c.user_id = auth.uid()
@@ -232,47 +292,125 @@ REVOKE ALL ON FUNCTION public.record_study_review(uuid, uuid, integer, timestamp
 GRANT EXECUTE ON FUNCTION public.record_study_review(uuid, uuid, integer, timestamptz, date)
   TO authenticated;
 
--- ============================================================ 5. AI limit
--- Copied from 20261115120000_security_hardening.sql (the newest definition); only the 'study'
--- line is new.
-CREATE OR REPLACE FUNCTION public.consume_ai_quota(_feature text)
-RETURNS boolean
+-- ============================================================ 5. AI limits
+-- Per student and day. used: tries that count against the student. refunded: tries given back
+-- because the AI failed (at most 3 a day), so a student can cause at most limit + 3 AI calls.
+CREATE TABLE IF NOT EXISTS public.study_usage (
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  day date NOT NULL,
+  used integer NOT NULL DEFAULT 0 CHECK (used >= 0),
+  refunded integer NOT NULL DEFAULT 0 CHECK (refunded BETWEEN 0 AND 3),
+  PRIMARY KEY (user_id, day)
+);
+-- Whole site per day. calls: every AI generation started, failed ones too (they can cost money),
+-- never lowered, not even when an account is deleted. failed: how many of them failed.
+CREATE TABLE IF NOT EXISTS public.study_usage_days (
+  day date PRIMARY KEY,
+  calls integer NOT NULL DEFAULT 0 CHECK (calls >= 0),
+  failed integer NOT NULL DEFAULT 0 CHECK (failed >= 0)
+);
+ALTER TABLE public.study_usage ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.study_usage_days ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.study_usage, public.study_usage_days FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.study_usage, public.study_usage_days TO service_role;
+
+-- What one person may do: {"enabled", "admin", "daily_limit"}. Admins count as Pro and get 5x,
+-- like every other AI limit.
+CREATE OR REPLACE FUNCTION public.study_access(_user_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_settings public.study_settings;
+  v_admin boolean;
+  v_pro boolean;
+BEGIN
+  SELECT * INTO v_settings FROM public.study_settings;
+  v_admin := EXISTS (
+    SELECT 1 FROM public.user_roles
+    WHERE user_id = _user_id AND role::text IN ('admin', 'super_admin')
+  );
+  v_pro := EXISTS (SELECT 1 FROM public.user_plans WHERE user_id = _user_id AND plan = 'pro');
+  RETURN jsonb_build_object(
+    'enabled', COALESCE(v_settings.enabled, false),
+    'admin', v_admin,
+    'daily_limit', CASE
+      WHEN v_admin THEN COALESCE(v_settings.daily_pro, 10) * 5
+      WHEN v_pro THEN COALESCE(v_settings.daily_pro, 10)
+      ELSE COALESCE(v_settings.daily_free, 3)
+    END
+  );
+END;
+$$;
+
+-- Counts one AI generation before the AI is called. Returns {"result", "day"}: 'ok', 'off',
+-- 'user_limit' or 'site_limit'; only 'ok' counts anything. The lock on the day's row makes
+-- parallel requests take turns, so neither limit can be passed.
+CREATE OR REPLACE FUNCTION public.study_charge(_user_id uuid)
+RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_uid uuid := auth.uid();
-  v_limit integer;
-  v_count integer;
+  v_day date := (now() AT TIME ZONE 'utc')::date;
+  v_access jsonb;
+  v_calls integer;
+  v_used integer;
+  v_site integer;
 BEGIN
-  IF v_uid IS NULL THEN
-    RAISE EXCEPTION 'Not signed in' USING ERRCODE = '28000';
+  INSERT INTO public.study_usage_days (day) VALUES (v_day) ON CONFLICT (day) DO NOTHING;
+  SELECT calls INTO v_calls FROM public.study_usage_days WHERE day = v_day FOR UPDATE;
+
+  v_access := public.study_access(_user_id);
+  IF NOT ((v_access->>'enabled')::boolean OR (v_access->>'admin')::boolean) THEN
+    RETURN jsonb_build_object('result', 'off');
   END IF;
-  v_limit := CASE _feature
-    WHEN 'summary' THEN 20          -- note summaries
-    WHEN 'handwriting' THEN 80      -- handwriting pages converted
-    WHEN 'slide_overview' THEN 150  -- slide overviews
-    WHEN 'audio' THEN 1500          -- ~10-20 s audio chunks (about 5+ hours)
-    WHEN 'study' THEN 10            -- flashcards or a practice test made from notes
-    ELSE 0
-  END;
-  -- Admins get 5x for testing and support.
-  IF EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = v_uid AND role::text IN ('admin', 'super_admin')) THEN
-    v_limit := v_limit * 5;
+  SELECT used INTO v_used FROM public.study_usage WHERE user_id = _user_id AND day = v_day;
+  IF COALESCE(v_used, 0) >= (v_access->>'daily_limit')::integer THEN
+    RETURN jsonb_build_object('result', 'user_limit');
+  END IF;
+  -- NULL (no limit) only when that was chosen; a missing settings row means 200.
+  SELECT CASE WHEN site_unlimited THEN NULL ELSE site_daily END INTO v_site
+    FROM public.study_settings;
+  IF NOT FOUND THEN
+    v_site := 200;
+  END IF;
+  IF v_calls >= v_site THEN
+    RETURN jsonb_build_object('result', 'site_limit');
   END IF;
 
-  INSERT INTO public.ai_usage AS u (user_id, feature, day, count)
-  VALUES (v_uid, _feature, (now() AT TIME ZONE 'utc')::date, 1)
-  ON CONFLICT (user_id, feature, day)
-  DO UPDATE SET count = u.count + 1
-  WHERE u.count < v_limit
-  RETURNING u.count INTO v_count;
-
-  RETURN v_count IS NOT NULL AND v_count <= v_limit;
+  UPDATE public.study_usage_days SET calls = calls + 1 WHERE day = v_day;
+  INSERT INTO public.study_usage AS u (user_id, day, used) VALUES (_user_id, v_day, 1)
+  ON CONFLICT (user_id, day) DO UPDATE SET used = u.used + 1;
+  RETURN jsonb_build_object('result', 'ok', 'day', v_day);
 END;
 $$;
-REVOKE ALL ON FUNCTION public.consume_ai_quota(text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.consume_ai_quota(text) TO authenticated;
+
+-- Gives a failed try back to the student, at most 3 a day; later failures stay counted. The
+-- site-wide count is never given back. _day is the day study_charge() returned.
+CREATE OR REPLACE FUNCTION public.study_refund(_user_id uuid, _day date)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  UPDATE public.study_usage_days SET failed = failed + 1 WHERE day = _day AND failed < calls;
+  UPDATE public.study_usage SET used = used - 1, refunded = refunded + 1
+  WHERE user_id = _user_id AND day = _day AND used > 0 AND refunded < 3;
+  RETURN FOUND;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.study_access(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.study_charge(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.study_refund(uuid, date) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.study_access(uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.study_charge(uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.study_refund(uuid, date) TO service_role;
 
 NOTIFY pgrst, 'reload schema';

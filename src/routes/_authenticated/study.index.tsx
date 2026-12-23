@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { BookOpen, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { StudyMessage, StudyPage, studyBlocker } from "@/components/study/StudyPage";
+import { StudyGate, StudyMessage, StudyPage, studyBlocker } from "@/components/study/StudyPage";
 import { useStudyCards, useToday } from "@/hooks/useStudyCards";
 import { boldBlock, boldPrimary, grotesk } from "@/lib/bold-theme";
 import { dashboardClassesQueryOptions, myEnrollmentsQueryOptions } from "@/lib/class-queries";
@@ -14,7 +14,11 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/study/")({
   staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Study — LectureLoop" }] }),
-  component: StudyHome,
+  component: () => (
+    <StudyGate>
+      <StudyHome />
+    </StudyGate>
+  ),
 });
 
 function StudyHome() {

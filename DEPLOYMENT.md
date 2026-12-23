@@ -636,12 +636,36 @@ use `0`).
 
 ## 3i. Study mode (flashcards and practice tests)
 
-1. In Supabase → SQL Editor, run `supabase/migrations/20261223120000_study_mode.sql`. It only adds
-   (two tables, one function, one AI limit) and can be run twice, so run it before the deploy.
-2. No new environment variables: cards and tests use the same AI key as summaries.
-3. Check: open **Study** in the header, make cards from a class with notes, and review one.
+Study mode is **off for students** until a super admin turns it on.
 
-Until the migration has run, `/study` says it is being set up and the rest of the app is unchanged.
+1. In Supabase → SQL Editor, run `supabase/migrations/20261223120000_study_mode.sql` (this one
+   file is everything). It only adds tables and functions, changes no existing limit, and can be
+   run twice; running it again keeps the saved settings.
+2. Try it: as an admin, open **Study** on pre-prod, make cards from your own notes in a class you
+   are enrolled in, and judge them. Students see nothing yet.
+3. When the cards are good enough: Admin → **Study mode** → *On for students* → Save.
+
+**Pre-prod and live share one database, so they share this switch.** Turning it on while testing
+pre-prod also opens it on the live site as soon as the live site has this code. To open it on
+pre-prod only, set `STUDY_ENABLED=false` for Production in Vercel first (and redeploy).
+
+Admin → Study mode (every admin can look, only the super admin saves, with password or code; each
+change is in the audit log as `study.settings.update` with before and after):
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| On for students | off | Admins can always try it. Turning it off deletes nothing. |
+| Per student per day | 3 Free, 10 Pro | One set of cards or one practice test. Admins get 5x Pro. |
+| Whole site per day | 200 | Everyone together, failed tries and admins included. Empty = 200. "No site-wide limit" is a separate choice. |
+
+- Days are UTC. At the site limit students see "Study mode is resting for today"; reviewing works.
+- A try that gives no usable cards is given back to the student, at most 3 a day, so a student can
+  cause at most their limit + 3 AI calls. The site-wide count never goes down: if the AI provider
+  is down for hours, failures can use it up; raise it in Admin for that day if needed.
+- **Kill switch:** `STUDY_ENABLED=false` in Vercel (redeploy to apply) turns it off for everyone,
+  admins too, whatever Admin says. No other environment variables; it uses the same AI key as
+  summaries and needs `SUPABASE_SERVICE_ROLE_KEY`, like the admin portal.
+- Until the SQL file has run, study mode is off and Admin → Study mode says which file to run.
 
 ## 3j. Note version history
 
@@ -675,9 +699,10 @@ bun run dev            # http://localhost:8080
 ## Security settings
 
 - **AI limits (per user, per day, UTC):** 20 summaries, 80 handwriting conversions, 150 slide
-  overviews, 1500 audio chunks (about 5 hours), 10 study generations (flashcards and practice
-  tests together). Admins get 5x. Change them in the `consume_ai_quota` function (newest version:
-  `supabase/migrations/20261223120000_study_mode.sql`).
+  overviews, 1500 audio chunks (about 5 hours). Admins get 5x. Change them in the
+  `consume_ai_quota` function (newest version:
+  `supabase/migrations/20261115120000_security_hardening.sql`). Study mode has its own limits in
+  Admin → Study mode (section 3i).
 - **Browser security headers** (CSP, no framing, nosniff, referrer and permissions policies) are
   set in `vite.config.ts` and emitted into the Vercel routing config at build time. If you add
   a new third-party script, font, image or API host, add it to `CONTENT_SECURITY_POLICY`.

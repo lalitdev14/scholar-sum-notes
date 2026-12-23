@@ -3,6 +3,7 @@ import { ClassSectionButton } from "@/components/SectionPicker";
 import { ClassTimer } from "@/components/ClassTimer";
 import { ClassDoneControl } from "@/components/ClassDoneDialog";
 import { NewsBanner, NewsBannerShowButton } from "@/components/NewsBanner";
+import { useStudyAccess } from "@/hooks/useStudyAccess";
 import { AskTutorButton } from "@/components/tutor/AskTutorButton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -169,6 +170,7 @@ export const Route = createFileRoute("/_authenticated/class/$classId")({
 });
 
 function ClassPage() {
+  const study = useStudyAccess();
   const viewTransitions = useViewTransitions();
   const { classId } = Route.useParams();
   // Remember the last class opened, for "Continue where you left off" on the home page.
@@ -1513,12 +1515,12 @@ function ClassPage() {
           )}
           <div className="flex shrink-0 items-center gap-2 max-sm:flex-wrap lg:col-start-3 lg:justify-end">
             {klass && <NewsBannerShowButton classId={klass.id} />}
-            {klass && (
+            {klass && (study.open || study.likely) && (
               <Button
                 asChild
                 variant="outline"
                 size="sm"
-                className="gap-2 max-sm:h-11 max-sm:flex-1"
+                className={cn("gap-2 max-sm:h-11 max-sm:flex-1", study.likely && "invisible")}
               >
                 <Link to="/study/$classId" params={{ classId: klass.id }} data-testid="class-study">
                   <Layers className="h-4 w-4" /> Study

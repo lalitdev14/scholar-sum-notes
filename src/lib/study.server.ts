@@ -1,13 +1,14 @@
 /**
- * Study mode's AI calls. Order matters: read the notes, make sure a model is configured, count
- * the use in the database (atomic, so parallel requests can't pass the limit), and only then
- * call the model. The answer is untrusted: it is checked item by item in study-content.ts.
+ * Study mode's AI calls. Order matters: check that study mode is on, read the notes, make sure a
+ * model is configured, count the use in the database (atomic, so parallel requests can't pass a
+ * limit), and only then call the model. The answer is untrusted: it is checked item by item in
+ * study-content.ts, and when nothing usable is left the try is given back.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { generateText, jsonSchema, Output, type JSONSchema7 } from "ai";
 import { resolveTextModel } from "@/lib/ai-gateway.server";
-import { aiError, chargeAiQuota } from "@/lib/ai-usage";
+import { aiError } from "@/lib/ai-usage";
 import { noteToPlainText } from "@/lib/note-format";
 import {
   BACK_MAX,
@@ -21,6 +22,7 @@ import {
   type CardText,
   type TestQuestion,
 } from "@/lib/study-content";
+import { assertStudyOpen, withStudyCharge } from "@/lib/study-settings.server";
 
 type Db = SupabaseClient<Database>;
 
@@ -35,8 +37,14 @@ function dbError(where: string, error: { message: string }, message: string): Er
 
 /** The student's typed notes and converted handwriting for a class, cut to the input limit. */
 async function loadNotes(supabase: Db, userId: string, classId: string) {
-  const [klass, note, pages] = await Promise.all([
+  const [klass, enrolled, note, pages] = await Promise.all([
     supabase.from("classes").select("subject, code").eq("id", classId).maybeSingle(),
+    supabase
+      .from("enrollments")
+      .select("class_id")
+      .eq("class_id", classId)
+      .eq("user_id", userId)
+      .limit(1),
     supabase
       .from("notes")
       .select("content")
@@ -54,8 +62,9 @@ async function loadNotes(supabase: Db, userId: string, classId: string) {
       .limit(200),
   ]);
   if (klass.error || !klass.data) throw new Error("Class not found");
-  const failed = note.error ?? pages.error;
+  const failed = enrolled.error ?? note.error ?? pages.error;
   if (failed) throw dbError("notes", failed, "Could not load your notes. Please try again.");
+  if (!enrolled.data?.length) throw new Error("Enroll in this class to study it.");
   const text = [
     noteToPlainText(note.data?.content ?? ""),
     ...(pages.data ?? []).map((p) => (p.transcript ?? "").trim()),
@@ -66,15 +75,15 @@ async function loadNotes(supabase: Db, userId: string, classId: string) {
   return { klass: klass.data, ...fitNotes(text) };
 }
 
-/** Counts one generation. Nothing is counted when no AI is configured. */
-async function charge(supabase: Db) {
+/** Counts one generation and runs it. Nothing is counted when no AI is configured. */
+async function charged<T>(userId: string, generate: () => Promise<T>): Promise<T> {
   try {
     resolveTextModel();
   } catch (err) {
     console.error("[study]", err);
     throw new Error("AI isn't set up yet. Please try again later.");
   }
-  await chargeAiQuota(supabase, "study");
+  return withStudyCharge(userId, generate);
 }
 
 const NOTES_RULES =
@@ -92,7 +101,8 @@ async function askForJson(schema: JSONSchema7, system: string, prompt: string, f
   try {
     const result = await generateText({
       model: resolveTextModel(),
-      maxRetries: 1,
+      // One counted use is one AI call, so the daily limits are exact.
+      maxRetries: 0,
       maxOutputTokens: MAX_OUTPUT_TOKENS,
       abortSignal: AbortSignal.timeout(TIMEOUT_MS),
       output: Output.object({
@@ -138,6 +148,7 @@ export async function generateCards(
   userId: string,
   classId: string,
 ): Promise<{ cards: CardText[]; cut: boolean }> {
+  await assertStudyOpen(userId);
   const { klass, text, cut } = await loadNotes(supabase, userId, classId);
   const { data: existing, error } = await supabase
     .from("study_cards")
@@ -148,31 +159,32 @@ export async function generateCards(
     .order("created_at", { ascending: false })
     .limit(1000);
   if (error) throw dbError("cards", error, "Could not load your cards. Please try again.");
-  await charge(supabase);
 
   const known = existing
     .slice(0, 100)
     .map((c) => `- ${c.front.replace(/\s+/g, " ").slice(0, 120)}`)
     .join("\n");
-  const output = await askForJson(
-    CARDS_SCHEMA,
-    "You turn one student's class notes into flashcards for spaced review. " +
-      `Make 5 to ${MAX_NEW_CARDS} cards, fewer for short notes, covering the most important ideas. ` +
-      "Each card asks one specific question that makes sense on its own (under 200 characters) " +
-      `and has a short answer (1-3 sentences, never over ${BACK_MAX} characters). ` +
-      "Don't repeat a question the student already has. " +
-      NOTES_RULES,
-    notesBlock(klass, text) +
-      (known ? `\n\nQuestions the student already has (don't repeat them):\n${known}` : ""),
-    "The AI could not make cards from your notes. Please try again.",
-  );
-  const usable = parseAiCards(output);
-  if (!usable.length)
-    throw new Error("The AI didn't return any usable cards. Please try again in a moment.");
-  const cards = dropNearDuplicates(usable, existing).slice(0, MAX_NEW_CARDS);
-  if (!cards.length)
-    throw new Error("You already have cards for these notes. Add more notes to make new ones.");
-  return { cards, cut };
+  return charged(userId, async () => {
+    const output = await askForJson(
+      CARDS_SCHEMA,
+      "You turn one student's class notes into flashcards for spaced review. " +
+        `Make 5 to ${MAX_NEW_CARDS} cards, fewer for short notes, covering the most important ideas. ` +
+        "Each card asks one specific question that makes sense on its own (under 200 characters) " +
+        `and has a short answer (1-3 sentences, never over ${BACK_MAX} characters). ` +
+        "Don't repeat a question the student already has. " +
+        NOTES_RULES,
+      notesBlock(klass, text) +
+        (known ? `\n\nQuestions the student already has (don't repeat them):\n${known}` : ""),
+      "The AI could not make cards from your notes. Please try again.",
+    );
+    const usable = parseAiCards(output);
+    if (!usable.length)
+      throw new Error("The AI didn't return any usable cards. Please try again in a moment.");
+    const cards = dropNearDuplicates(usable, existing).slice(0, MAX_NEW_CARDS);
+    if (!cards.length)
+      throw new Error("You already have cards for these notes. Add more notes to make new ones.");
+    return { cards, cut };
+  });
 }
 
 export async function generateTest(
@@ -181,23 +193,25 @@ export async function generateTest(
   classId: string,
   count: 5 | 10,
 ): Promise<{ questions: TestQuestion[]; cut: boolean }> {
+  await assertStudyOpen(userId);
   const { klass, text, cut } = await loadNotes(supabase, userId, classId);
-  await charge(supabase);
-  const output = await askForJson(
-    TEST_SCHEMA,
-    // Two spare questions make up for any that have to be dropped.
-    `You write a practice test from one student's class notes: ${count + 2} multiple-choice ` +
-      "questions, each on a different point, most important first. Every question has exactly " +
-      "four different options without letters in front, only one of them right, and wrong options " +
-      "a student could believe. answer_index is the position of the right option (0 to 3). The " +
-      "options are shown in random order, so never write 'all of the above' or refer to an " +
-      "option by its position. The explanation says in 1-2 sentences why the answer is right. " +
-      NOTES_RULES,
-    notesBlock(klass, text),
-    "The AI could not make a practice test. Please try again.",
-  );
-  const questions = parseAiQuestions(output, count).map((q) => shuffleOptions(q));
-  if (!questions.length)
-    throw new Error("The AI didn't return any usable questions. Please try again in a moment.");
-  return { questions, cut };
+  return charged(userId, async () => {
+    const output = await askForJson(
+      TEST_SCHEMA,
+      // Two spare questions make up for any that have to be dropped.
+      `You write a practice test from one student's class notes: ${count + 2} multiple-choice ` +
+        "questions, each on a different point, most important first. Every question has exactly " +
+        "four different options without letters in front, only one of them right, and wrong options " +
+        "a student could believe. answer_index is the position of the right option (0 to 3). The " +
+        "options are shown in random order, so never write 'all of the above' or refer to an " +
+        "option by its position. The explanation says in 1-2 sentences why the answer is right. " +
+        NOTES_RULES,
+      notesBlock(klass, text),
+      "The AI could not make a practice test. Please try again.",
+    );
+    const questions = parseAiQuestions(output, count).map((q) => shuffleOptions(q));
+    if (!questions.length)
+      throw new Error("The AI didn't return any usable questions. Please try again in a moment.");
+    return { questions, cut };
+  });
 }

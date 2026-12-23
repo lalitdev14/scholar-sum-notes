@@ -20,6 +20,12 @@ import {
   resolveTutorConfigFrom,
   type TutorClassSettings,
 } from "@/lib/tutor-settings";
+import {
+  STUDY_MIGRATION_NOTICE,
+  StudySettingsInput,
+  normalizeStudySettings,
+  studySettingsToRow,
+} from "@/lib/study-settings";
 
 /**
  * Every admin server function goes through one gate (src/lib/admin-gate.server.ts): an admin
@@ -1157,6 +1163,49 @@ export const updateTutorSettings = createServerFn({ method: "POST" })
       changes,
     });
     return { ok: true, settings: normalized.value, changed: Object.keys(changes) };
+  });
+
+/* ---------- Study mode (REQ-2026-12-23-study-mode…) ---------- */
+
+/** The study mode settings and today's use. Every admin can read; only the super admin saves. */
+export const getStudySettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const scope = await adminScope(context);
+    const server = await import("@/lib/study-settings.server");
+    const loaded = await server.loadStudySettings(scope.supabaseAdmin);
+    return {
+      ...loaded,
+      updatedBy: loaded.updatedBy ? await scope.emailOf(loaded.updatedBy) : null,
+      usage: loaded.migrated ? await server.loadStudyUsage(scope.supabaseAdmin) : null,
+      canEdit: scope.isSuper,
+      envDisabled: !server.studyEnvEnabled(),
+    };
+  });
+
+export const updateStudySettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => StudySettingsInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await adminScope(context, SENSITIVE);
+    assertSuper(scope);
+    const { loadStudySettings } = await import("@/lib/study-settings.server");
+    const before = await loadStudySettings(scope.supabaseAdmin);
+    if (!before.migrated) throw new Error(STUDY_MIGRATION_NOTICE);
+    const settings = normalizeStudySettings(data);
+    const { error } = await scope.supabaseAdmin.from("study_settings").upsert({
+      id: true,
+      ...studySettingsToRow(settings),
+      updated_at: new Date().toISOString(),
+      updated_by: context.userId,
+    });
+    if (error) throw new Error(error.message);
+    const changes = auditDiff(before.settings, settings);
+    await scope.audit("study.settings.update", "Study mode", {
+      changed: Object.keys(changes),
+      changes,
+    });
+    return { ok: true, settings, changed: Object.keys(changes) };
   });
 
 /** Classes in the admin's scope with their tutor settings, filtered by a search text. */

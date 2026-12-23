@@ -56,6 +56,7 @@ import {
 import { NeedsInternet } from "@/components/OfflineStatus";
 import { AskTutorButton } from "@/components/tutor/AskTutorButton";
 import { useOnline } from "@/lib/offline/engine";
+import { useStudyAccess } from "@/hooks/useStudyAccess";
 import { useStudyCards, useToday } from "@/hooks/useStudyCards";
 import { isMissingTableError } from "@/lib/tutor-settings";
 import { isDue } from "@/lib/study-schedule";
@@ -109,10 +110,13 @@ function Dashboard() {
   });
 
   const today = useToday();
-  const { cards } = useStudyCards();
-  const dueCards = cards.filter(
-    (c) => isDue(c, today) && classes?.some((k) => k.id === c.class_id),
-  ).length;
+  const { cards, ready: cardsReady } = useStudyCards();
+  const { open: studyOpen } = useStudyAccess();
+  const dueCards = studyOpen
+    ? cards.filter((c) => isDue(c, today) && classes?.some((k) => k.id === c.class_id)).length
+    : 0;
+  // Named when removing a class deletes them, but not to a student who never had study mode.
+  const mentionCards = studyOpen || cards.length > 0 || cardsReady === undefined;
 
   const { data: searchResults, isFetching: searching } = useQuery({
     queryKey: ["class-search", search],
@@ -618,7 +622,7 @@ function Dashboard() {
             <AlertDialogTitle>Remove {removeTarget?.subject}?</AlertDialogTitle>
             <AlertDialogDescription>
               {deleteMyData
-                ? "The class is removed from your dashboard and your notes, AI summary, slides, handwriting, lecture transcripts and study cards for it are permanently deleted."
+                ? `The class is removed from your dashboard and your notes, AI summary, slides, handwriting${mentionCards ? ", lecture transcripts and study cards" : " and lecture transcripts"} for it are permanently deleted.`
                 : "The class is removed from your dashboard. Your notes are kept and come back if you enroll in it again."}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -626,11 +630,12 @@ function Dashboard() {
             <Checkbox
               checked={deleteMyData}
               onCheckedChange={(v) => setDeleteMyData(v === true)}
-              aria-label="Also delete my notes, slides, handwriting, transcripts and study cards for this class"
+              aria-label={`Also delete my notes, slides, handwriting${mentionCards ? ", transcripts and study cards" : " and transcripts"} for this class`}
               className="mt-0.5"
             />
             <span>
-              Also delete my notes, slides, handwriting, transcripts and study cards for this class
+              Also delete my notes, slides, handwriting
+              {mentionCards ? ", transcripts and study cards" : " and transcripts"} for this class
               <span className="block text-xs text-muted-foreground">This cannot be undone.</span>
             </span>
           </label>

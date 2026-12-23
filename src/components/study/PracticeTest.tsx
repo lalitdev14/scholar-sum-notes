@@ -8,7 +8,9 @@ import { NeedsInternet, OfflineNotice } from "@/components/OfflineStatus";
 import { Button } from "@/components/ui/button";
 import { StudyText } from "@/components/study/StudyPage";
 import { boldBlock, boldOutline, boldPrimary, grotesk } from "@/lib/bold-theme";
+import { useStudyAccess } from "@/hooks/useStudyAccess";
 import { useOnline } from "@/lib/offline/engine";
+import { STUDY_ACCESS_KEY } from "@/lib/study-access";
 import { addCards, type StudyCard } from "@/lib/study-cards";
 import {
   cardFromQuestion,
@@ -42,6 +44,7 @@ export function PracticeTest({
   const client = useQueryClient();
   const make = useServerFn(makePracticeTest);
   const offline = !useOnline();
+  const dailyLimit = useStudyAccess().access?.dailyLimit ?? 0;
   // Kept in memory while the app is open, so leaving the page doesn't throw a test away.
   const { data: test } = useQuery<TestState | null>({
     queryKey: testKey(classId),
@@ -77,6 +80,8 @@ export function PracticeTest({
       });
     } catch (err) {
       setError(friendlyError(err, "Could not make a practice test. Please try again."));
+      // It may just have been turned off.
+      void client.invalidateQueries({ queryKey: STUDY_ACCESS_KEY });
     } finally {
       setMaking(false);
     }
@@ -157,8 +162,9 @@ export function PracticeTest({
         {offline ? (
           <OfflineNotice className="mt-4">Making a test uses AI.</OfflineNotice>
         ) : (
-          <p className="mt-4 text-sm text-bold-subtle">
-            You can make cards or tests with AI 10 times a day.
+          <p className="mt-4 text-sm text-bold-subtle" data-testid="study-daily-limit">
+            You can make cards or tests with AI {dailyLimit === 1 ? "once" : `${dailyLimit} times`}{" "}
+            a day.
           </p>
         )}
         {error && (

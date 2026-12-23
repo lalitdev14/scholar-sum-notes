@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { isMissingTableError } from "@/lib/tutor-settings";
 import type { CardText } from "@/lib/study-content";
+import { STUDY_ACCESS_KEY } from "@/lib/study-access";
 import { applyRating } from "@/lib/study-schedule";
 import type { ReviewPayload } from "@/lib/offline/types";
 
@@ -124,7 +125,11 @@ export async function addCards(
     )
     .select(COLUMNS);
   if (error) {
-    if (error.code === "42501") throw new Error("Enroll in this class to add cards.");
+    // Not enrolled, or study mode was just turned off (then the page closes).
+    if (error.code === "42501") {
+      void client.invalidateQueries({ queryKey: STUDY_ACCESS_KEY });
+      throw new Error("These cards can't be added. Check that you're enrolled in this class.");
+    }
     throw error;
   }
   await settle(client);

@@ -35,6 +35,7 @@ import { prepareSignOut, startOffline, useOnline } from "@/lib/offline/engine";
 import { isOffline } from "@/lib/offline/session";
 import { startTour } from "@/components/GuidedTour";
 import { useRoles } from "@/hooks/useRoles";
+import { useStudyAccess } from "@/hooks/useStudyAccess";
 
 type AuthenticatedHeaderProps = {
   trailing?: ReactNode;
@@ -44,6 +45,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
   const navigate = useNavigate();
   // Admin accounts get a way into the separate admin portal (/admin); students never see it.
   const { showAdminLink } = useRoles();
+  const study = useStudyAccess();
   const uniTheme = useUniversityTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -85,10 +87,10 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
       : ((me?.universities as { name?: string } | null)?.name ?? "");
   const isNyu = universityName === "New York University";
 
-  const navItems: { to: string; label: string; exact?: boolean }[] = [
+  const navItems: { to: string; label: string; exact?: boolean; unseen?: boolean }[] = [
     { to: "/", label: "Home", exact: true },
     { to: "/notes", label: "My notes" },
-    { to: "/study", label: "Study" },
+    ...(study.open || study.likely ? [{ to: "/study", label: "Study", unseen: study.likely }] : []),
     { to: "/plans", label: "Plans" },
     { to: "/about", label: "About" },
     { to: "/feedback", label: "Feedback" },
@@ -101,7 +103,10 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
           to={item.to}
           onClick={() => setMenuOpen(false)}
           activeOptions={{ exact: !!item.exact }}
-          className="inline-flex h-9 max-lg:h-11 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className={cn(
+            "inline-flex h-9 max-lg:h-11 items-center whitespace-nowrap rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
+            item.unseen && "invisible",
+          )}
           activeProps={{ className: "bg-white/15 font-semibold text-white" }}
         >
           {item.label}
@@ -153,7 +158,10 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
             <span
               className={cn(
                 "hidden items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-sm font-semibold text-white",
-                trailing ? "2xl:inline-flex" : "min-[1400px]:inline-flex",
+                !trailing
+                  ? "min-[1400px]:inline-flex"
+                  : // With the class code and Study there is no room for it.
+                    !(study.open || study.likely) && "2xl:inline-flex",
               )}
             >
               {isNyu ? (
@@ -187,7 +195,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                   style={{ color: uniTheme.primary }}
                   testId="header-avatar"
                 />
-                <span className="max-w-[10rem] truncate lg:max-xl:max-w-[4rem]">
+                <span className="max-w-[10rem] truncate lg:max-xl:max-w-[4rem] max-[1151px]:hidden">
                   {me?.full_name || "Account"}
                 </span>
                 <ChevronDown className="h-4 w-4 opacity-80" />

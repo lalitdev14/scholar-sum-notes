@@ -1152,6 +1152,78 @@ export type Database = {
           },
         ]
       }
+      study_settings: {
+        Row: {
+          daily_free: number
+          daily_pro: number
+          enabled: boolean
+          id: boolean
+          site_daily: number
+          site_unlimited: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          daily_free?: number
+          daily_pro?: number
+          enabled?: boolean
+          id?: boolean
+          site_daily?: number
+          site_unlimited?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          daily_free?: number
+          daily_pro?: number
+          enabled?: boolean
+          id?: boolean
+          site_daily?: number
+          site_unlimited?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      study_usage: {
+        Row: {
+          day: string
+          refunded: number
+          used: number
+          user_id: string
+        }
+        Insert: {
+          day: string
+          refunded?: number
+          used?: number
+          user_id: string
+        }
+        Update: {
+          day?: string
+          refunded?: number
+          used?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      study_usage_days: {
+        Row: {
+          calls: number
+          day: string
+          failed: number
+        }
+        Insert: {
+          calls?: number
+          day: string
+          failed?: number
+        }
+        Update: {
+          calls?: number
+          day?: string
+          failed?: number
+        }
+        Relationships: []
+      }
       tutor_class_settings: {
         Row: {
           class_id: string
@@ -1378,6 +1450,10 @@ export type Database = {
         }
         Returns: Database["public"]["Tables"]["study_cards"]["Row"][]
       }
+      study_access: { Args: { _user_id: string }; Returns: Json }
+      study_charge: { Args: { _user_id: string }; Returns: Json }
+      study_open: { Args: never; Returns: boolean }
+      study_refund: { Args: { _day: string; _user_id: string }; Returns: boolean }
       my_plan: { Args: never; Returns: Json }
       current_university_id: { Args: never; Returns: string }
       has_role: {

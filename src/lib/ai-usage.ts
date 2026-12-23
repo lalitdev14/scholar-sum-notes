@@ -25,7 +25,6 @@ const QUOTA_LABELS = {
   handwriting: "handwriting conversions",
   slide_overview: "slide overviews",
   audio: "AI audio transcription",
-  study: "making cards and practice tests with AI",
 } as const;
 
 /**
