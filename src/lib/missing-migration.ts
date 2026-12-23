@@ -8,6 +8,7 @@ type DbError = { code?: string | undefined; message?: string | undefined } | nul
 export const PLANS_MIGRATION_FILE = "supabase/migrations/20261117090000_plans.sql";
 export const STUDY_MIGRATION_FILE = "supabase/migrations/20261223120000_study_mode.sql";
 export const TRIAL_MIGRATION_FILE = "supabase/migrations/20261223150000_pro_trial_free_cards.sql";
+export const PLUS_MIGRATION_FILE = "supabase/migrations/20261223200000_pro_plus.sql";
 
 const FILES: [RegExp, string][] = [
   [

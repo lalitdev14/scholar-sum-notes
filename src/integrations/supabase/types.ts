@@ -20,6 +20,7 @@ export type Database = {
           handled_at: string | null
           handled_by: string | null
           id: string
+          plan: string
           status: string
           user_id: string
         }
@@ -28,6 +29,7 @@ export type Database = {
           handled_at?: string | null
           handled_by?: string | null
           id?: string
+          plan?: string
           status?: string
           user_id: string
         }
@@ -36,6 +38,7 @@ export type Database = {
           handled_at?: string | null
           handled_by?: string | null
           id?: string
+          plan?: string
           status?: string
           user_id?: string
         }
@@ -44,18 +47,21 @@ export type Database = {
       user_plans: {
         Row: {
           plan: string
+          tier: string | null
           updated_at: string
           updated_by: string | null
           user_id: string
         }
         Insert: {
           plan?: string
+          tier?: string | null
           updated_at?: string
           updated_by?: string | null
           user_id: string
         }
         Update: {
           plan?: string
+          tier?: string | null
           updated_at?: string
           updated_by?: string | null
           user_id?: string
@@ -1156,6 +1162,7 @@ export type Database = {
         Row: {
           daily_free: number
           daily_pro: number
+          daily_pro_plus: number
           enabled: boolean
           id: boolean
           site_daily: number
@@ -1166,6 +1173,7 @@ export type Database = {
         Insert: {
           daily_free?: number
           daily_pro?: number
+          daily_pro_plus?: number
           enabled?: boolean
           id?: boolean
           site_daily?: number
@@ -1176,6 +1184,7 @@ export type Database = {
         Update: {
           daily_free?: number
           daily_pro?: number
+          daily_pro_plus?: number
           enabled?: boolean
           id?: boolean
           site_daily?: number
@@ -1282,8 +1291,10 @@ export type Database = {
           blocked_topics: string[]
           daily_messages_free: number | null
           daily_messages_pro: number | null
+          daily_messages_pro_plus: number | null
           daily_tokens_free: number | null
           daily_tokens_pro: number | null
+          daily_tokens_pro_plus: number | null
           enabled: boolean
           global_daily_tokens: number | null
           global_instructions: string
@@ -1300,8 +1311,10 @@ export type Database = {
           blocked_topics?: string[]
           daily_messages_free?: number | null
           daily_messages_pro?: number | null
+          daily_messages_pro_plus?: number | null
           daily_tokens_free?: number | null
           daily_tokens_pro?: number | null
+          daily_tokens_pro_plus?: number | null
           enabled?: boolean
           global_daily_tokens?: number | null
           global_instructions?: string
@@ -1318,8 +1331,10 @@ export type Database = {
           blocked_topics?: string[]
           daily_messages_free?: number | null
           daily_messages_pro?: number | null
+          daily_messages_pro_plus?: number | null
           daily_tokens_free?: number | null
           daily_tokens_pro?: number | null
+          daily_tokens_pro_plus?: number | null
           enabled?: boolean
           global_daily_tokens?: number | null
           global_instructions?: string
