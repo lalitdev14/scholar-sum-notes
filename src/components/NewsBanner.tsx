@@ -66,7 +66,7 @@ function useStoredValue(key: string): string | null {
 }
 
 /** Whether the news banner is hidden for a class on this device, and a setter. */
-function useNewsHidden(classId: string): [boolean, (hidden: boolean) => void] {
+export function useNewsHidden(classId: string): [boolean, (hidden: boolean) => void] {
   const hidden = useStoredValue(newsHiddenKey(classId)) === "1";
   const set = useCallback(
     (h: boolean) => writeStorage(newsHiddenKey(classId), h ? "1" : null),
@@ -99,27 +99,6 @@ function useMediaQuery(query: string): boolean {
     () =>
       typeof window !== "undefined" && window.matchMedia ? window.matchMedia(query).matches : false,
     () => false,
-  );
-}
-
-/* ---------- header button to show a hidden banner again ---------- */
-
-/** "News" button for the class header; only shown while the banner is hidden. */
-export function NewsBannerShowButton({ classId }: { classId: string }) {
-  const [hidden, setHidden] = useNewsHidden(classId);
-  if (!hidden) return null;
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={() => setHidden(false)}
-      title="Show topic news"
-      aria-label="Show topic news"
-      data-testid="news-show"
-    >
-      <Newspaper className="h-4 w-4 sm:mr-2" />
-      <span className="hidden sm:inline">News</span>
-    </Button>
   );
 }
 
@@ -454,7 +433,7 @@ export function NewsBanner({
         className={cn("h-7 w-7 shrink-0", phone && items.length < 2 && "ml-auto")}
         onClick={() => setHidden(true)}
         aria-label="Hide news for this class"
-        title="Hide news for this class (show it again from the News button in the header)"
+        title="Hide news for this class (show it again from Class options, next to the class name)"
         data-testid="news-hide"
       >
         <X className="h-4 w-4" />

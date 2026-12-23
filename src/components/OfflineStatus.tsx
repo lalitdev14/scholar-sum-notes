@@ -51,7 +51,7 @@ export function OfflineIndicator({ className }: { className?: string }) {
       )}
     >
       <CloudOff className="h-3.5 w-3.5" aria-hidden />
-      Offline
+      <span data-offline-word>Offline</span>
       {pending > 0 && (
         <span
           className="rounded-full bg-neutral-900/10 px-1.5 tabular-nums"

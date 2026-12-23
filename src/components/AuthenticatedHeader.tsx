@@ -146,7 +146,10 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
         </div>
 
         <div className="flex items-center justify-end gap-1" data-tour="account">
-          <OfflineIndicator className="mr-1" />
+          {/* Beside the links and a class code there is only room for its icon. */}
+          <OfflineIndicator
+            className={cn("mr-1", trailing && "lg:max-[87.5rem]:[&_[data-offline-word]]:sr-only")}
+          />
           {/* Page-specific item (e.g. the class code) sits just before the university chip. Phones
               leave it out so the logo keeps its room; the page shows it itself there. */}
           {trailing && (
@@ -195,7 +198,13 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                   style={{ color: uniTheme.primary }}
                   testId="header-avatar"
                 />
-                <span className="max-w-[10rem] truncate lg:max-xl:max-w-[4rem] max-[1151px]:hidden">
+                <span
+                  className={cn(
+                    "max-w-[10rem] truncate max-[1151px]:hidden",
+                    trailing ? "lg:max-xl:max-w-[4rem]" : "lg:max-xl:max-w-[7rem]",
+                    trailing && !online && "max-[87.5rem]:max-w-[4rem]",
+                  )}
+                >
                   {me?.full_name || "Account"}
                 </span>
                 <ChevronDown className="h-4 w-4 opacity-80" />
@@ -247,7 +256,8 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                 aria-label="Open menu"
                 className={cn(
                   "text-white hover:bg-white/10 lg:hidden",
-                  me?.avatar_path && "w-auto gap-1.5 rounded-full px-1.5",
+                  // Without a picture, the icon itself lines up with the page's right edge.
+                  me?.avatar_path ? "w-auto gap-1.5 rounded-full px-1.5" : "-mr-2 max-sm:-mr-2.5",
                 )}
               >
                 <Menu className="h-5 w-5" />

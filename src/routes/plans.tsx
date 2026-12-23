@@ -45,7 +45,7 @@ function PlansPage() {
   const trials = usePlanLimits().data?.trial;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-dvh flex-col bg-background">
       {signedIn ? (
         <AuthenticatedHeader />
       ) : (
@@ -67,7 +67,7 @@ function PlansPage() {
           </div>
         </header>
       )}
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-14 sm:px-6 sm:py-20">
+      <main className="mx-auto w-full max-w-[100rem] flex-1 px-4 py-14 sm:px-6 sm:py-20 lg:px-10 xl:px-16 min-[87.5rem]:max-w-4xl min-[87.5rem]:px-6">
         <p className="text-center text-xs uppercase tracking-[0.25em] text-muted-foreground">
           Plans
         </p>

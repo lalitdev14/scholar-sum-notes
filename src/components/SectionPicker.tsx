@@ -23,7 +23,7 @@ import { dialogPart, lazyPart } from "@/components/LazyPart";
  * 2:00–3:15 pm" for times the student entered themselves, or "From Albert · Mon 4:55–6:55 pm,
  * Fri 2:45–3:35 pm" for times imported from an Albert class calendar.
  */
-function sectionLabel(s: {
+export function sectionLabel(s: {
   no?: string;
   sectionNo?: string;
   type?: string;
@@ -45,34 +45,22 @@ const SectionPickerDialog = lazyPart(
   ),
 );
 
-/** Opens the picker for an enrolled class and saves the choice straight away. */
-export function ClassSectionButton({
+/** The picker for an enrolled class ("Class times" in the class options); saves straight away. */
+export function ClassSectionPicker({
   classId,
   code,
   subject,
   termLabel,
-  className,
-  tone = "default",
-  open: openProp,
+  open,
   onOpenChange,
 }: {
   classId: string;
   code: string;
   subject: string;
   termLabel?: string | null;
-  className?: string;
-  tone?: "default" | "quiet";
-  /** Controls the picker from outside (e.g. the class timer's "Set class times" link). */
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const [openState, setOpenState] = useState(false);
-  const open = openProp ?? openState;
-  const setOpen = (v: boolean) => {
-    if (openProp === undefined) setOpenState(v);
-    onOpenChange?.(v);
-  };
-  const offline = !useOnline();
   const { data: saved } = useMySections();
   const refresh = useRefreshSections();
   const current: SavedSection | undefined = saved?.get(classId);
@@ -98,6 +86,41 @@ export function ClassSectionButton({
   }
 
   return (
+    <SectionPickerDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      code={code}
+      title={subject}
+      termId={current?.term ?? null}
+      termLabel={termLabel ?? null}
+      selectedNo={current && !isManualSection(current) ? current.sectionNo : null}
+      manual={current && isManualSection(current) ? current : null}
+      onPick={onPick}
+    />
+  );
+}
+
+/** A button that shows an enrolled class's section and opens the picker for it. */
+export function ClassSectionButton({
+  classId,
+  code,
+  subject,
+  termLabel,
+  className,
+  tone = "default",
+}: {
+  classId: string;
+  code: string;
+  subject: string;
+  termLabel?: string | null;
+  className?: string;
+  tone?: "default" | "quiet";
+}) {
+  const [open, setOpen] = useState(false);
+  const offline = !useOnline();
+  const { data: saved } = useMySections();
+  const current: SavedSection | undefined = saved?.get(classId);
+  return (
     <>
       <NeedsInternet offline={offline}>
         <Button
@@ -118,16 +141,13 @@ export function ClassSectionButton({
           <span className="truncate">{current ? sectionLabel(current) : "Set your section"}</span>
         </Button>
       </NeedsInternet>
-      <SectionPickerDialog
+      <ClassSectionPicker
+        classId={classId}
+        code={code}
+        subject={subject}
+        termLabel={termLabel ?? null}
         open={open}
         onOpenChange={setOpen}
-        code={code}
-        title={subject}
-        termId={current?.term ?? null}
-        termLabel={termLabel ?? null}
-        selectedNo={current && !isManualSection(current) ? current.sectionNo : null}
-        manual={current && isManualSection(current) ? current : null}
-        onPick={onPick}
       />
     </>
   );

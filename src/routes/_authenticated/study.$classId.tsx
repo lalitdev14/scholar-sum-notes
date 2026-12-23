@@ -3,8 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import {
-  ArrowLeft,
   ClipboardCheck,
+  Layers,
   Loader2,
   NotebookPen,
   Pencil,
@@ -21,11 +21,13 @@ import { DraftCards, type Drafts } from "@/components/study/DraftCards";
 import { PracticeTest } from "@/components/study/PracticeTest";
 import { ReviewSession } from "@/components/study/ReviewSession";
 import {
+  BackToNotes,
   StudyGate,
   StudyMessage,
   StudyPage,
   StudyText,
   studyBlocker,
+  studyNavLink,
 } from "@/components/study/StudyPage";
 import { Button } from "@/components/ui/button";
 import { useStudyAccess } from "@/hooks/useStudyAccess";
@@ -90,6 +92,7 @@ function StudyClass({ classId }: { classId: string }) {
     return (
       <StudyPage>
         <ReviewSession
+          classId={classId}
           cards={cards}
           subject={klass?.subject ?? "Class"}
           onExit={() => open()}
@@ -105,16 +108,14 @@ function StudyClass({ classId }: { classId: string }) {
     );
   return (
     <StudyPage>
-      <Button
-        asChild
-        variant="ghost"
-        size="sm"
-        className="-ml-2 h-11 gap-1.5 text-bold-text hover:bg-bold-hover hover:text-bold-ink sm:h-9"
-      >
-        <Link to="/study">
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Study
-        </Link>
-      </Button>
+      <nav aria-label="Study" className="-ml-2 flex flex-wrap items-center gap-1">
+        <BackToNotes classId={classId} />
+        <Button asChild variant="ghost" size="sm" className={studyNavLink}>
+          <Link to="/study">
+            <Layers className="h-4 w-4" aria-hidden="true" /> All study classes
+          </Link>
+        </Button>
+      </nav>
       <h1
         className="mt-3 text-4xl font-bold leading-[1.05] tracking-[-0.035em] text-balance wrap-anywhere text-bold-ink sm:text-5xl"
         style={grotesk}

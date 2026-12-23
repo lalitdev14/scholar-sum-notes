@@ -1,13 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Bookmark,
   BookmarkPlus,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Crosshair,
-  ExternalLink,
   Loader2,
   Maximize2,
   Sparkles,
@@ -22,6 +20,8 @@ import { slideOverview } from "@/lib/notes.functions";
 import { sharedSlideUrl } from "@/lib/shared-slides.functions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SlideOptionsMenu } from "@/components/class/SlideMenus";
 import { registerPreparingSlides, registerSlideCapture } from "@/lib/slide-capture";
 import { downloadPdfCopy, ensurePdfCopy, pdfCopyPath } from "@/lib/pptx-to-pdf";
 import { getStoredFile, storeFile, useOnline } from "@/lib/offline/engine";
@@ -49,6 +49,22 @@ type LectureSlideViewerProps = {
    * `shared/`). Kept on the device once opened, like private decks.
    */
   shared?: boolean;
+  /**
+   * Tells the page about the open deck, for the "Slide options" menu. Without it (the slides next
+   * to full-screen handwriting) the viewer shows its own small menu in the slide tools.
+   */
+  onInfo?: (info: SlideViewerInfo | null) => void;
+  /** Fills its card edge to edge, with the slide tools as the card's bottom row. */
+  flush?: boolean;
+};
+
+/** What "Slide options" needs from the open deck. */
+export type SlideViewerInfo = {
+  /** The deck as a PDF, for "Open full size"; null when there is none. */
+  url: string | null;
+  /** Number of bookmarks, or null for decks without them (shared with the class). */
+  bookmarks: number | null;
+  showBookmarks: () => void;
 };
 
 export function LectureSlideViewer({
@@ -57,6 +73,8 @@ export function LectureSlideViewer({
   contentType,
   fileName,
   shared = false,
+  onInfo,
+  flush = false,
 }: LectureSlideViewerProps) {
   const getSharedUrl = useServerFn(sharedSlideUrl);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -599,6 +617,27 @@ export function LectureSlideViewer({
   }
 
   const ready = isPdf ? !!url : total > 0;
+  const bookmarkCount = shared ? null : (bookmarks?.length ?? 0);
+  // The list takes the focus when it opens and gives it back when it closes.
+  const bookmarksRef = useRef<HTMLDivElement>(null);
+  const focusBack = useRef<HTMLElement | null>(null);
+  const showBookmarks = useCallback(() => {
+    focusBack.current = document.activeElement as HTMLElement | null;
+    setBookmarksOpen(true);
+    requestAnimationFrame(() => bookmarksRef.current?.focus({ preventScroll: true }));
+  }, []);
+  const closeBookmarks = () => {
+    setBookmarksOpen(false);
+    focusBack.current?.focus({ preventScroll: true });
+  };
+  const info = useMemo(
+    () => (ready ? { url, bookmarks: bookmarkCount, showBookmarks } : null),
+    [ready, url, bookmarkCount, showBookmarks],
+  );
+  useEffect(() => {
+    onInfo?.(info);
+    return () => onInfo?.(null);
+  }, [info, onInfo]);
   const pageCount = isPdf ? (pdfReady > 0 ? (pdfDocRef.current?.numPages ?? 0) : 0) : total;
   // A PowerPoint deck shown as its PDF copy still counts slides.
   const unit = isPptx ? "Slide" : "Page";
@@ -609,12 +648,14 @@ export function LectureSlideViewer({
       <div
         ref={slideAreaRef}
         className={cn(
-          "relative h-[min(60dvh,calc(56vw+10rem))] min-h-[280px] overflow-hidden rounded-lg border border-border bg-muted lg:h-auto lg:min-h-[240px] lg:flex-1",
+          "relative h-[min(60dvh,calc(56vw+10rem))] min-h-[280px] overflow-hidden bg-muted lg:h-auto lg:min-h-[240px] lg:flex-1",
+          !flush && "rounded-lg border border-border",
           // Laser: one finger points instead of scrolling; no text selection while pointing.
           laser &&
             "cursor-none select-none [&_[data-no-laser]]:cursor-auto [&_[data-slide-scroll]]:touch-none",
         )}
         data-laser={laser || undefined}
+        data-testid="slide-area"
       >
         {loading && (
           <p className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">
@@ -696,75 +737,6 @@ export function LectureSlideViewer({
             )}
           </p>
         )}
-        {ready && (
-          <div
-            className="absolute bottom-2 left-2 z-10 flex max-w-[calc(100%-1rem)] items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg border border-border bg-background/90 p-0.5 shadow-sm backdrop-blur [scrollbar-width:none] [&>*]:shrink-0"
-            role="group"
-            aria-label="Slide zoom"
-            data-no-laser
-          >
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="h-7 w-7"
-              onClick={() => zoomTo(zoom / 1.25)}
-              disabled={zoom <= SLIDE_MIN_ZOOM}
-              aria-label="Zoom out of slides"
-              title="Zoom out"
-            >
-              <ZoomOut className="h-4 w-4" />
-            </Button>
-            <button
-              type="button"
-              onClick={() => zoomTo(1)}
-              className="min-w-[3.25rem] rounded px-1 text-xs font-medium tabular-nums hover:bg-muted max-sm:min-h-10"
-              title="Fit slides"
-              aria-label={`Slide zoom ${Math.round(zoom * 100)}%, fit`}
-            >
-              {Math.round(zoom * 100)}%
-            </button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="h-7 w-7"
-              onClick={() => zoomTo(zoom * 1.25)}
-              disabled={zoom >= SLIDE_MAX_ZOOM}
-              aria-label="Zoom in on slides"
-              title="Zoom in (or pinch / ⌘ + scroll)"
-            >
-              <ZoomIn className="h-4 w-4" />
-            </Button>
-            {zoom !== 1 && (
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7"
-                onClick={() => zoomTo(1)}
-                aria-label="Fit slides"
-                title="Fit slides"
-              >
-                <Maximize2 className="h-4 w-4" />
-              </Button>
-            )}
-            <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
-            <Button
-              type="button"
-              size="icon"
-              variant={laser ? "default" : "ghost"}
-              className="h-7 w-7"
-              onClick={() => setLaser((on) => !on)}
-              aria-pressed={laser}
-              aria-label="Laser pointer"
-              title="Laser pointer (L)"
-            >
-              <Crosshair className="h-4 w-4" />
-            </Button>
-            {laser && <LaserColorRadios value={laserColor} onChange={setLaserColor} size="sm" />}
-          </div>
-        )}
         {ready && overviewOpen && (
           <div
             role="dialog"
@@ -812,8 +784,17 @@ export function LectureSlideViewer({
         {ready && bookmarksOpen && (
           <div
             id="slide-bookmarks"
+            ref={bookmarksRef}
+            tabIndex={-1}
+            role="group"
+            aria-label="Bookmarks"
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return;
+              e.preventDefault(); // only the list closes, not full screen
+              closeBookmarks();
+            }}
             data-no-laser
-            className="absolute inset-x-3 bottom-3 z-20 max-h-[min(18rem,calc(100%-1.5rem))] overflow-y-auto rounded-lg border border-border bg-background/95 p-3 pt-2 shadow-lg backdrop-blur-md"
+            className="outline-none absolute inset-x-3 bottom-3 z-20 max-h-[min(18rem,calc(100%-1.5rem))] overflow-y-auto rounded-lg border border-border bg-background/95 p-3 pt-2 shadow-lg backdrop-blur-md"
           >
             <div className="mb-2 flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary">
@@ -824,7 +805,7 @@ export function LectureSlideViewer({
                 size="icon"
                 className="h-7 w-7"
                 aria-label="Close bookmarks"
-                onClick={() => setBookmarksOpen(false)}
+                onClick={closeBookmarks}
               >
                 <X />
               </Button>
@@ -907,112 +888,193 @@ export function LectureSlideViewer({
         )}
       </div>
 
-      {/* Toolbar */}
-      {ready && (
-        <div
-          className="mt-3 flex shrink-0 flex-wrap items-center gap-1 sm:gap-2"
-          role="toolbar"
-          aria-label="Slide tools"
-        >
-          {!isPdf && (
-            <Button
-              aria-label="Previous slide"
-              title="Previous slide"
-              size="icon"
-              variant="outline"
-              className="h-8 w-8"
-              disabled={slide <= 1}
-              onClick={() => move(-1)}
-            >
-              <ChevronLeft />
-            </Button>
-          )}
-          {/* Always shown in full; on phones a deck's counter drops the word "Slide" visually. */}
-          <span
-            className="shrink-0 whitespace-nowrap text-sm tabular-nums text-muted-foreground"
-            aria-live="polite"
+      {/* Always the same height, so the slide doesn't move when the deck is ready. */}
+      <div
+        className={cn(
+          "@container min-h-11 shrink-0 max-sm:min-h-12 pointer-coarse:min-h-12",
+          flush && "border-t border-border px-2",
+        )}
+      >
+        {ready && (
+          <div
+            className="flex min-h-11 flex-wrap items-center gap-0.5 max-sm:min-h-12 pointer-coarse:min-h-12"
+            role="toolbar"
+            aria-label="Slide tools"
           >
-            <span className={isPdf ? undefined : "sr-only sm:not-sr-only"}>{unit} </span>
-            {Math.floor(currentNumber)}
-            {pageCount ? ` / ${pageCount}` : ""}
-          </span>
-          {!isPdf && (
-            <Button
-              aria-label="Next slide"
-              title="Next slide"
-              size="icon"
-              variant="outline"
-              className="h-8 w-8"
-              disabled={slide >= total}
-              onClick={() => move(1)}
+            {!isPdf && (
+              <SlideTool label="Previous slide" disabled={slide <= 1} onClick={() => move(-1)}>
+                <ChevronLeft />
+              </SlideTool>
+            )}
+            {/* On phones a deck's counter drops the word "Slide" visually. */}
+            <span
+              className="shrink-0 whitespace-nowrap px-1.5 text-sm tabular-nums text-muted-foreground"
+              aria-live="polite"
             >
-              <ChevronRight />
-            </Button>
-          )}
-          <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
+              <span className={isPdf ? undefined : "sr-only sm:not-sr-only"}>{unit} </span>
+              {Math.floor(currentNumber)}
+              {pageCount ? ` / ${pageCount}` : ""}
+            </span>
+            {!isPdf && (
+              <SlideTool label="Next slide" disabled={slide >= total} onClick={() => move(1)}>
+                <ChevronRight />
+              </SlideTool>
+            )}
+            <span className="flex-1" />
+            {laser && <LaserColorRadios value={laserColor} onChange={setLaserColor} size="sm" />}
+            <SlideTool
+              label="Laser pointer"
+              title="Laser pointer (L)"
+              pressed={laser}
+              onClick={() => setLaser((on) => !on)}
+            >
+              <Crosshair />
+            </SlideTool>
+            <ZoomTool zoom={zoom} onZoom={zoomTo} />
             <NeedsInternet offline={!online}>
-              <Button
-                size="sm"
-                className="px-2 max-sm:min-w-10 sm:px-3"
-                variant={overviewOpen ? "secondary" : "outline"}
-                onClick={() => setOverviewOpen((o) => !o)}
-                aria-pressed={overviewOpen}
-                aria-label="AI overview"
-                title="AI overview"
+              <SlideTool
+                label="AI overview"
+                text="AI overview"
+                pressed={overviewOpen}
                 disabled={!online}
+                onClick={() => setOverviewOpen((o) => !o)}
               >
                 <Sparkles />
-                <span className="hidden sm:inline">AI overview</span>
-              </Button>
+              </SlideTool>
             </NeedsInternet>
             {!shared && (
-              <>
-                <Button
-                  size="sm"
-                  className="px-2 max-sm:min-w-10 sm:px-3"
-                  variant="outline"
-                  onClick={() => void addBookmark()}
-                  disabled={adding || !online}
-                  title={`Bookmark this ${unit.toLowerCase()}`}
-                  aria-label={`Bookmark this ${unit.toLowerCase()}`}
-                >
-                  <BookmarkPlus />
-                  <span className="hidden sm:inline">{adding ? "Saving…" : "Bookmark"}</span>
-                </Button>
-                <Button
-                  size="sm"
-                  className="px-2 max-sm:min-w-10 sm:px-3"
-                  variant={bookmarksOpen ? "secondary" : "outline"}
-                  onClick={() => setBookmarksOpen((o) => !o)}
-                  aria-expanded={bookmarksOpen}
-                  aria-controls="slide-bookmarks"
-                >
-                  <Bookmark /> {bookmarks?.length ?? 0}
-                  <ChevronDown
-                    className={cn("transition-transform", bookmarksOpen && "rotate-180")}
-                  />
-                </Button>
-              </>
-            )}
-            {url && (
-              <Button
-                asChild
-                size="icon"
-                variant="outline"
-                className="h-8 w-8"
-                title="Open full size"
+              <SlideTool
+                label={`Bookmark this ${unit.toLowerCase()}${bookmarkCount ? `, ${bookmarkCount} saved` : ""}`}
+                title={`Bookmark this ${unit.toLowerCase()}`}
+                text={adding ? "Saving…" : "Bookmark"}
+                disabled={adding || !online}
+                onClick={() => void addBookmark()}
+                testId="bookmark-page"
               >
-                <a href={url} target="_blank" rel="noreferrer" aria-label="Open full size">
-                  <ExternalLink />
-                </a>
-              </Button>
+                <BookmarkPlus />
+                <span className="order-2 tabular-nums" data-testid="bookmark-count">
+                  {bookmarkCount}
+                </span>
+              </SlideTool>
             )}
+            {!onInfo && (url || !shared) && <SlideOptionsMenu viewer={info} className="ml-0.5" />}
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
+
+/** One slide tool: an icon, with its name where the panel is wide enough. */
+function SlideTool({
+  label,
+  title = label,
+  text,
+  pressed,
+  disabled,
+  onClick,
+  testId,
+  children,
+}: {
+  label: string;
+  title?: string;
+  text?: string;
+  pressed?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  testId?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      className={cn(
+        "min-w-8 gap-1.5 px-2 text-muted-foreground max-sm:min-w-10 pointer-coarse:h-10 pointer-coarse:min-w-10",
+        pressed && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary",
+      )}
+      onClick={onClick}
+      aria-pressed={pressed}
+      aria-label={label}
+      title={title}
+      disabled={disabled}
+      data-testid={testId}
+    >
+      {children}
+      {text && <span className="hidden @min-[32rem]:order-1 @min-[32rem]:inline">{text}</span>}
+    </Button>
+  );
+}
+
+/** The zoom level; press it for zoom out, zoom in and fit. */
+function ZoomTool({ zoom, onZoom }: { zoom: number; onZoom: (z: number) => void }) {
+  const pct = Math.round(zoom * 100);
+  const step =
+    "h-9 w-9 max-sm:h-11 max-sm:w-11 pointer-coarse:h-11 pointer-coarse:w-11 [&_svg]:size-4";
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="min-w-[3.25rem] gap-1.5 px-1.5 tabular-nums text-muted-foreground pointer-coarse:h-10"
+          aria-label={`Slide zoom ${pct}%`}
+          title="Zoom slides (or pinch / ⌘ + scroll)"
+          data-testid="slide-zoom"
+        >
+          {pct}%
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        className="flex w-auto items-center gap-0.5 p-1"
+        role="group"
+        aria-label="Slide zoom"
+      >
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className={step}
+          onClick={() => onZoom(zoom / 1.25)}
+          disabled={zoom <= SLIDE_MIN_ZOOM}
+          aria-label="Zoom out of slides"
+          title="Zoom out"
+        >
+          <ZoomOut />
+        </Button>
+        <span className="min-w-12 text-center text-sm tabular-nums">{pct}%</span>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className={step}
+          onClick={() => onZoom(zoom * 1.25)}
+          disabled={zoom >= SLIDE_MAX_ZOOM}
+          aria-label="Zoom in on slides"
+          title="Zoom in (or pinch / ⌘ + scroll)"
+        >
+          <ZoomIn />
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-9 gap-1.5 px-2.5 max-sm:h-11 pointer-coarse:h-11"
+          onClick={() => onZoom(1)}
+          disabled={zoom === 1}
+          aria-label="Fit slides"
+          title="Fit slides"
+        >
+          <Maximize2 /> Fit
+        </Button>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 const PDF_TYPE = "application/pdf";
 
 type PdfDocLike = { getPage: (n: number) => Promise<unknown> };

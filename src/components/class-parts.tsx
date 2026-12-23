@@ -43,11 +43,15 @@ export const LectureSlideViewer = lazyPart(
   {
     placeholder: (
       <div className="flex min-h-0 min-w-0 flex-1 flex-col" aria-busy="true">
-        <div className="relative h-[min(60dvh,calc(56vw+10rem))] min-h-[280px] overflow-hidden rounded-lg border border-border bg-muted lg:h-auto lg:min-h-[240px] lg:flex-1">
+        <div
+          className="relative h-[min(60dvh,calc(56vw+10rem))] min-h-[280px] overflow-hidden bg-muted lg:h-auto lg:min-h-[240px] lg:flex-1"
+          data-testid="slide-area"
+        >
           <p className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">
             Opening slides…
           </p>
         </div>
+        <div className="h-11 shrink-0 border-t border-border max-sm:h-12 pointer-coarse:h-12" />
       </div>
     ),
   },

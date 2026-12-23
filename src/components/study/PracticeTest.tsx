@@ -7,7 +7,7 @@ import { ArrowLeft, Check, Loader2, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { NeedsInternet, OfflineNotice } from "@/components/OfflineStatus";
 import { Button } from "@/components/ui/button";
-import { StudyText } from "@/components/study/StudyPage";
+import { BackToNotes, StudyText } from "@/components/study/StudyPage";
 import { boldBlock, boldOutline, boldPrimary, grotesk } from "@/lib/bold-theme";
 import { useStudyAccess } from "@/hooks/useStudyAccess";
 import { useOnline } from "@/lib/offline/engine";
@@ -110,10 +110,18 @@ export function PracticeTest({
     </Button>
   );
 
+  // Not while answering: leaving would throw the answers away.
+  const nav = (
+    <div className="flex flex-wrap items-center gap-1">
+      {back}
+      <BackToNotes classId={classId} />
+    </div>
+  );
+
   if (!test && access?.unit === "cards")
     return (
       <div className="max-w-2xl" data-testid="test-pro-only">
-        {back}
+        {nav}
         {heading("Practice test")}
         <p className="mt-3 text-[0.95rem] text-bold-text">
           Practice tests are part of Pro: AI writes multiple-choice questions from your notes for
@@ -128,7 +136,7 @@ export function PracticeTest({
   if (!test) {
     return (
       <div className="max-w-2xl" data-testid="test-setup">
-        {back}
+        {nav}
         {heading("Practice test")}
         <p className="mt-3 text-[0.95rem] text-bold-text">
           Multiple-choice questions made from your saved notes for this class. You get your score
@@ -319,7 +327,7 @@ export function PracticeTest({
 
   return (
     <div className="max-w-4xl" data-testid="test-result">
-      {back}
+      {nav}
       {heading(`${right.length} of ${questions.length} right`)}
       <p className="mt-3 text-[0.95rem] text-bold-text">
         {missed.length

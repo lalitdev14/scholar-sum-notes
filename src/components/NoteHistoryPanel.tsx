@@ -64,7 +64,7 @@ export function NoteHistoryPanel(props: NoteHistoryPanelProps) {
       <DialogContent
         data-testid="note-history-panel"
         className="flex max-h-[calc(100dvh-2rem)] max-w-4xl flex-col gap-3 overflow-hidden max-sm:p-4"
-        // The button that opened the panel takes the focus back (see NoteHistoryButton).
+        // The button that opened the panel takes the focus back (see use-note-history).
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
         <DialogHeader className="text-left">

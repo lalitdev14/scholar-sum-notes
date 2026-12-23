@@ -75,7 +75,7 @@ export function AdminHeaderBar({
 /** Admin portal frame for screens without the admin shell (sign-in, codes, no access). */
 export function AdminBareFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-bold-page text-bold-ink">
+    <div className="flex min-h-dvh flex-col bg-bold-page text-bold-ink">
       <AdminHeaderBar />
       <main className="flex flex-1 items-center justify-center px-4 py-12 sm:px-6">
         <div className="motion-rise w-full max-w-md">{children}</div>

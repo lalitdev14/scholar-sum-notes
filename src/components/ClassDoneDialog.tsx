@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +14,7 @@ import {
 import { useClassCompletionMutations, useMyCompletions } from "@/lib/academic-calendar-client";
 import { isIsoDate, isoToday } from "@/lib/academic-calendar";
 import { NYU_TIME_ZONE } from "@/lib/next-lecture";
-import { cn, friendlyError } from "@/lib/utils";
+import { friendlyError } from "@/lib/utils";
 
 /** "Dec 21" / "Dec 21, 2025" for a "YYYY-MM-DD" date. */
 function shortDoneDate(iso: string, now = new Date()): string {
@@ -132,61 +131,10 @@ export function MarkClassDoneDialog({
   );
 }
 
-/**
- * Class page: "My final for this class is done" button, or, once marked, "Class done for you
- * (Dec 21) · Undo".
- */
-export function ClassDoneControl({
-  classId,
-  subject,
-  className,
-}: {
-  classId: string;
-  subject: string;
-  className?: string;
-}) {
-  const { data: done } = useMyCompletions();
+/** Whether the student marked this class as done: when, "Dec 21" to show, and undoing it. */
+export function useClassDone(classId: string, subject: string) {
+  const { data } = useMyCompletions();
   const { undoDone, busy } = useClassDoneActions();
-  const [open, setOpen] = useState(false);
-  const completedOn = done?.[classId];
-
-  if (completedOn) {
-    return (
-      <span
-        className={cn("inline-flex items-center gap-1.5 text-sm text-muted-foreground", className)}
-        data-testid="class-done-state"
-      >
-        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-        <span>Class done for you · {shortDoneDate(completedOn)}</span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-7 px-2 text-primary"
-          onClick={() => undoDone(classId, subject)}
-          disabled={busy}
-          data-testid="class-done-undo"
-        >
-          <Undo2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-          Undo
-        </Button>
-      </span>
-    );
-  }
-  return (
-    <>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className={cn("h-7 px-2 text-muted-foreground", className)}
-        onClick={() => setOpen(true)}
-        data-testid="class-done-open"
-      >
-        <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-        My final for this class is done
-      </Button>
-      <MarkClassDoneDialog open={open} onOpenChange={setOpen} classId={classId} subject={subject} />
-    </>
-  );
+  const on = data?.[classId] ?? null;
+  return { on, label: on ? shortDoneDate(on) : "", undo: () => undoDone(classId, subject), busy };
 }
