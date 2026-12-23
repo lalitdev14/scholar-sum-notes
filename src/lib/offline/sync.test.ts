@@ -9,6 +9,8 @@ import {
   shouldPersist,
   PERSIST_MAX_AGE_MS,
 } from "./persist";
+import { isParked } from "./outbox";
+import { STUDY_OFF } from "@/lib/study-settings";
 import type { Handlers, NewOp, Op } from "./types";
 
 const offline = () => new TypeError("Failed to fetch");
@@ -311,5 +313,70 @@ describe("cached reads (query persistence)", () => {
     });
     const client = new QueryClient();
     expect(await restoreQueries(kv, client, PERSIST_MAX_AGE_MS + 1)).toBe(0);
+  });
+});
+
+describe("ratings while study mode is off", () => {
+  const review = (n: number): NewOp => ({
+    kind: "review",
+    key: `review:${n}`,
+    group: `study-card:${n}`,
+    payload: {
+      reviewId: `r${n}`,
+      cardId: `c${n}`,
+      rating: 3,
+      reviewedAt: "2026-12-23T10:00:00Z",
+      reviewDay: "2026-12-23",
+    },
+  });
+
+  test("are kept, ask the server once, don't hold back notes, and sync when it returns", async () => {
+    const kv = await memoryStoreFactory().open("u");
+    const { handlers, server } = fakeServer();
+    let on = false;
+    let asked = 0;
+    const stored: string[] = [];
+    let now = 1_000;
+    const queue = new SyncQueue(
+      kv,
+      {
+        ...handlers,
+        async review(op) {
+          asked++;
+          if (!on) throw { code: "P0001", message: STUDY_OFF };
+          stored.push(op.payload.reviewId);
+        },
+      },
+      { now: () => now, random: () => 0.5 },
+    );
+    await queue.enqueue(review(1));
+    await queue.enqueue(review(2));
+    await queue.enqueue(noteOp("A", "typed after"));
+    await queue.enqueue(review(3));
+
+    const first = await queue.run();
+    expect(first).toMatchObject({ synced: 1, failed: 3, offline: false, remaining: 3 });
+    expect(server.notes.get("A")).toBe("typed after");
+    expect(asked).toBe(1);
+    expect((await queue.list()).every(isParked)).toBe(true);
+
+    // Days of retries later they are still there.
+    for (let i = 0; i < 30; i++) {
+      now += 10 * 60_000;
+      await queue.run();
+    }
+    expect(await queue.list()).toHaveLength(3);
+
+    on = true;
+    now += 10 * 60_000;
+    expect((await queue.run()).synced).toBe(3);
+    expect(stored).toEqual(["r1", "r2", "r3"]);
+  });
+
+  test("only that refusal parks a rating", () => {
+    const op = { kind: "review" as const, lastError: "Failed to fetch" };
+    expect(isParked(op)).toBe(false);
+    expect(isParked({ kind: "note", lastError: STUDY_OFF })).toBe(false);
+    expect(isParked({ kind: "review", lastError: STUDY_OFF })).toBe(true);
   });
 });

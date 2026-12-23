@@ -26,6 +26,8 @@ import { Route as AuthenticatedFeedbackRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/notes'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedClassClassIdRouteImport } from './routes/_authenticated/class.$classId'
+import { Route as AuthenticatedStudyIndexRouteImport } from './routes/_authenticated/study.index'
+import { Route as AuthenticatedStudyClassIdRouteImport } from './routes/_authenticated/study.$classId'
 import { Route as ApiAdminTutorPreviewRouteImport } from './routes/api/admin/tutor-preview'
 import { Route as ApiRemindersTickRouteImport } from './routes/api/reminders/tick'
 import { Route as ApiTutorChatRouteImport } from './routes/api/tutor/chat'
@@ -115,6 +117,17 @@ const AuthenticatedClassClassIdRoute =
     path: '/class/$classId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedStudyIndexRoute = AuthenticatedStudyIndexRouteImport.update({
+  id: '/study/',
+  path: '/study/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedStudyClassIdRoute =
+  AuthenticatedStudyClassIdRouteImport.update({
+    id: '/study/$classId',
+    path: '/study/$classId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiAdminTutorPreviewRoute = ApiAdminTutorPreviewRouteImport.update({
   id: '/api/admin/tutor-preview',
   path: '/api/admin/tutor-preview',
@@ -148,9 +161,11 @@ export interface FileRoutesByFullPath {
   '/notes': typeof AuthenticatedNotesRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/class/$classId': typeof AuthenticatedClassClassIdRoute
+  '/study/$classId': typeof AuthenticatedStudyClassIdRoute
   '/api/admin/tutor-preview': typeof ApiAdminTutorPreviewRoute
   '/api/reminders/tick': typeof ApiRemindersTickRoute
   '/api/tutor/chat': typeof ApiTutorChatRoute
+  '/study/': typeof AuthenticatedStudyIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -169,9 +184,11 @@ export interface FileRoutesByTo {
   '/notes': typeof AuthenticatedNotesRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/class/$classId': typeof AuthenticatedClassClassIdRoute
+  '/study/$classId': typeof AuthenticatedStudyClassIdRoute
   '/api/admin/tutor-preview': typeof ApiAdminTutorPreviewRoute
   '/api/reminders/tick': typeof ApiRemindersTickRoute
   '/api/tutor/chat': typeof ApiTutorChatRoute
+  '/study': typeof AuthenticatedStudyIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -192,9 +209,11 @@ export interface FileRoutesById {
   '/_authenticated/notes': typeof AuthenticatedNotesRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/class/$classId': typeof AuthenticatedClassClassIdRoute
+  '/_authenticated/study/$classId': typeof AuthenticatedStudyClassIdRoute
   '/api/admin/tutor-preview': typeof ApiAdminTutorPreviewRoute
   '/api/reminders/tick': typeof ApiRemindersTickRoute
   '/api/tutor/chat': typeof ApiTutorChatRoute
+  '/_authenticated/study/': typeof AuthenticatedStudyIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -215,9 +234,11 @@ export interface FileRouteTypes {
     | '/notes'
     | '/profile'
     | '/class/$classId'
+    | '/study/$classId'
     | '/api/admin/tutor-preview'
     | '/api/reminders/tick'
     | '/api/tutor/chat'
+    | '/study/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -236,9 +257,11 @@ export interface FileRouteTypes {
     | '/notes'
     | '/profile'
     | '/class/$classId'
+    | '/study/$classId'
     | '/api/admin/tutor-preview'
     | '/api/reminders/tick'
     | '/api/tutor/chat'
+    | '/study'
   id:
     | '__root__'
     | '/'
@@ -258,9 +281,11 @@ export interface FileRouteTypes {
     | '/_authenticated/notes'
     | '/_authenticated/profile'
     | '/_authenticated/class/$classId'
+    | '/_authenticated/study/$classId'
     | '/api/admin/tutor-preview'
     | '/api/reminders/tick'
     | '/api/tutor/chat'
+    | '/_authenticated/study/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -402,6 +427,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedClassClassIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/study/': {
+      id: '/_authenticated/study/'
+      path: '/study'
+      fullPath: '/study/'
+      preLoaderRoute: typeof AuthenticatedStudyIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/study/$classId': {
+      id: '/_authenticated/study/$classId'
+      path: '/study/$classId'
+      fullPath: '/study/$classId'
+      preLoaderRoute: typeof AuthenticatedStudyClassIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/admin/tutor-preview': {
       id: '/api/admin/tutor-preview'
       path: '/api/admin/tutor-preview'
@@ -432,6 +471,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedNotesRoute: typeof AuthenticatedNotesRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedClassClassIdRoute: typeof AuthenticatedClassClassIdRoute
+  AuthenticatedStudyClassIdRoute: typeof AuthenticatedStudyClassIdRoute
+  AuthenticatedStudyIndexRoute: typeof AuthenticatedStudyIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -440,6 +481,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedNotesRoute: AuthenticatedNotesRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedClassClassIdRoute: AuthenticatedClassClassIdRoute,
+  AuthenticatedStudyClassIdRoute: AuthenticatedStudyClassIdRoute,
+  AuthenticatedStudyIndexRoute: AuthenticatedStudyIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

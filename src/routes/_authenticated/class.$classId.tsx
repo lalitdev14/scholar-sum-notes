@@ -3,6 +3,7 @@ import { ClassSectionButton } from "@/components/SectionPicker";
 import { ClassTimer } from "@/components/ClassTimer";
 import { ClassDoneControl } from "@/components/ClassDoneDialog";
 import { NewsBanner, NewsBannerShowButton } from "@/components/NewsBanner";
+import { useStudyAccess } from "@/hooks/useStudyAccess";
 import { AskTutorButton } from "@/components/tutor/AskTutorButton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -92,6 +93,7 @@ import {
   FileText,
   Flag,
   Info,
+  Layers,
   Users,
   FileType,
   FileUp,
@@ -168,6 +170,7 @@ export const Route = createFileRoute("/_authenticated/class/$classId")({
 });
 
 function ClassPage() {
+  const study = useStudyAccess();
   const viewTransitions = useViewTransitions();
   const { classId } = Route.useParams();
   // Remember the last class opened, for "Continue where you left off" on the home page.
@@ -1368,12 +1371,12 @@ function ClassPage() {
       <main className="mx-auto max-w-[100rem] px-4 pt-4 pb-6 sm:px-6 lg:pb-4 lg:px-10 xl:px-16">
         {/* Compact one-line class header so the editor and slides get the height. It shares
             a View Transition name with the class card, so opening a class morphs the card. */}
-        {/* md+: a 3-column grid (title | timer | actions). The side columns share the free
+        {/* lg+: a 3-column grid (title | timer | actions). The side columns share the free
             space equally so the timer sits on the header's centre line; the actions column never
             shrinks below its button and the title column keeps 15rem, so on tight widths the timer
-            shifts off-centre (and wraps) instead of overlapping, and the title truncates. Phones stack: title, timer (centred), actions. */}
+            shifts off-centre (and wraps) instead of overlapping, and the title truncates. Narrower screens stack: title, timer (centred), actions. */}
         <div
-          className="flex flex-col gap-y-2 md:grid md:grid-cols-[minmax(15rem,1fr)_auto_minmax(max-content,1fr)] md:items-center md:gap-x-4"
+          className="flex flex-col gap-y-2 lg:grid lg:grid-cols-[minmax(15rem,1fr)_auto_minmax(max-content,1fr)] lg:items-center lg:gap-x-4"
           style={classTransitionStyle(classId)}
           data-class-morph="header"
           data-testid="class-header"
@@ -1458,12 +1461,24 @@ function ClassPage() {
               />
             </div>
           )}
-          <div className="flex shrink-0 items-center gap-2 md:col-start-3 md:justify-end">
+          <div className="flex shrink-0 items-center gap-2 max-sm:flex-wrap lg:col-start-3 lg:justify-end">
             {klass && <NewsBannerShowButton classId={klass.id} />}
+            {klass && (study.open || study.likely) && (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className={cn("gap-2 max-sm:h-11 max-sm:flex-1", study.likely && "invisible")}
+              >
+                <Link to="/study/$classId" params={{ classId: klass.id }} data-testid="class-study">
+                  <Layers className="h-4 w-4" /> Study
+                </Link>
+              </Button>
+            )}
             {klass && (
               <AskTutorButton
                 subject={{ classId: klass.id, subject: klass.subject, code: klass.code }}
-                className="max-sm:h-11"
+                className="max-sm:h-11 max-sm:flex-1"
               />
             )}
             <Button

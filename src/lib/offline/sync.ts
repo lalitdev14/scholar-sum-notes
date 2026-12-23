@@ -8,6 +8,7 @@ import {
   enqueueOp,
   errorMessage,
   isNetworkError,
+  isParked,
   markFailed,
   rebaseAfter,
   sortOps,
@@ -152,6 +153,8 @@ export class SyncQueue {
       remaining: 0,
     };
     const held = new Set<string>();
+    /** Study mode is off: the other ratings of this run wait too, without asking for each. */
+    let studyOff: unknown = null;
     for (const planned of dueOps(await this.list(), this.now())) {
       if (held.has(planned.group)) continue;
       // Read it again: a newer edit may have updated it since the run started.
@@ -160,6 +163,7 @@ export class SyncQueue {
       this.inflightId = op.id;
       this.onEvent({ type: "start", op });
       try {
+        if (studyOff && op.kind === "review") throw studyOff;
         const handler = this.handlers[op.kind] as (op: Op) => Promise<OpResult | void>;
         const result = await handler(op);
         await this.locked(async () => {
@@ -187,7 +191,9 @@ export class SyncQueue {
         const network = isNetworkError(error);
         await this.locked(async () => {
           const current = (await this.kv.get<Op>("outbox", op.id)) ?? op;
-          await this.kv.put("outbox", op.id, markFailed(current, error, this.now(), this.random));
+          const failed = markFailed(current, error, this.now(), this.random);
+          if (isParked(failed)) studyOff = error;
+          await this.kv.put("outbox", op.id, failed);
         });
         this.inflightId = null;
         this.onEvent({ type: "fail", op, error, network });
