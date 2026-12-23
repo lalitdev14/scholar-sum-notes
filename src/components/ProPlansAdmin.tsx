@@ -51,8 +51,9 @@ export function ProPlansAdmin() {
     onError: (e: Error) => adminErrorToast(e, "Could not change the plan."),
   });
 
+  // Wide enough to read a name: what follows it moves to the next line instead.
   const who = (p: { name: string; email: string }) => (
-    <div className="min-w-0 flex-1">
+    <div className="min-w-32 flex-1">
       <p className="truncate text-sm font-medium">{p.name || p.email || "Student"}</p>
       {p.name && p.email && <p className="truncate text-xs text-muted-foreground">{p.email}</p>}
     </div>
@@ -135,27 +136,29 @@ export function ProPlansAdmin() {
                   <li key={r.id} className="flex flex-wrap items-center gap-2 p-3">
                     {who(r)}
                     {planBadge(r.plan)}
-                    <span className="hidden text-xs text-muted-foreground sm:inline">
-                      {new Date(r.createdAt).toLocaleDateString()}
-                    </span>
-                    <Button
-                      size="sm"
-                      onClick={() => decide.mutate({ id: r.id, approve: true, plan: r.plan })}
-                      disabled={decide.isPending}
-                      aria-label={`Approve ${PLANS[r.plan].name} for ${r.name || r.email}`}
-                    >
-                      <Check className="mr-1 h-4 w-4" /> Approve
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-8 w-8"
-                      onClick={() => decide.mutate({ id: r.id, approve: false, plan: r.plan })}
-                      disabled={decide.isPending}
-                      aria-label={`Decline ${PLANS[r.plan].name} for ${r.name || r.email}`}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <span className="hidden text-xs text-muted-foreground sm:inline">
+                        {new Date(r.createdAt).toLocaleDateString()}
+                      </span>
+                      <Button
+                        size="sm"
+                        onClick={() => decide.mutate({ id: r.id, approve: true, plan: r.plan })}
+                        disabled={decide.isPending}
+                        aria-label={`Approve ${PLANS[r.plan].name} for ${r.name || r.email}`}
+                      >
+                        <Check className="mr-1 h-4 w-4" /> Approve
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8"
+                        onClick={() => decide.mutate({ id: r.id, approve: false, plan: r.plan })}
+                        disabled={decide.isPending}
+                        aria-label={`Decline ${PLANS[r.plan].name} for ${r.name || r.email}`}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -200,7 +203,7 @@ export function ProPlansAdmin() {
               {data.trials.shown.length > 0 && (
                 <ul className="mt-2 divide-y divide-border rounded-lg border">
                   {data.trials.shown.map((t) => (
-                    <li key={t.userId} className="flex items-center gap-2 p-3">
+                    <li key={t.userId} className="flex flex-wrap items-center gap-2 p-3">
                       {who(t)}
                       <span className="shrink-0 text-xs text-muted-foreground">
                         Ends {new Date(t.endsAt).toLocaleDateString()}
