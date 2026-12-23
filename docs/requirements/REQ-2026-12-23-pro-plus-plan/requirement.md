@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-23-pro-plus-plan            |
-| Status       | In build |
+| Status       | PR raised |
 | Requested by | Product owner     |
 | Created      | 2026-12-23          |
 | Branch       | `claude/pro-plus-plan` |
@@ -128,3 +128,5 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-23T22:10:37Z | Developer | Build started | Read the requirement, the plan SQL and what origin/main reads and writes |
 | 2026-12-23T22:25:09Z | Developer | Build finished | SQL file, app, admin, DEPLOYMENT.md and plan sheet for AC-1 to AC-13 |
 | 2026-12-23T22:25:09Z | Developer | Developer checks | Typecheck and build pass, lint 0 errors, 863 unit tests, 171 SQL checks, 256 browser checks incl. the live code after the SQL; made-up data only |
+| 2026-12-23T22:29:15Z | Main session | Reviewed and rechecked | Read the SQL and server code; reran 172 SQL, 81 Pro Plus, 11 live-build, 106 Study and 61 trial checks: 0 failures. Plan sheet statuses updated after release 144 |
+| 2026-12-23T22:29:15Z | Product owner | Steps 3-5 waived | Standing instruction: develop it and raise the PR |
