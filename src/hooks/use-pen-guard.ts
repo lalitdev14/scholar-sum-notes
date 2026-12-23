@@ -1,0 +1,71 @@
+import { useEffect, useRef, useState, type RefObject } from "react";
+
+/** A contact wider or taller than this is a palm, not a fingertip (as on the page itself). */
+const PALM_SIZE = 32;
+/** How long the pen must be up before the toolbar comes back and touches count again. */
+const PEN_REST_MS = 600;
+
+/**
+ * Keeps the writing hand off a floating toolbar. `drawing` is true from the moment a pen touches
+ * the page until it has been up for a moment. The two handlers go on the toolbar and swallow
+ * touches from a palm: big contacts, and anything that touches while the pen is in use.
+ * It only watches; drawing and palm rejection on the page itself are the notebook's own.
+ */
+export function usePenGuard(root: RefObject<HTMLElement | null>, on: boolean) {
+  const [drawing, setDrawing] = useState(false);
+  const pen = useRef({ down: false, at: -Infinity });
+  const touch = useRef({ palm: false, at: 0 });
+
+  useEffect(() => {
+    if (!on) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== "pen") return;
+      pen.current.at = performance.now();
+      if (!(e.target instanceof HTMLCanvasElement) || !root.current?.contains(e.target)) return;
+      clearTimeout(timer);
+      pen.current.down = true;
+      setDrawing(true);
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerType !== "pen" || !pen.current.down) return;
+      pen.current = { down: false, at: performance.now() };
+      clearTimeout(timer);
+      timer = setTimeout(() => setDrawing(false), PEN_REST_MS);
+    };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    return () => {
+      clearTimeout(timer);
+      pen.current = { down: false, at: -Infinity };
+      setDrawing(false);
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+    };
+  }, [on, root]);
+
+  const inUse = () => pen.current.down || performance.now() - pen.current.at < PEN_REST_MS;
+  return {
+    drawing,
+    guard: {
+      onPointerDownCapture: (e: React.PointerEvent) => {
+        const palm =
+          e.pointerType === "touch" &&
+          (e.width > PALM_SIZE || e.height > PALM_SIZE || (on && inUse()));
+        touch.current = { palm, at: e.pointerType === "touch" ? performance.now() : Infinity };
+        if (!palm) return;
+        e.preventDefault();
+        e.stopPropagation();
+      },
+      onClickCapture: (e: React.MouseEvent) => {
+        // Also a hand that rested on the toolbar before the pen came down.
+        const { palm, at } = touch.current;
+        if (e.detail === 0 || !(palm || (on && pen.current.at > at))) return;
+        e.preventDefault();
+        e.stopPropagation();
+      },
+    },
+  };
+}

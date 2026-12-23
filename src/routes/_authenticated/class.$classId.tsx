@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { NewsBanner } from "@/components/NewsBanner";
 import { ClassHeader } from "@/components/class/ClassHeader";
 import { ClassBadge, DeckPicker, sharedByText } from "@/components/class/DeckPicker";
+import { FullScreenNotes } from "@/components/class/FullScreenNotes";
 import { NotesOptionsMenu } from "@/components/class/NotesOptionsMenu";
 import { SaveButton } from "@/components/class/SaveButton";
 import { AddSlidesMenu, SlideOptionsMenu } from "@/components/class/SlideMenus";
@@ -59,6 +60,7 @@ import { deleteMySharedSlide, listSharedSlides } from "@/lib/shared-slides.funct
 import { slideStorageFiles } from "@/lib/slide-copy-path";
 import { AdjustableClassWorkspace } from "@/components/AdjustableClassWorkspace";
 import { useUploadProgress } from "@/components/UploadProgress";
+import { useFullScreen } from "@/hooks/use-full-screen";
 import { useTabIndicator } from "@/hooks/use-tab-indicator";
 import { classQueryOptions, myNoteQueryOptions, preloadClass } from "@/lib/class-queries";
 import { toast } from "sonner";
@@ -87,6 +89,7 @@ import { parseClassTab, type ClassTab } from "@/lib/class-tab";
 import { useOpenClassTab } from "@/hooks/useOpenClassTab";
 import { ALL_SAVED, NOTHING_TO_SAVE, planSave, type NotesTab } from "@/lib/save-plan";
 import {
+  Expand,
   ArrowLeft,
   Download,
   Eye,
@@ -208,6 +211,10 @@ function ClassPage() {
   const [removingSlideId, setRemovingSlideId] = useState<string | null>(null);
   const [selectedSlideId, setSelectedSlideId] = useState<string | null>(null);
   const slidesInputRef = useRef<HTMLInputElement>(null);
+  const notesPanelRef = useRef<HTMLElement>(null);
+  const fullScreen = useFullScreen(notesPanelRef);
+  const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
+  const [penUsed, setPenUsed] = useState(false);
   const [slideViewer, setSlideViewer] = useState<SlideViewerInfo | null>(null);
   const slideUpload = useUploadProgress();
   // Sliding highlights for the workspace's own tab bars.
@@ -1371,6 +1378,51 @@ function ClassPage() {
           })}
     />
   );
+  /** The same decks beside full-screen notes. */
+  const slidesBesideNotes = activeSlides ? (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      {decks && decks.length > 1 && (
+        <div
+          ref={notebookDeckTabs.listRef}
+          className="relative flex shrink-0 gap-1 overflow-x-auto rounded-lg bg-muted p-1 [scrollbar-width:none]"
+          role="tablist"
+          aria-label="Slide decks"
+        >
+          <span
+            ref={notebookDeckTabs.indicatorRef}
+            className="motion-tab-indicator rounded-md bg-background shadow-sm"
+            aria-hidden="true"
+          />
+          {decks.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={item.id === activeSlides.id}
+              onClick={() => setSelectedSlideId(item.id)}
+              className={cn(
+                "max-w-[12rem] shrink-0 truncate rounded-md px-2.5 py-1 text-xs font-medium max-sm:min-h-10 max-sm:text-sm",
+                item.id === activeSlides.id
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {item.title || item.file_name}
+              {item.shared && <ClassBadge />}
+            </button>
+          ))}
+        </div>
+      )}
+      <LectureSlideViewer
+        key={`fullscreen-${activeSlides.id}`}
+        slideId={activeSlides.id}
+        filePath={activeSlides.file_path}
+        fileName={activeSlides.file_name}
+        contentType={activeSlides.content_type}
+        shared={Boolean(activeShared)}
+      />
+    </div>
+  ) : null;
   /** The typed notes couldn't be saved or sent (they're kept, and it is tried again by itself). */
   const sendFailed = itemSyncState(offlineState, noteKey(classId)) === "error";
   const saveFailed = typedNotes.status === "failed" || sendFailed;
@@ -1429,9 +1481,17 @@ function ClassPage() {
 
         <div className="mt-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
           <AdjustableClassWorkspace>
-            <section
-              className="surface-paper flex min-w-0 flex-col overflow-hidden rounded-xl lg:h-full"
-              data-tour="notes"
+            <FullScreenNotes
+              rootRef={notesPanelRef}
+              on={fullScreen.on}
+              mode={notesTab === "write" ? "write" : "type"}
+              onMode={setNotesTab}
+              onExit={fullScreen.exit}
+              status={<NoteSaveStatus classId={classId} notes={typedNotes} />}
+              recording={isRecording}
+              slides={slidesBesideNotes}
+              slotRef={setToolbarSlot}
+              onPenUsed={setPenUsed}
             >
               <h2 className="sr-only">Your notes</h2>
               <Tabs
@@ -1440,7 +1500,12 @@ function ClassPage() {
                 className="flex min-h-0 flex-1 flex-col"
               >
                 {/* One row: how to take notes, whether they're saved, and everything else. */}
-                <div className="@container shrink-0 border-b border-border">
+                <div
+                  className={cn(
+                    "@container shrink-0 border-b border-border",
+                    fullScreen.on && "hidden",
+                  )}
+                >
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1.5 sm:pl-3">
                     <TabsList className="shrink-0">
                       <TabsTrigger value="type" className="max-sm:px-2.5" data-tour="tab-type">
@@ -1491,6 +1556,22 @@ function ClassPage() {
                           />
                         )
                       )}
+                      {notesTab === "type" && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 shrink-0 gap-1.5 px-2 text-muted-foreground max-lg:h-10 max-sm:min-w-10"
+                          // The cursor stays in the text.
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={fullScreen.enter}
+                          aria-label="Full screen"
+                          title="Type in full screen"
+                          data-testid="type-fullscreen"
+                        >
+                          <Expand />
+                          <span className="@max-[34rem]:hidden">Full screen</span>
+                        </Button>
+                      )}
                       <NotesOptionsMenu
                         history={{
                           noteId,
@@ -1521,7 +1602,12 @@ function ClassPage() {
                     </div>
                   </div>
                 </div>
-                <TabsContent value="type" className="mt-0 flex min-h-0 flex-1 flex-col">
+                {/* Kept mounted (like the others) so undo and the cursor survive switching tabs. */}
+                <TabsContent
+                  value="type"
+                  forceMount
+                  className="mt-0 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
+                >
                   <NoteEditor
                     // A new editor per class: undo must never bring back another class's text.
                     key={classId}
@@ -1529,6 +1615,8 @@ function ClassPage() {
                     value={content}
                     onChange={typedNotes.saver.edit}
                     fill
+                    fullScreen={fullScreen.on}
+                    toolbarSlot={notesTab === "type" ? toolbarSlot : null}
                     placeholder="Start writing what the professor is covering…"
                   />
                 </TabsContent>
@@ -1536,9 +1624,14 @@ function ClassPage() {
                 <TabsContent
                   value="write"
                   forceMount
-                  className="mt-0 min-h-0 flex-1 p-3 data-[state=inactive]:hidden sm:p-4 lg:overflow-y-auto"
+                  className={cn(
+                    "mt-0 min-h-0 flex-1 data-[state=inactive]:hidden",
+                    fullScreen.on
+                      ? "flex flex-col data-[state=active]:flex"
+                      : "p-3 sm:p-4 lg:overflow-y-auto",
+                  )}
                 >
-                  <div>
+                  <div className={fullScreen.on ? "flex min-h-0 flex-1 flex-col" : undefined}>
                     <HandwritingNotebook
                       ref={notebookRef}
                       onHasContentChange={setNotebookHasInk}
@@ -1550,56 +1643,14 @@ function ClassPage() {
                       onSave={handleSavePage}
                       onRenameNotebook={(id, t) => void renameNotebook(id, t)}
                       defaultTitle={`${klass?.code ? `${klass.code} ` : ""}notebook · ${new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
-                      slidesPanel={
-                        activeSlides ? (
-                          <div className="flex min-h-0 flex-1 flex-col gap-2">
-                            {decks && decks.length > 1 && (
-                              <div
-                                ref={notebookDeckTabs.listRef}
-                                className="relative flex shrink-0 gap-1 overflow-x-auto rounded-lg bg-muted p-1 [scrollbar-width:none]"
-                                role="tablist"
-                                aria-label="Slide decks"
-                              >
-                                <span
-                                  ref={notebookDeckTabs.indicatorRef}
-                                  className="motion-tab-indicator rounded-md bg-background shadow-sm"
-                                  aria-hidden="true"
-                                />
-                                {decks.map((item) => (
-                                  <button
-                                    key={item.id}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={item.id === activeSlides.id}
-                                    onClick={() => setSelectedSlideId(item.id)}
-                                    className={cn(
-                                      "max-w-[12rem] shrink-0 truncate rounded-md px-2.5 py-1 text-xs font-medium max-sm:min-h-10 max-sm:text-sm",
-                                      item.id === activeSlides.id
-                                        ? "bg-background text-foreground shadow-sm"
-                                        : "text-muted-foreground hover:text-foreground",
-                                    )}
-                                  >
-                                    {item.title || item.file_name}
-                                    {item.shared && <ClassBadge />}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                            <LectureSlideViewer
-                              key={`fullscreen-${activeSlides.id}`}
-                              slideId={activeSlides.id}
-                              filePath={activeSlides.file_path}
-                              fileName={activeSlides.file_name}
-                              contentType={activeSlides.content_type}
-                              shared={Boolean(activeShared)}
-                            />
-                          </div>
-                        ) : undefined
-                      }
+                      fullscreen={fullScreen.on}
+                      onEnterFullscreen={fullScreen.enter}
+                      toolbarSlot={notesTab === "write" ? toolbarSlot : null}
+                      hideZoom={penUsed}
                     />
                   </div>
 
-                  <div className="mt-6">
+                  <div className={cn("mt-6", fullScreen.on && "hidden")}>
                     <p className="text-xs uppercase tracking-widest text-muted-foreground">
                       Saved notebooks
                     </p>
@@ -1814,7 +1865,7 @@ function ClassPage() {
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
-            </section>
+            </FullScreenNotes>
 
             <section
               className="surface-paper flex min-w-0 flex-col overflow-hidden rounded-xl lg:h-full"

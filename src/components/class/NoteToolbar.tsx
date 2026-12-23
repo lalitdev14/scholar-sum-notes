@@ -1,4 +1,5 @@
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useEditorState, type Editor } from "@tiptap/react";
 import {
   AlignCenter,
@@ -17,6 +18,7 @@ import {
   ListChecks,
   ListOrdered,
   Minus,
+  MoreHorizontal,
   Quote,
   Redo2,
   RemoveFormatting,
@@ -27,6 +29,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Line, useToolbarMenuSide } from "@/components/class/FloatingToolbar";
 import { cn } from "@/lib/utils";
 
 const TEXT_COLORS = [
@@ -242,6 +245,15 @@ function useNoteTools(editor: Editor) {
         <option value="h3">Heading 3</option>
       </select>
     ),
+    // The same as a small menu: a tablet's own list would close the on-screen keyboard.
+    styleMenu: () => (
+      <StyleMenu
+        block={s.block}
+        onPick={(level) =>
+          level === 0 ? chain().setParagraph().run() : chain().setHeading({ level }).run()
+        }
+      />
+    ),
     size: () => (
       <select
         aria-label="Font size"
@@ -434,6 +446,121 @@ export function InlineNoteToolbar({ editor }: { editor: Editor }) {
   );
 }
 
+const STYLES = [
+  [0, "Normal text", "text-sm"],
+  [1, "Heading 1", "text-xl font-semibold"],
+  [2, "Heading 2", "text-lg font-semibold"],
+  [3, "Heading 3", "text-base font-semibold"],
+] as const;
+
+function StyleMenu({ block, onPick }: { block: string; onPick: (level: 0 | 1 | 2 | 3) => void }) {
+  const side = useToolbarMenuSide();
+  const [open, setOpen] = useState(false);
+  const now = STYLES.find(([level]) => (level === 0 ? "p" : `h${level}`) === block) ?? STYLES[0];
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          data-tool
+          title={`Text style: ${now[1]}`}
+          aria-label={`Text style: ${now[1]}`}
+          onMouseDown={(e) => e.preventDefault()}
+          className={cn(TOOL, "w-auto gap-0.5 px-1.5 text-sm font-medium")}
+        >
+          Aa
+          <ChevronDown className="!size-3 text-muted-foreground" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent side={side} className="w-48 p-1" {...keepFocusInText}>
+        {STYLES.map(([level, name, look]) => (
+          <button
+            key={level}
+            type="button"
+            aria-pressed={level === now[0]}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              onPick(level);
+              setOpen(false);
+            }}
+            className={cn(
+              "flex min-h-11 w-full items-center rounded-md px-3 text-left hover:bg-muted",
+              look,
+              level === now[0] && "bg-primary/10 text-primary",
+            )}
+          >
+            {name}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/**
+ * Opened with a pointer, a small panel leaves the caret (and a tablet's keyboard) alone. Opened
+ * with the keyboard it takes the focus as usual, so its buttons can be reached.
+ */
+const keepFocusInText = {
+  onOpenAutoFocus: (e: Event) => {
+    if (document.activeElement?.closest(".ProseMirror")) e.preventDefault();
+  },
+};
+
+/** Full screen: the same tools in the floating toolbar, the rarer ones under "More formatting". */
+export function FloatingNoteTools({ editor, slot }: { editor: Editor; slot: HTMLElement }) {
+  const tools = useNoteTools(editor);
+  const side = useToolbarMenuSide();
+  const main: readonly Group[] = [
+    UNDO,
+    ["styleMenu"],
+    ["bold", "italic", "underline", "highlight"],
+    LISTS,
+  ];
+  return createPortal(
+    <>
+      {main.map((group, i) => (
+        <div key={group[0]} data-group className="flex shrink-0 items-center gap-0.5">
+          {i > 0 && <Line />}
+          {group.map((id) => (
+            <Fragment key={id}>{tools[id]()}</Fragment>
+          ))}
+        </div>
+      ))}
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            data-tool
+            title="More formatting"
+            aria-label="More formatting"
+            onMouseDown={(e) => e.preventDefault()}
+            className={TOOL}
+            data-testid="more-formatting"
+          >
+            <MoreHorizontal />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          side={side}
+          className="w-auto max-w-[calc(100vw-1rem)] space-y-1 p-2 pointer-coarse:[&_button]:h-11 pointer-coarse:[&_button]:min-w-11"
+          aria-label="More formatting"
+          {...keepFocusInText}
+        >
+          {REST.map((group) => (
+            <div key={group[0]} className="flex items-center gap-0.5">
+              {group.map((id) => (
+                <Fragment key={id}>{tools[id]()}</Fragment>
+              ))}
+            </div>
+          ))}
+        </PopoverContent>
+      </Popover>
+    </>,
+    slot,
+  );
+}
+
 function Tool({
   label,
   active,
@@ -450,6 +577,7 @@ function Tool({
   return (
     <button
       type="button"
+      data-tool
       title={label}
       aria-label={label}
       aria-pressed={active}

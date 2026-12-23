@@ -12,7 +12,7 @@ import Highlight from "@tiptap/extension-highlight";
 import TextAlign from "@tiptap/extension-text-align";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { CharacterCount, Placeholder } from "@tiptap/extensions";
-import { InlineNoteToolbar } from "@/components/class/NoteToolbar";
+import { FloatingNoteTools, InlineNoteToolbar } from "@/components/class/NoteToolbar";
 import { cn } from "@/lib/utils";
 import { changeTo } from "@/lib/editor-sync";
 import { toEditorHtml } from "@/lib/note-format";
@@ -123,9 +123,21 @@ type Props = {
   placeholder?: string;
   /** On desktop, grow to fill the parent's remaining height instead of a fixed height. */
   fill?: boolean;
+  /** Full screen: larger text in a comfortable line length, tools in the floating toolbar. */
+  fullScreen?: boolean;
+  /** Full screen: the box in the floating toolbar for the formatting tools. */
+  toolbarSlot?: HTMLElement | null;
 };
 
-export function NoteEditor({ value, onChange, placeholder, fill, ref }: Props) {
+export function NoteEditor({
+  value,
+  onChange,
+  placeholder,
+  fill,
+  fullScreen,
+  toolbarSlot,
+  ref,
+}: Props) {
   // The text last put in from outside, and how the editor writes that same text.
   const loaded = useRef({ value, html: "" });
   const editor = useEditor({
@@ -189,17 +201,23 @@ export function NoteEditor({ value, onChange, placeholder, fill, ref }: Props) {
       className={cn(
         "flex h-[clamp(420px,62vh,760px)] flex-col overflow-hidden bg-background",
         fill && "lg:h-auto lg:min-h-0 lg:flex-1",
+        fullScreen && "h-auto min-h-0 flex-1",
       )}
     >
       <div className="shrink-0">
-        {editor ? (
+        {fullScreen ? (
+          editor && toolbarSlot && <FloatingNoteTools editor={editor} slot={toolbarSlot} />
+        ) : editor ? (
           <InlineNoteToolbar editor={editor} />
         ) : (
           <div className="h-11 border-b border-border max-sm:h-12 pointer-coarse:h-12" />
         )}
       </div>
       <div
-        className="min-h-0 flex-1 cursor-text overflow-y-auto overscroll-contain [overflow-anchor:none]"
+        className={cn(
+          "min-h-0 flex-1 cursor-text overflow-y-auto overscroll-contain [overflow-anchor:none]",
+          fullScreen && "note-full-screen",
+        )}
         data-testid="note-scroll"
         onMouseDown={(e) => {
           // Clicking the empty area below the text puts the caret at the end.
@@ -211,7 +229,7 @@ export function NoteEditor({ value, onChange, placeholder, fill, ref }: Props) {
       >
         <EditorContent editor={editor} />
       </div>
-      {editor && (
+      {editor && !fullScreen && (
         <div className="shrink-0">
           <WordCount editor={editor} />
         </div>
