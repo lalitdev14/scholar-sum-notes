@@ -47,6 +47,7 @@ import { refineTranscript, type RefineProgress } from "@/lib/refine-transcript";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AUDIO_BUCKET, audioPath, listAudioIds } from "@/lib/lecture-audio";
 import { PRO_REQUIRED, freeSummariesLeft, usePlan } from "@/lib/plan";
+import { FREE_SUMMARIES_PER_WEEK } from "@/lib/plan-usage";
 import { LAST_CLASS_KEY } from "@/lib/last-class";
 import type {
   NotebookHandle,
@@ -1460,7 +1461,7 @@ function ClassPage() {
           klass={klass}
           summarizing={summarizing}
           summariesLeft={summariesLeft}
-          freeSummaries={myPlan?.freeSummariesPerWeek ?? 3}
+          freeSummaries={myPlan?.freeSummariesPerWeek ?? FREE_SUMMARIES_PER_WEEK}
           offline={offline}
           onSummarize={handleSummarize}
         />

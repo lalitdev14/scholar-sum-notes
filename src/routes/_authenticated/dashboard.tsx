@@ -56,9 +56,10 @@ import {
 import { NeedsInternet } from "@/components/OfflineStatus";
 import { AskTutorButton } from "@/components/tutor/AskTutorButton";
 import { useOnline } from "@/lib/offline/engine";
+import { TrialNote } from "@/components/TrialNote";
 import { useStudyAccess } from "@/hooks/useStudyAccess";
 import { useStudyCards, useToday } from "@/hooks/useStudyCards";
-import { isMissingTableError } from "@/lib/tutor-settings";
+import { isMissingTableError } from "@/lib/missing-migration";
 import { isDue } from "@/lib/study-schedule";
 import { STUDY_CARDS_KEY } from "@/lib/study-cards";
 import { cn, friendlyError } from "@/lib/utils";
@@ -208,7 +209,7 @@ function Dashboard() {
           .delete()
           .eq("class_id", classId)
           .eq("user_id", userId);
-        if (cardsError && !isMissingTableError(cardsError)) throw cardsError;
+        if (cardsError && !isMissingTableError(cardsError, "study_cards")) throw cardsError;
         void queryClient.invalidateQueries({ queryKey: STUDY_CARDS_KEY });
         const { error: notesError } = await supabase
           .from("notes")
@@ -300,6 +301,7 @@ function Dashboard() {
       <AuthenticatedHeader />
 
       <main className="mx-auto w-full max-w-[100rem] flex-1 px-4 pb-20 pt-12 sm:px-6 sm:pt-16 lg:px-10 xl:px-16">
+        <TrialNote />
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <div className="min-w-0 max-w-3xl">
             <h1

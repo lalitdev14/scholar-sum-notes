@@ -1,42 +1,28 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getPlanLimits } from "@/lib/plan-limits.functions";
+import { FREE_SUMMARIES_PER_WEEK, planFromUsage, planNow, type MyPlan } from "@/lib/plan-usage";
 
-/** What each plan includes. Shown on the Plans page and in the upgrade prompt. */
 export const PLANS = {
-  free: {
-    name: "Free",
-    price: "$0",
-    period: "forever",
-    features: [
-      "Typed and handwritten notes for every class",
-      "Lecture slides, bookmarks and notebooks",
-      "Handwriting, slide and audio AI tools",
-      "3 AI note summaries a week",
-    ],
-  },
-  pro: {
-    name: "Pro",
-    price: "$4.99",
-    period: "per month",
-    features: [
-      "Everything in Free",
-      "Unlimited AI note summaries (up to 20 a day)",
-      "Support the students building LectureLoop",
-    ],
-  },
+  free: { name: "Free", price: "$0", period: "forever" },
+  pro: { name: "Pro", price: "$4.99", period: "per month" },
 } as const;
 
-export { FREE_SUMMARIES_PER_WEEK } from "@/lib/plan-usage";
-import { FREE_SUMMARIES_PER_WEEK } from "@/lib/plan-usage";
-
 export { PRO_REQUIRED } from "@/lib/plan-constants";
+export { trialDaysLeft, trialLabel, type MyPlan } from "@/lib/plan-usage";
 
-export { weekStartUtc, planFromUsage, type MyPlan } from "@/lib/plan-usage";
-import { planFromUsage, type MyPlan } from "@/lib/plan-usage";
+/** The limits of each plan as set in Admin, for the feature lists. */
+export function usePlanLimits() {
+  return useQuery({
+    queryKey: ["plan-limits"],
+    staleTime: 60_000,
+    queryFn: () => getPlanLimits(),
+  });
+}
 
 /** The signed-in student's plan and how many free summaries are left this week. */
 export function usePlan(enabled = true) {
-  return useQuery({
+  const query = useQuery({
     queryKey: ["my-plan"],
     enabled,
     staleTime: 30_000,
@@ -50,12 +36,14 @@ export function usePlan(enabled = true) {
           freeSummariesPerWeek: Number(d["free_summaries_per_week"] ?? FREE_SUMMARIES_PER_WEEK),
           proRequested: Boolean(d["pro_requested"]),
           canRequestPro: true,
+          trialEndsAt: typeof d["trial_ends_at"] === "string" ? d["trial_ends_at"] : null,
         };
       }
       const { data: userData } = await supabase.auth.getUser();
       return userData.user ? planFromUsage(supabase, userData.user.id) : null;
     },
   });
+  return { ...query, data: planNow(query.data) };
 }
 
 /** Free summaries left this week, or null on Pro. */

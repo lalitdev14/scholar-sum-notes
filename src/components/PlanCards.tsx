@@ -1,21 +1,26 @@
 import { Check, Crown } from "lucide-react";
-import { PLANS } from "@/lib/plan";
+import { PLANS, usePlanLimits } from "@/lib/plan";
+import { planFeatures } from "@/lib/plan-limits";
 import { cn } from "@/lib/utils";
 
 /** Side-by-side Free and Pro cards. `action` renders the button under the Pro card. */
 export function PlanCards({
   current,
+  onTrial = false,
   action,
   freeAction,
   compact = false,
 }: {
   current?: "free" | "pro" | undefined;
+  /** Pro comes from the new-account trial. */
+  onTrial?: boolean;
   /** Button under the Pro card. */
   action?: React.ReactNode;
   /** Button under the Free card. */
   freeAction?: React.ReactNode;
   compact?: boolean;
 }) {
+  const features = planFeatures(usePlanLimits().data);
   return (
     <div className="grid gap-4 sm:grid-cols-2" data-testid="plan-cards">
       {(["free", "pro"] as const).map((key) => {
@@ -32,7 +37,7 @@ export function PlanCards({
           >
             {current === key && (
               <span className="absolute right-3 top-3 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                Your plan
+                {pro && onTrial ? "Your trial" : "Your plan"}
               </span>
             )}
             <p className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider">
@@ -44,7 +49,7 @@ export function PlanCards({
               <span className="text-sm text-muted-foreground">{plan.period}</span>
             </p>
             <ul className="mt-4 space-y-2 text-sm">
-              {plan.features.map((f) => (
+              {features[key].map((f) => (
                 <li key={f} className="flex gap-2">
                   <Check
                     className={cn(

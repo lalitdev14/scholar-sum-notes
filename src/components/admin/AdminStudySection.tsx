@@ -5,12 +5,9 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, PowerOff } from "lucide-react";
 import { getStudySettings, updateStudySettings } from "@/lib/admin.functions";
-import {
-  DEFAULT_STUDY_SETTINGS,
-  STUDY_BOUNDS,
-  STUDY_MIGRATION_FILE,
-  STUDY_MIGRATION_NOTICE,
-} from "@/lib/study-settings";
+import { DEFAULT_STUDY_SETTINGS, STUDY_BOUNDS, STUDY_MIGRATION_NOTICE } from "@/lib/study-settings";
+import { STUDY_MIGRATION_FILE, TRIAL_MIGRATION_FILE } from "@/lib/missing-migration";
+import { FREE_SUMMARIES_PER_WEEK } from "@/lib/plan-usage";
 import { STUDY_ACCESS_KEY } from "@/lib/study-access";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -50,7 +47,7 @@ export function AdminStudySection() {
       {isPending && <p className="text-sm text-muted-foreground">Loading…</p>}
       {data && (
         <>
-          {!data.migrated && (
+          {data.missingFile && (
             <div
               role="status"
               className="flex items-start gap-2 rounded-xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 text-sm"
@@ -58,10 +55,19 @@ export function AdminStudySection() {
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <div>
-                <p className="font-semibold">{STUDY_MIGRATION_NOTICE}</p>
+                <p className="font-semibold">
+                  {data.missingFile === STUDY_MIGRATION_FILE
+                    ? STUDY_MIGRATION_NOTICE
+                    : data.missingFile === TRIAL_MIGRATION_FILE
+                      ? "Run the SQL file for the Free card limit."
+                      : "Study mode needs the plans SQL file."}
+                </p>
                 <p className="mt-1 text-muted-foreground">
-                  Paste <code className="break-all">{STUDY_MIGRATION_FILE}</code> into the Supabase
-                  SQL editor (see DEPLOYMENT.md). Until then study mode is off for everyone.
+                  Paste <code className="break-all">{data.missingFile}</code> into the Supabase SQL
+                  editor (see DEPLOYMENT.md).{" "}
+                  {data.missingFile === TRIAL_MIGRATION_FILE
+                    ? "Until then the Free number counts sets of cards and tests, as before, not cards."
+                    : "Until then study mode is off for everyone."}
                 </p>
               </div>
             </div>
@@ -157,6 +163,8 @@ function SettingsCard({ data }: { data: Data }) {
   const stepUp = useStepUp();
   const s = data.settings;
   const readOnly = !data.migrated || !data.canEdit;
+  // The Free number counts cards once its SQL file has run, and sets of cards and tests before.
+  const cards = data.missingFile === null;
   const [enabled, setEnabled] = useState(s.enabled);
   const [free, setFree] = useState(String(s.daily.free));
   const [pro, setPro] = useState(String(s.daily.pro));
@@ -215,28 +223,34 @@ function SettingsCard({ data }: { data: Data }) {
       </div>
 
       <p className="mt-6 max-w-3xl text-sm text-muted-foreground">
-        One generation is one set of cards or one practice test: one paid AI call. Reviewing cards
-        and writing them by hand use no AI and are never limited.
+        One generation is one set of cards or one practice test: one paid AI call.{" "}
+        {cards &&
+          "Free students have a number of cards instead, and practice tests are for Pro only. "}
+        Reviewing cards and writing them by hand use no AI and are never limited.
       </p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <NumberField
           id="daily-free"
-          label="Per student per day · Free"
-          hint="Free students also get 3 summaries a week."
+          label={cards ? "AI cards a day · Free" : "Per student per day · Free"}
+          hint={
+            cards
+              ? "0 means AI cards are Pro only."
+              : `Free students also get ${FREE_SUMMARIES_PER_WEEK} summaries a week.`
+          }
           value={free}
           onChange={setFree}
           fallback={DEFAULT_STUDY_SETTINGS.daily.free}
-          bounds={STUDY_BOUNDS.daily}
+          bounds={cards ? STUDY_BOUNDS.dailyFree : { ...STUDY_BOUNDS.dailyFree, min: 1 }}
           disabled={readOnly}
         />
         <NumberField
           id="daily-pro"
-          label="Per student per day · Pro"
+          label={cards ? "AI generations a day · Pro" : "Per student per day · Pro"}
           hint="Admins get 5 times this."
           value={pro}
           onChange={setPro}
           fallback={DEFAULT_STUDY_SETTINGS.daily.pro}
-          bounds={STUDY_BOUNDS.daily}
+          bounds={STUDY_BOUNDS.dailyPro}
           disabled={readOnly}
         />
         <div className="min-w-0">

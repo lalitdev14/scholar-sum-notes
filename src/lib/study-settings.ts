@@ -1,12 +1,13 @@
 /**
  * Study mode's off switch and limits (REQ-2026-12-23-study-mode…): the pure rules shared by the
  * admin page, the server, the student pages and the unit tests. The limits themselves are
- * enforced in the database (`study_charge`, `study_open`), whose bounds and defaults match these.
+ * enforced in the database (`study_reserve`, `study_open`), whose bounds and defaults match these.
  */
 import { z } from "zod";
+import { STUDY_MIGRATION_FILE } from "@/lib/missing-migration";
 import { clampSetting } from "@/lib/tutor-settings";
+import { utcDay } from "@/lib/tutor";
 
-export const STUDY_MIGRATION_FILE = "supabase/migrations/20261223120000_study_mode.sql";
 export const STUDY_MIGRATION_NOTICE = "Run the study mode SQL file first.";
 
 /** What the database answers to a rating while study mode is off (`record_study_review`). */
@@ -16,15 +17,18 @@ export const STUDY_RESTING =
   "Reviewing your cards still works.";
 
 export const STUDY_BOUNDS = {
-  daily: { min: 1, max: 100 },
+  /** Cards; 0 means AI cards are Pro only. */
+  dailyFree: { min: 0, max: 100 },
+  dailyPro: { min: 1, max: 100 },
   siteDaily: { min: 1, max: 10_000 },
 } as const;
 
-/** AI generations: one set of cards or one practice test each. */
 export type StudySettings = {
   /** On for students. Admins can always try study mode. */
   enabled: boolean;
+  /** Free: cards made with AI. Pro: AI generations (a set of cards or a practice test each). */
   daily: { free: number; pro: number };
+  /** AI generations of everyone together. */
   siteDaily: number;
   /** True only when "No limit" was chosen: an empty or bad number never removes the limit. */
   siteUnlimited: boolean;
@@ -52,8 +56,8 @@ export function normalizeStudySettings(input: z.infer<typeof StudySettingsInput>
   return {
     enabled: input.enabled,
     daily: {
-      free: clampSetting(input.daily.free, STUDY_BOUNDS.daily) ?? d.daily.free,
-      pro: clampSetting(input.daily.pro, STUDY_BOUNDS.daily) ?? d.daily.pro,
+      free: clampSetting(input.daily.free, STUDY_BOUNDS.dailyFree) ?? d.daily.free,
+      pro: clampSetting(input.daily.pro, STUDY_BOUNDS.dailyPro) ?? d.daily.pro,
     },
     siteDaily: clampSetting(input.siteDaily, STUDY_BOUNDS.siteDaily) ?? d.siteDaily,
     siteUnlimited: input.siteUnlimited,
@@ -93,22 +97,53 @@ export function studySettingsToRow(s: StudySettings): StudySettingsRow {
 
 /**
  * `on`: open to this student. `preview`: off for students, but this is an admin trying it.
- * `setup`: an admin, and the SQL file hasn't been run. `off`: not available.
+ * `setup`: an admin, and an SQL file hasn't been run. `off`: not available.
  */
 export type StudyState = "on" | "preview" | "setup" | "off";
-export type StudyAccess = { state: StudyState; dailyLimit: number };
+export type StudyAccess = {
+  state: StudyState;
+  dailyLimit: number;
+  /**
+   * What `dailyLimit` counts. `cards`: the Free plan, where practice tests are Pro only.
+   * `generations`: Pro and admins, and everyone until the Free card limit's SQL file has run.
+   */
+  unit: "cards" | "generations";
+  /** What is left of `dailyLimit` on `day` (UTC); null when the database doesn't say. */
+  left: number | null;
+  day: string | null;
+  /** With `setup`: the SQL file to run. */
+  missingFile?: string;
+};
+
+type AccessRow = Partial<
+  Record<"enabled" | "admin" | "daily_limit" | "unit" | "left" | "day", unknown>
+>;
 
 /** `row` is what `study_access()` returned, or null when the database has no study mode yet. */
 export function studyAccessFrom(
   envEnabled: boolean,
-  row: { enabled?: unknown; admin?: unknown; daily_limit?: unknown } | null,
+  row: AccessRow | null,
   isAdmin = row?.admin === true,
+  missingFile: string = STUDY_MIGRATION_FILE,
 ): StudyAccess {
-  const dailyLimit = Number(row?.daily_limit) || 0;
-  if (!envEnabled) return { state: "off", dailyLimit };
-  if (!row) return { state: isAdmin ? "setup" : "off", dailyLimit };
-  if (row.enabled === true) return { state: "on", dailyLimit };
-  return { state: isAdmin ? "preview" : "off", dailyLimit };
+  const limits = {
+    dailyLimit: Number(row?.daily_limit) || 0,
+    unit: row?.unit === "cards" ? ("cards" as const) : ("generations" as const),
+    left: typeof row?.left === "number" ? row.left : null,
+    day: typeof row?.day === "string" ? row.day : null,
+  };
+  if (!envEnabled) return { state: "off", ...limits };
+  if (!row)
+    return isAdmin ? { state: "setup", ...limits, missingFile } : { state: "off", ...limits };
+  if (row.enabled === true) return { state: "on", ...limits };
+  return { state: isAdmin ? "preview" : "off", ...limits };
+}
+
+/** Free plan: cards this student can still make with AI today. Null when cards aren't counted. */
+export function aiCardsLeft(access: StudyAccess | undefined, now = new Date()): number | null {
+  if (access?.unit !== "cards") return null;
+  // An answer from before midnight UTC: the count has started again.
+  return access.left === null || access.day !== utcDay(now) ? access.dailyLimit : access.left;
 }
 
 /**

@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { INK, SOFT_GREY, VIOLET, boldBlock, boldOutline, grotesk } from "@/lib/bold-theme";
 import { useStudyAccess } from "@/hooks/useStudyAccess";
 import type { useStudyCards } from "@/hooks/useStudyCards";
-import { STUDY_MIGRATION_FILE } from "@/lib/study-settings";
+import { STUDY_MIGRATION_FILE } from "@/lib/missing-migration";
 import { useOnline } from "@/lib/offline/engine";
 import { cn } from "@/lib/utils";
 
@@ -100,8 +100,9 @@ export function StudyGate({ children }: { children: ReactNode }) {
         )
       ) : access?.state === "setup" ? (
         <StudyMessage icon={Wrench} title="Study mode isn't set up yet" testId="study-setup">
-          Run <code className="text-sm break-all">{STUDY_MIGRATION_FILE}</code> in the Supabase SQL
-          editor. Only admins see this message.
+          Run{" "}
+          <code className="text-sm break-all">{access.missingFile ?? STUDY_MIGRATION_FILE}</code> in
+          the Supabase SQL editor. Only admins see this message.
         </StudyMessage>
       ) : (
         <StudyMessage title="Study mode isn't available yet" testId="study-unavailable">

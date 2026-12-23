@@ -441,14 +441,4 @@ export function auditDiff(
   return out;
 }
 
-/** True when a Supabase/PostgREST error means the settings tables don't exist yet. */
-export function isMissingTableError(error: { code?: string; message?: string } | null): boolean {
-  if (!error) return false;
-  return (
-    error.code === "42P01" ||
-    error.code === "PGRST205" ||
-    /does not exist|could not find the table|schema cache/i.test(error.message ?? "")
-  );
-}
-
 export const TUTOR_MIGRATION_NOTICE = "Run the tutor settings migration to edit these.";
