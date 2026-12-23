@@ -178,7 +178,7 @@ export function WelcomeHome() {
 
   return (
     <div className="flex-1 bg-home-page">
-      <main className="mx-auto w-full max-w-6xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14 lg:px-10">
+      <main className="mx-auto w-full max-w-[100rem] px-4 pb-20 pt-10 sm:px-6 sm:pt-14 lg:px-10 xl:px-16 min-[87.5rem]:max-w-6xl min-[87.5rem]:px-10">
         <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:gap-12">
           {/* Welcome note */}
           <section aria-labelledby="welcome-title" className="min-w-0">

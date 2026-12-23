@@ -130,13 +130,13 @@ function ProfilePage() {
   const { data, isPending, error } = useQuery({ queryKey: PROFILE_KEY, queryFn: loadProfile });
 
   return (
-    <div className="flex min-h-screen flex-col bg-home-page">
+    <div className="flex min-h-dvh flex-col bg-home-page">
       <AuthenticatedHeader />
       <main
         className="mx-auto w-full max-w-[100rem] flex-1 px-4 pb-20 pt-10 sm:px-6 sm:pt-14 lg:px-10 xl:px-16"
         data-testid="profile-page"
       >
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto min-[87.5rem]:max-w-4xl">
           {isPending ? (
             <ProfileSkeleton />
           ) : error || !data ? (

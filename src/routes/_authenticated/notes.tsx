@@ -216,7 +216,7 @@ function MyNotesPage() {
   const totals = library.reduce((n, s) => n + s.count, 0);
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-dvh flex-col bg-background">
       <AuthenticatedHeader />
       <main className="mx-auto w-full max-w-[100rem] flex-1 px-4 py-8 sm:px-6 lg:px-10 xl:px-16">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -227,7 +227,7 @@ function MyNotesPage() {
             </p>
           </div>
           <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 -translate-y-1/2 w-4 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -242,7 +242,7 @@ function MyNotesPage() {
           {/* Folder tree */}
           <nav
             aria-label="Notes folders"
-            className="surface-paper h-fit min-w-0 rounded-xl p-2 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto"
+            className="surface-paper h-fit min-w-0 rounded-xl p-2 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
           >
             <ul role="tree" aria-label="Subjects" data-testid="notes-tree">
               <TreeRow
@@ -1082,7 +1082,7 @@ function PdfStudio({ onBack }: { onBack: () => void }) {
       <div
         className={cn(
           "relative mt-4 overflow-hidden rounded-xl border border-border bg-white shadow-sm",
-          full ? "min-h-0 flex-1" : "h-[calc(100vh-14rem)] min-h-[34rem]",
+          full ? "min-h-0 flex-1" : "h-[calc(100dvh-14rem)] min-h-[34rem]",
         )}
       >
         {!loaded && (

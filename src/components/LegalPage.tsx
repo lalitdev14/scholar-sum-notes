@@ -28,7 +28,7 @@ export function LegalPage({
   }, []);
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-dvh flex-col bg-background">
       {signedIn ? (
         <AuthenticatedHeader />
       ) : (

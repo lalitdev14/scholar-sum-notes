@@ -15,9 +15,7 @@ function spokenText(state: ClassTimerState, clock: string, done: boolean): strin
     case "none":
       return `Time ${clock}. No class times saved.`;
     case "ended":
-      return done
-        ? `Time ${clock}. This class is done for you.`
-        : `Time ${clock}. No more classes this term.`;
+      return done ? `Time ${clock}.` : `Time ${clock}. No more classes this term.`;
     default:
       return `Time ${clock}. ${state.spoken}.`;
   }
@@ -32,13 +30,10 @@ function spokenText(state: ClassTimerState, clock: string, done: boolean): strin
 export function ClassTimer({
   classId,
   subject,
-  onSetTimes,
   className,
 }: {
   classId: string;
   subject: string;
-  /** Opens the section picker ("Set class times"). */
-  onSetTimes: () => void;
   className?: string;
 }) {
   const now = useNow();
@@ -92,14 +87,14 @@ export function ClassTimer({
   return (
     <div
       className={cn(
-        "inline-flex min-w-0 max-w-full flex-col gap-1.5 text-sm text-muted-foreground",
+        "inline-flex min-w-0 max-w-full flex-col items-center gap-1 text-sm text-muted-foreground",
         className,
       )}
       data-testid="class-timer"
       data-state={state.kind}
       data-urgent={urgent || undefined}
     >
-      <span className="flex min-w-0 flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+      <span className="flex min-w-0 flex-wrap items-center justify-center gap-x-2.5 gap-y-1 lg:flex-nowrap">
         <span
           aria-hidden="true"
           className="inline-flex shrink-0 items-center gap-1"
@@ -131,22 +126,17 @@ export function ClassTimer({
             </span>
           </span>
         )}
-        {state.kind === "ended" && (
-          <span aria-hidden="true" className="text-xs" data-testid="class-timer-label">
-            {completedOn ? "Class done for you" : "No more classes this term"}
-          </span>
-        )}
-        {state.kind === "none" && (
-          <button
-            type="button"
-            onClick={onSetTimes}
-            className="rounded-sm text-xs text-primary underline-offset-4 max-sm:-my-2.5 max-sm:inline-flex max-sm:min-h-10 max-sm:items-center max-sm:px-1 max-sm:text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            data-testid="class-timer-set-times"
-          >
-            Set class times
-          </button>
-        )}
       </span>
+      {/* "Class done" is said once, in the details under the class name. */}
+      {state.kind === "ended" && !completedOn && (
+        <span
+          aria-hidden="true"
+          className="text-[0.6875rem] leading-4"
+          data-testid="class-timer-label"
+        >
+          No more classes this term
+        </span>
+      )}
       {during && (
         <span
           role="progressbar"

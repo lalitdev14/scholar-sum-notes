@@ -16,7 +16,10 @@ export function SiteFooter() {
   const color = theme.name ? theme.primary : NYU_VIOLET;
 
   return (
-    <footer className="mt-auto text-white" style={{ backgroundColor: color }}>
+    <footer
+      className="mt-auto pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-white"
+      style={{ backgroundColor: color }}
+    >
       <div className="mx-auto flex max-w-[100rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs sm:px-6 lg:px-10 xl:px-16">
         <span className="opacity-80">
           © {new Date().getFullYear()} LectureLoop · Independent student project, not affiliated

@@ -66,10 +66,7 @@ export function AdminShell({ section, name, role, onSignOut, children }: AdminSh
   );
 
   return (
-    <div
-      className="flex min-h-screen flex-col bg-bold-page text-bold-ink"
-      data-testid="admin-shell"
-    >
+    <div className="flex min-h-dvh flex-col bg-bold-page text-bold-ink" data-testid="admin-shell">
       <AdminHeaderBar
         leading={
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>

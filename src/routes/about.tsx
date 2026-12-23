@@ -56,7 +56,7 @@ function AboutPage() {
   }, []);
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-dvh flex-col bg-background">
       {signedIn ? <AuthenticatedHeader /> : <MinimalHeader />}
 
       <main className="mx-auto w-full max-w-4xl px-4 sm:px-6 py-16 sm:py-24">

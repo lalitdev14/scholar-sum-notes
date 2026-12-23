@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 export function StudyPage({ children }: { children: ReactNode }) {
   const { open, access } = useStudyAccess();
   return (
-    <div className="flex min-h-screen flex-col" style={{ backgroundColor: SOFT_GREY, color: INK }}>
+    <div className="flex min-h-dvh flex-col" style={{ backgroundColor: SOFT_GREY, color: INK }}>
       <AuthenticatedHeader />
       <main className="mx-auto w-full max-w-[100rem] flex-1 px-4 pb-20 pt-8 sm:px-6 sm:pt-12 lg:px-10 xl:px-16">
         {open && access?.state === "preview" && (

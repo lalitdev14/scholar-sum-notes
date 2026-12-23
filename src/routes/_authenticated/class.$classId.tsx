@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ClassSectionButton } from "@/components/SectionPicker";
-import { ClassTimer } from "@/components/ClassTimer";
-import { ClassDoneControl } from "@/components/ClassDoneDialog";
-import { NewsBanner, NewsBannerShowButton } from "@/components/NewsBanner";
-import { useStudyAccess } from "@/hooks/useStudyAccess";
-import { AskTutorButton } from "@/components/tutor/AskTutorButton";
+import { NewsBanner } from "@/components/NewsBanner";
+import { ClassHeader } from "@/components/class/ClassHeader";
+import { ClassBadge, DeckPicker, sharedByText } from "@/components/class/DeckPicker";
+import { FullScreenNotes } from "@/components/class/FullScreenNotes";
+import { NotesOptionsMenu } from "@/components/class/NotesOptionsMenu";
+import { SaveButton } from "@/components/class/SaveButton";
+import { AddSlidesMenu, SlideOptionsMenu } from "@/components/class/SlideMenus";
+import type { SlideViewerInfo } from "@/components/LectureSlideViewer";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -32,7 +34,6 @@ import type { Recording, RecordingExportFormat } from "@/components/RecordingsLi
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { NoteEditor, noteContentExtensions } from "@/components/NoteEditor";
-import { NoteHistoryButton } from "@/components/NoteHistoryButton";
 import type { ExportFormat, ExportPart } from "@/lib/export-notes";
 import { renderNote } from "@/components/SummaryMarkdown";
 import {
@@ -59,17 +60,18 @@ import type {
 import { deleteMySharedSlide, listSharedSlides } from "@/lib/shared-slides.functions";
 import { slideStorageFiles } from "@/lib/slide-copy-path";
 import { AdjustableClassWorkspace } from "@/components/AdjustableClassWorkspace";
-import { UploadProgressIcon, useUploadProgress } from "@/components/UploadProgress";
+import { useUploadProgress } from "@/components/UploadProgress";
+import { useFullScreen } from "@/hooks/use-full-screen";
 import { useTabIndicator } from "@/hooks/use-tab-indicator";
-import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
 import { classQueryOptions, myNoteQueryOptions, preloadClass } from "@/lib/class-queries";
 import { toast } from "sonner";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
-import { NeedsInternet, SyncStateLabel } from "@/components/OfflineStatus";
+import { SyncStateLabel } from "@/components/OfflineStatus";
 import { NoteSaveStatus } from "@/components/NoteSaveStatus";
 import { useTypedNotes } from "@/hooks/use-typed-notes";
 import {
   forgetFile,
+  itemSyncState,
   noteKey,
   pendingNote,
   pendingSlides,
@@ -78,6 +80,7 @@ import {
   queueSummary,
   removeQueued,
   removeQueuedNote,
+  retrySync,
   slideKey,
   useOfflineState,
 } from "@/lib/offline/engine";
@@ -86,8 +89,8 @@ import { isOffline, readLocalSession } from "@/lib/offline/session";
 import { parseClassTab, type ClassTab } from "@/lib/class-tab";
 import { useOpenClassTab } from "@/hooks/useOpenClassTab";
 import { ALL_SAVED, NOTHING_TO_SAVE, planSave, type NotesTab } from "@/lib/save-plan";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
+  Expand,
   ArrowLeft,
   Download,
   Eye,
@@ -107,14 +110,6 @@ import {
   Trash2,
   User,
 } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { cn, friendlyError } from "@/lib/utils";
 import {
@@ -171,8 +166,6 @@ export const Route = createFileRoute("/_authenticated/class/$classId")({
 });
 
 function ClassPage() {
-  const study = useStudyAccess();
-  const viewTransitions = useViewTransitions();
   const { classId } = Route.useParams();
   // Remember the last class opened, for "Continue where you left off" on the home page.
   useEffect(() => {
@@ -219,10 +212,14 @@ function ClassPage() {
   const [removingSlideId, setRemovingSlideId] = useState<string | null>(null);
   const [selectedSlideId, setSelectedSlideId] = useState<string | null>(null);
   const slidesInputRef = useRef<HTMLInputElement>(null);
+  const notesPanelRef = useRef<HTMLElement>(null);
+  const fullScreen = useFullScreen(notesPanelRef);
+  const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
+  const [penUsed, setPenUsed] = useState(false);
+  const [slideViewer, setSlideViewer] = useState<SlideViewerInfo | null>(null);
   const slideUpload = useUploadProgress();
   // Sliding highlights for the workspace's own tab bars.
-  const viewTabs = useTabIndicator<HTMLHeadingElement>("underline");
-  const deckTabs = useTabIndicator<HTMLDivElement>("fill");
+  const viewTabs = useTabIndicator<HTMLDivElement>("fill");
   const notebookDeckTabs = useTabIndicator<HTMLDivElement>("fill");
 
   // Offline state: queued notes/slides and whether there is a connection.
@@ -1285,8 +1282,6 @@ function ClassPage() {
   const hasNotes = Boolean(noteToPlainText(content));
   /** The handwriting notebook has pages with ink (enables Export → Handwriting). */
   const [notebookHasInk, setNotebookHasInk] = useState(false);
-  const [sectionPickerOpen, setSectionPickerOpen] = useState(false);
-  const canExportHandwriting = notebookHasInk || savedNotebooks.length > 0;
 
   // What the top Save button would save right now on the open tab.
   const typedHasText = Boolean(noteToPlainText(content));
@@ -1301,7 +1296,6 @@ function ClassPage() {
     });
   }
   const savePlan = currentSavePlan();
-  const saveDisabled = saving || savePlan.disabled;
   // The summary is out of date when the notes were saved (or edited) after it was generated.
   const summaryStale = Boolean(
     mySummary &&
@@ -1344,10 +1338,100 @@ function ClassPage() {
     }
   }
 
+  const slideQueued = Boolean(activeSlides && queuedSlideIds.has(activeSlides.id));
+  /** Why an action on the open deck is off without internet. */
+  const needsInternet = offline ? "Needs internet" : undefined;
+  const slideOptions = activeSlides && (
+    <SlideOptionsMenu
+      viewer={slideViewer}
+      {...(activeShared
+        ? {
+            sharedBy: sharedByText(activeShared),
+            ...(activeShared.mine
+              ? {
+                  remove: {
+                    label: "Remove for the class",
+                    run: () =>
+                      setSharedToDelete({ id: activeShared.id, title: activeShared.title }),
+                    off: needsInternet,
+                    busy: removingSlideId === activeShared.id,
+                  },
+                }
+              : {
+                  report: {
+                    run: () => setReportTarget({ id: activeShared.id, title: activeShared.title }),
+                    off: needsInternet,
+                  },
+                }),
+          }
+        : {
+            rename: {
+              run: () => void handleSlideRename(),
+              off: needsInternet ?? (slideQueued ? "After it uploads" : undefined),
+            },
+            remove: {
+              label: "Delete slides",
+              run: () => void handleSlideRemove(),
+              // Slides still waiting on this device can go without internet.
+              off: slideQueued ? undefined : needsInternet,
+              busy: removingSlideId === activeSlides.id,
+            },
+          })}
+    />
+  );
+  /** The same decks beside full-screen notes. */
+  const slidesBesideNotes = activeSlides ? (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      {decks && decks.length > 1 && (
+        <div
+          ref={notebookDeckTabs.listRef}
+          className="relative flex shrink-0 gap-1 overflow-x-auto rounded-lg bg-muted p-1 [scrollbar-width:none]"
+          role="tablist"
+          aria-label="Slide decks"
+        >
+          <span
+            ref={notebookDeckTabs.indicatorRef}
+            className="motion-tab-indicator rounded-md bg-background shadow-sm"
+            aria-hidden="true"
+          />
+          {decks.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={item.id === activeSlides.id}
+              onClick={() => setSelectedSlideId(item.id)}
+              className={cn(
+                "max-w-[12rem] shrink-0 truncate rounded-md px-2.5 py-1 text-xs font-medium max-sm:min-h-10 max-sm:text-sm",
+                item.id === activeSlides.id
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {item.title || item.file_name}
+              {item.shared && <ClassBadge />}
+            </button>
+          ))}
+        </div>
+      )}
+      <LectureSlideViewer
+        key={`fullscreen-${activeSlides.id}`}
+        slideId={activeSlides.id}
+        filePath={activeSlides.file_path}
+        fileName={activeSlides.file_name}
+        contentType={activeSlides.content_type}
+        shared={Boolean(activeShared)}
+      />
+    </div>
+  ) : null;
+  /** The typed notes couldn't be saved or sent (they're kept, and it is tried again by itself). */
+  const sendFailed = itemSyncState(offlineState, noteKey(classId)) === "error";
+  const saveFailed = typedNotes.status === "failed" || sendFailed;
+
   // The class was removed (e.g. moved to Recently deleted by an admin) or never existed.
   if (classMissing) {
     return (
-      <div className="flex min-h-screen flex-col">
+      <div className="flex min-h-dvh flex-col">
         <AuthenticatedHeader />
         <main className="mx-auto flex w-full max-w-[100rem] flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center sm:px-6 lg:px-10 xl:px-16">
           <h1 className="text-2xl">This class isn't available</h1>
@@ -1366,387 +1450,174 @@ function ClassPage() {
   }
 
   return (
-    <div className="min-h-screen">
+    // From 1024 px the page is as tall as the window and the notes and slides fill what the
+    // headers leave (a very short window scrolls).
+    <div className="min-h-dvh lg:flex lg:h-dvh lg:min-h-0 lg:flex-col">
       <AuthenticatedHeader trailing={klass && <Badge variant="secondary">{klass.code}</Badge>} />
 
-      <main className="mx-auto max-w-[100rem] px-4 pt-4 pb-6 sm:px-6 lg:pb-4 lg:px-10 xl:px-16">
-        {/* Compact one-line class header so the editor and slides get the height. It shares
-            a View Transition name with the class card, so opening a class morphs the card. */}
-        {/* lg+: a 3-column grid (title | timer | actions). The side columns share the free
-            space equally so the timer sits on the header's centre line; the actions column never
-            shrinks below its button and the title column keeps 15rem, so on tight widths the timer
-            shifts off-centre (and wraps) instead of overlapping, and the title truncates. Narrower screens stack: title, timer (centred), actions. */}
-        <div
-          className="flex flex-col gap-y-2 lg:grid lg:grid-cols-[minmax(15rem,1fr)_auto_minmax(max-content,1fr)] lg:items-center lg:gap-x-4"
-          style={classTransitionStyle(classId)}
-          data-class-morph="header"
-          data-testid="class-header"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="h-8 shrink-0 gap-1.5 px-2.5 max-sm:min-w-10"
-              title="Back to dashboard"
-            >
-              <Link
-                to="/dashboard"
-                viewTransition={viewTransitions}
-                preload="intent"
-                aria-label="Back to dashboard"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                {/* Icon-only beside the centred timer until there is room for the label. */}
-                <span className="hidden sm:inline md:hidden min-[1400px]:inline">Dashboard</span>
-              </Link>
-            </Button>
-            <div className="flex min-w-0 flex-col gap-y-0.5">
-              {/* Line 1: subject only. Line 2: professor · term · class times. */}
-              <h1 className="line-clamp-2 break-words text-xl leading-tight sm:line-clamp-none sm:truncate sm:text-2xl">
-                {klass?.subject ?? "Class"}
-              </h1>
-              <div
-                className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-0.5"
-                data-testid="class-header-meta"
-              >
-                {/* The header hides the class code on phones; it shows here instead. */}
-                {klass?.code && (
-                  <Badge variant="secondary" className="shrink-0 self-center sm:hidden">
-                    {klass.code}
-                  </Badge>
-                )}
-                <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground sm:min-h-7">
-                  {klass?.professor && (
-                    <span className="inline-flex min-w-0 items-center gap-1.5">
-                      <User className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{klass.professor}</span>
-                    </span>
-                  )}
-                  {klass?.term ? (
-                    <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
-                      <span className="opacity-60">·</span>
-                      {klass.term}
-                    </span>
-                  ) : null}
-                </p>
-                {klass && (
-                  <ClassSectionButton
-                    classId={klass.id}
-                    code={klass.code}
-                    subject={klass.subject}
-                    termLabel={klass.term}
-                    tone="quiet"
-                    className="-ml-2 h-7 px-2 text-muted-foreground"
-                    open={sectionPickerOpen}
-                    onOpenChange={setSectionPickerOpen}
-                  />
-                )}
-                {klass && (
-                  <ClassDoneControl classId={klass.id} subject={klass.subject} className="-ml-2" />
-                )}
-              </div>
-            </div>
-          </div>
-          {klass && (
-            <div
-              className="flex min-w-0 justify-center"
-              data-testid="class-header-timer"
-              data-tour="class-timer"
-            >
-              <ClassTimer
-                classId={klass.id}
-                subject={klass.subject}
-                onSetTimes={() => setSectionPickerOpen(true)}
-                className="items-center text-center [&>span]:justify-center [&>span>span]:justify-center"
-              />
-            </div>
-          )}
-          <div className="flex shrink-0 items-center gap-2 max-sm:flex-wrap lg:col-start-3 lg:justify-end">
-            {klass && <NewsBannerShowButton classId={klass.id} />}
-            {klass && (study.open || study.likely) && (
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className={cn("gap-2 max-sm:h-11 max-sm:flex-1", study.likely && "invisible")}
-              >
-                <Link to="/study/$classId" params={{ classId: klass.id }} data-testid="class-study">
-                  <Layers className="h-4 w-4" /> Study
-                </Link>
-              </Button>
-            )}
-            {klass && (
-              <AskTutorButton
-                subject={{ classId: klass.id, subject: klass.subject, code: klass.code }}
-                className="max-sm:h-11 max-sm:flex-1"
-              />
-            )}
-            <Button
-              size="sm"
-              className="max-sm:h-11 max-sm:flex-1"
-              onClick={handleSummarize}
-              disabled={summarizing}
-              title={
-                offline
-                  ? "Needs internet — your request is queued and the summary is made when you're back online"
-                  : summariesLeft === null
-                    ? undefined
-                    : `${summariesLeft} of ${myPlan?.freeSummariesPerWeek ?? FREE_SUMMARIES_PER_WEEK} free AI summaries left this week`
-              }
-              data-testid="summarize-button"
-              data-tour="summarize"
-            >
-              <Sparkles className="mr-2 h-4 w-4" />
-              {summarizing ? "Summarizing…" : "Summarize my notes"}
-              {offline && !summarizing && (
-                <span
-                  className="ml-2 rounded-full bg-white/20 px-1.5 text-[0.7rem]"
-                  data-testid="needs-internet"
-                >
-                  Needs internet
-                </span>
-              )}
-              {!offline && summariesLeft !== null && !summarizing && (
-                <span
-                  className="ml-2 rounded-full bg-white/20 px-1.5 text-[0.7rem] tabular-nums"
-                  data-testid="summaries-left"
-                >
-                  {summariesLeft === 0 ? "Pro" : `${summariesLeft} left`}
-                </span>
-              )}
-            </Button>
-            <UpgradeDialog
-              open={upgradeOpen}
-              onOpenChange={setUpgradeOpen}
-              onContinueFree={() => void runSummarize()}
-            />
-          </div>
-        </div>
+      <main className="mx-auto w-full max-w-[100rem] px-4 pt-3 pb-6 sm:px-6 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:px-10 lg:pb-3 xl:px-16">
+        <ClassHeader
+          classId={classId}
+          klass={klass}
+          summarizing={summarizing}
+          summariesLeft={summariesLeft}
+          freeSummaries={myPlan?.freeSummariesPerWeek ?? FREE_SUMMARIES_PER_WEEK}
+          offline={offline}
+          onSummarize={handleSummarize}
+        />
+        <UpgradeDialog
+          open={upgradeOpen}
+          onOpenChange={setUpgradeOpen}
+          onContinueFree={() => void runSummarize()}
+        />
 
         {klass && (
           <NewsBanner
             classId={klass.id}
             subject={klass.subject}
             code={klass.code}
-            className="mt-3"
+            className="mt-3 shrink-0"
           />
         )}
 
-        <div className="mt-3 grid gap-6 lg:grid-cols-2">
+        <div className="mt-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
           <AdjustableClassWorkspace>
-            <section
-              className="surface-paper flex min-w-0 flex-col rounded-xl p-4 sm:p-5 lg:h-full"
-              data-tour="notes"
+            <FullScreenNotes
+              rootRef={notesPanelRef}
+              on={fullScreen.on}
+              mode={notesTab === "write" ? "write" : "type"}
+              onMode={setNotesTab}
+              onExit={fullScreen.exit}
+              status={<NoteSaveStatus classId={classId} notes={typedNotes} />}
+              recording={isRecording}
+              slides={slidesBesideNotes}
+              slotRef={setToolbarSlot}
+              onPenUsed={setPenUsed}
             >
-              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-2xl">
-                  Your notes
-                  <span
-                    role="img"
-                    title="Private: only you can see your notes and your AI summary"
-                    aria-label="Private: only you can see your notes and your AI summary"
-                    className="text-muted-foreground"
-                  >
-                    <Lock className="h-4 w-4" />
-                  </span>
-                </h2>
-                {/* Sync state of these notes; its own line on phones. */}
-                <NoteSaveStatus
-                  classId={classId}
-                  notes={typedNotes}
-                  className="order-last w-full sm:order-none sm:ml-auto sm:w-auto"
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={exporting || (!hasNotes && !mySummary && !canExportHandwriting)}
-                      >
-                        <Download className="mr-2 h-4 w-4" />
-                        {exporting ? "Exporting…" : "Export"}
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-60">
-                      {(["docx", "pdf"] as const).map((format, i) => (
-                        <div key={format}>
-                          {i > 0 && <DropdownMenuSeparator />}
-                          <DropdownMenuLabel className="flex items-center gap-2 text-xs uppercase tracking-widest text-muted-foreground">
-                            {format === "docx" ? (
-                              <FileText className="h-3.5 w-3.5" />
-                            ) : (
-                              <FileType className="h-3.5 w-3.5" />
-                            )}
-                            {format === "docx" ? "Word (.docx)" : "PDF"}
-                          </DropdownMenuLabel>
-                          <DropdownMenuItem
-                            disabled={!hasNotes}
-                            onSelect={() => void handleExport(format, "notes")}
-                          >
-                            My notes
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            disabled={!mySummary}
-                            onSelect={() => void handleExport(format, "summary")}
-                          >
-                            My AI summary
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            disabled={!hasNotes || !mySummary}
-                            onSelect={() => void handleExport(format, "both")}
-                          >
-                            Notes + summary
-                          </DropdownMenuItem>
-                        </div>
-                      ))}
-                      {!mySummary && (
-                        <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                          Press "Summarize my notes" to export a summary.
-                        </p>
-                      )}
-                      <DropdownMenuSeparator />
-                      <DropdownMenuLabel className="flex items-center gap-2 text-xs uppercase tracking-widest text-muted-foreground">
-                        <PenLine className="h-3.5 w-3.5" />
-                        Handwriting (PDF)
-                      </DropdownMenuLabel>
-                      <DropdownMenuItem
-                        disabled={!notebookHasInk}
-                        onSelect={() => void notebookRef.current?.downloadPdf()}
-                      >
-                        Current notebook
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        disabled={!savedNotebooks.length}
-                        onSelect={() => {
-                          const latest = savedNotebooks[0];
-                          if (latest) void downloadSavedNotebook(latest);
-                        }}
-                      >
-                        Latest saved notebook
-                        {savedNotebooks[0] ? (
-                          <span className="ml-auto max-w-[8rem] truncate pl-2 text-xs text-muted-foreground">
-                            {savedNotebooks[0].title}
-                          </span>
-                        ) : null}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                  <TooltipProvider delayDuration={100}>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        {/* Disabled buttons get no pointer events; the wrapper carries the tooltip. */}
-                        <span
-                          tabIndex={savePlan.disabled && !saving ? 0 : -1}
-                          title={!saving && savePlan.reason ? savePlan.reason : undefined}
-                          data-testid="top-save-wrapper"
-                          className={cn(
-                            "inline-flex",
-                            saveDisabled && "cursor-not-allowed [&>*]:pointer-events-none",
-                          )}
-                        >
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => void handleTopSave()}
-                            disabled={saveDisabled}
-                            aria-busy={saving}
-                            aria-label={
-                              saving
-                                ? "Saving"
-                                : savePlan.reason
-                                  ? `Save — ${savePlan.reason}`
-                                  : "Save"
-                            }
-                            data-testid="top-save"
-                          >
-                            {saving ? (
-                              <Loader2
-                                className="mr-2 h-4 w-4 animate-spin"
-                                data-testid="top-save-spinner"
-                              />
-                            ) : (
-                              <Save className="mr-2 h-4 w-4" />
-                            )}
-                            {saving ? "Saving…" : "Save"}
-                          </Button>
-                        </span>
-                      </TooltipTrigger>
-                      {!saving && savePlan.reason && (
-                        <TooltipContent>{savePlan.reason}</TooltipContent>
-                      )}
-                    </Tooltip>
-                  </TooltipProvider>
-                  <NoteHistoryButton
-                    noteId={noteId}
-                    content={content}
-                    offline={offline}
-                    busy={saving || queuedNote !== null}
-                    onRestore={restoreVersion}
-                  />
-                  <NeedsInternet offline={offline}>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="text-destructive hover:text-destructive"
-                      onClick={() => setConfirmDelete(true)}
-                      disabled={offline || deleting || (!noteId && !noteToPlainText(content))}
-                    >
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      {deleting ? "Deleting…" : "Delete"}
-                    </Button>
-                  </NeedsInternet>
-                </div>
-              </div>
-
-              <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Delete your notes for this class?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      This permanently removes everything you have written for this class, including
-                      its AI summary. It cannot be undone.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel disabled={deleting}>Keep my notes</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={(e) => {
-                        e.preventDefault();
-                        handleDelete();
-                      }}
-                      disabled={deleting}
-                    >
-                      {deleting ? "Deleting…" : "Yes, delete permanently"}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-
+              <h2 className="sr-only">Your notes</h2>
               <Tabs
                 value={notesTab}
                 onValueChange={(v) => setNotesTab(v as NotesTab)}
-                className="mt-4 flex min-h-0 flex-1 flex-col"
+                className="flex min-h-0 flex-1 flex-col"
               >
-                <TabsList className="w-full shrink-0 justify-start">
-                  <TabsTrigger value="type" data-tour="tab-type">
-                    Type
-                  </TabsTrigger>
-                  <TabsTrigger value="write" data-tour="tab-write">
-                    Handwrite
-                  </TabsTrigger>
-                  <TabsTrigger value="record" className="gap-1.5" data-tour="tab-record">
-                    {isRecording && (
-                      <span
-                        className="h-2 w-2 animate-pulse rounded-full bg-red-500"
-                        aria-label="Recording"
+                {/* One row: how to take notes, whether they're saved, and everything else. */}
+                <div
+                  className={cn(
+                    "@container shrink-0 border-b border-border",
+                    fullScreen.on && "hidden",
+                  )}
+                >
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1.5 max-sm:gap-x-1.5 max-sm:px-1.5 sm:pl-3">
+                    <TabsList className="shrink-0">
+                      <TabsTrigger
+                        value="type"
+                        className="max-sm:px-1.5 max-sm:text-[0.8125rem]"
+                        data-tour="tab-type"
+                      >
+                        Type
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value="write"
+                        className="max-sm:px-1.5 max-sm:text-[0.8125rem]"
+                        data-tour="tab-write"
+                      >
+                        Handwrite
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value="record"
+                        className="gap-1.5 max-sm:px-1.5 max-sm:text-[0.8125rem]"
+                        data-tour="tab-record"
+                      >
+                        {isRecording && (
+                          <span
+                            className="h-2 w-2 animate-pulse rounded-full bg-red-500"
+                            role="img"
+                            aria-label="Recording"
+                          />
+                        )}
+                        Transcribe
+                      </TabsTrigger>
+                    </TabsList>
+                    <span
+                      role="img"
+                      title="Private: only you can see your notes and your AI summary"
+                      aria-label="Private: only you can see your notes and your AI summary"
+                      className="shrink-0 text-muted-foreground"
+                    >
+                      <Lock className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="ml-auto flex min-w-0 items-center gap-1 max-sm:gap-0">
+                      <NoteSaveStatus classId={classId} notes={typedNotes} className="px-1" />
+                      {/* Typed notes save by themselves; handwriting doesn't. */}
+                      {notesTab === "write" ? (
+                        <SaveButton
+                          saving={saving}
+                          plan={savePlan}
+                          onSave={() => void handleTopSave()}
+                        />
+                      ) : (
+                        saveFailed && (
+                          <SaveButton
+                            retry
+                            saving={saving}
+                            plan={{ disabled: false, reason: null }}
+                            onSave={() => void (sendFailed ? retrySync() : handleTopSave())}
+                          />
+                        )
+                      )}
+                      {notesTab === "type" && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 shrink-0 gap-1.5 px-2 text-muted-foreground max-lg:h-10 max-sm:w-10"
+                          // The cursor stays in the text.
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={fullScreen.enter}
+                          aria-label="Full screen"
+                          title="Type in full screen"
+                          data-enter-full-screen
+                          data-testid="type-fullscreen"
+                        >
+                          <Expand />
+                          <span className="@max-[34rem]:hidden">Full screen</span>
+                        </Button>
+                      )}
+                      <NotesOptionsMenu
+                        history={{
+                          noteId,
+                          content,
+                          offline,
+                          busy: saving || queuedNote !== null,
+                          onRestore: restoreVersion,
+                        }}
+                        offline={offline}
+                        hasNotes={hasNotes}
+                        hasSummary={Boolean(mySummary)}
+                        exporting={exporting}
+                        onExport={(format, part) => void handleExport(format, part)}
+                        notebookHasInk={notebookHasInk}
+                        latestNotebook={savedNotebooks[0]?.title ?? null}
+                        onExportNotebook={() => void notebookRef.current?.downloadPdf()}
+                        onExportLatestNotebook={() => {
+                          const latest = savedNotebooks[0];
+                          if (latest) void downloadSavedNotebook(latest);
+                        }}
+                        saving={saving}
+                        savePlan={savePlan}
+                        onSave={() => void handleTopSave()}
+                        deleting={deleting}
+                        canDelete={Boolean(noteId) || hasNotes}
+                        onDelete={() => setConfirmDelete(true)}
                       />
-                    )}
-                    Transcribe
-                  </TabsTrigger>
-                </TabsList>
-                <TabsContent value="type" className="flex min-h-0 flex-1 flex-col">
+                    </div>
+                  </div>
+                </div>
+                {/* Kept mounted (like the others) so undo and the cursor survive switching tabs. */}
+                <TabsContent
+                  value="type"
+                  forceMount
+                  className="mt-0 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
+                >
                   <NoteEditor
                     // A new editor per class: undo must never bring back another class's text.
                     key={classId}
@@ -1754,6 +1625,8 @@ function ClassPage() {
                     value={content}
                     onChange={typedNotes.saver.edit}
                     fill
+                    fullScreen={fullScreen.on}
+                    toolbarSlot={notesTab === "type" ? toolbarSlot : null}
                     placeholder="Start writing what the professor is covering…"
                   />
                 </TabsContent>
@@ -1761,9 +1634,14 @@ function ClassPage() {
                 <TabsContent
                   value="write"
                   forceMount
-                  className="min-h-0 flex-1 data-[state=inactive]:hidden lg:overflow-y-auto lg:pr-1"
+                  className={cn(
+                    "mt-0 min-h-0 flex-1 data-[state=inactive]:hidden",
+                    fullScreen.on
+                      ? "flex flex-col data-[state=active]:flex"
+                      : "p-3 sm:p-4 lg:overflow-y-auto",
+                  )}
                 >
-                  <div className="mt-3">
+                  <div className={fullScreen.on ? "flex min-h-0 flex-1 flex-col" : undefined}>
                     <HandwritingNotebook
                       ref={notebookRef}
                       onHasContentChange={setNotebookHasInk}
@@ -1775,56 +1653,14 @@ function ClassPage() {
                       onSave={handleSavePage}
                       onRenameNotebook={(id, t) => void renameNotebook(id, t)}
                       defaultTitle={`${klass?.code ? `${klass.code} ` : ""}notebook · ${new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
-                      slidesPanel={
-                        activeSlides ? (
-                          <div className="flex min-h-0 flex-1 flex-col gap-2">
-                            {decks && decks.length > 1 && (
-                              <div
-                                ref={notebookDeckTabs.listRef}
-                                className="relative flex shrink-0 gap-1 overflow-x-auto rounded-lg bg-muted p-1 [scrollbar-width:none]"
-                                role="tablist"
-                                aria-label="Slide decks"
-                              >
-                                <span
-                                  ref={notebookDeckTabs.indicatorRef}
-                                  className="motion-tab-indicator rounded-md bg-background shadow-sm"
-                                  aria-hidden="true"
-                                />
-                                {decks.map((item) => (
-                                  <button
-                                    key={item.id}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={item.id === activeSlides.id}
-                                    onClick={() => setSelectedSlideId(item.id)}
-                                    className={cn(
-                                      "max-w-[12rem] shrink-0 truncate rounded-md px-2.5 py-1 text-xs font-medium max-sm:min-h-10 max-sm:text-sm",
-                                      item.id === activeSlides.id
-                                        ? "bg-background text-foreground shadow-sm"
-                                        : "text-muted-foreground hover:text-foreground",
-                                    )}
-                                  >
-                                    {item.title || item.file_name}
-                                    {item.shared && <ClassBadge />}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                            <LectureSlideViewer
-                              key={`fullscreen-${activeSlides.id}`}
-                              slideId={activeSlides.id}
-                              filePath={activeSlides.file_path}
-                              fileName={activeSlides.file_name}
-                              contentType={activeSlides.content_type}
-                              shared={Boolean(activeShared)}
-                            />
-                          </div>
-                        ) : undefined
-                      }
+                      fullscreen={fullScreen.on}
+                      onEnterFullscreen={fullScreen.enter}
+                      toolbarSlot={notesTab === "write" ? toolbarSlot : null}
+                      hideZoom={penUsed}
                     />
                   </div>
 
-                  <div className="mt-6">
+                  <div className={cn("mt-6", fullScreen.on && "hidden")}>
                     <p className="text-xs uppercase tracking-widest text-muted-foreground">
                       Saved notebooks
                     </p>
@@ -1965,7 +1801,7 @@ function ClassPage() {
                     )}
                   </div>
 
-                  <div className="mt-6">
+                  <div className={cn("mt-6", fullScreen.on && "hidden")}>
                     <p className="text-xs uppercase tracking-widest text-muted-foreground">
                       Saved lecture transcripts
                     </p>
@@ -1986,7 +1822,7 @@ function ClassPage() {
                 <TabsContent
                   value="record"
                   forceMount
-                  className="min-h-0 flex-1 data-[state=inactive]:hidden lg:overflow-y-auto lg:pr-1"
+                  className="mt-0 min-h-0 flex-1 p-3 data-[state=inactive]:hidden sm:p-4 lg:overflow-y-auto"
                 >
                   <AudioTranscriber
                     classId={classId}
@@ -2015,121 +1851,147 @@ function ClassPage() {
                   </div>
                 </TabsContent>
               </Tabs>
-            </section>
+
+              <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete your notes for this class?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This permanently removes everything you have written for this class, including
+                      its AI summary. It cannot be undone.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel disabled={deleting}>Keep my notes</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleDelete();
+                      }}
+                      disabled={deleting}
+                    >
+                      {deleting ? "Deleting…" : "Yes, delete permanently"}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </FullScreenNotes>
 
             <section
-              className="surface-paper flex min-w-0 flex-col rounded-xl p-4 sm:p-5 lg:h-full"
+              className="surface-paper flex min-w-0 flex-col overflow-hidden rounded-xl lg:h-full"
               aria-label="Lecture slides and AI summary"
               data-tour="slides"
             >
-              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-                <h2
-                  ref={viewTabs.listRef}
-                  className="relative flex items-baseline gap-5 text-2xl"
-                  role="tablist"
-                  aria-label="Show slides or AI summary"
-                >
-                  <span
-                    ref={viewTabs.indicatorRef}
-                    className="motion-tab-indicator h-0.5 rounded-full bg-primary"
-                    aria-hidden="true"
-                    data-testid="view-tab-indicator"
+              <div className="@container shrink-0 border-b border-border">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1.5 sm:pl-3">
+                  <div
+                    ref={viewTabs.listRef}
+                    className="relative flex h-9 shrink-0 items-center rounded-lg bg-muted p-1 max-sm:h-12"
+                    role="tablist"
+                    aria-label="Show slides or AI summary"
+                  >
+                    <span
+                      ref={viewTabs.indicatorRef}
+                      className="motion-tab-indicator rounded-md bg-background shadow"
+                      aria-hidden="true"
+                      data-testid="view-tab-indicator"
+                    />
+                    {(
+                      [
+                        ["slides", "Slides"],
+                        ["summary", "Summary"],
+                      ] as const
+                    ).map(([view, label]) => {
+                      const active = rightView === view;
+                      return (
+                        <button
+                          key={view}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => {
+                            rightViewChosen.current = true;
+                            setRightView(view);
+                          }}
+                          data-class-tab={view}
+                          className={cn(
+                            "relative inline-flex cursor-pointer items-center rounded-md px-3 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-10",
+                            active
+                              ? "bg-background text-foreground shadow"
+                              : "text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          {label}
+                          {view === "summary" && summaryStale && (
+                            <span
+                              className="ml-1.5 h-2 w-2 rounded-full bg-amber-500"
+                              role="img"
+                              aria-label="Summary is out of date"
+                              title="Your notes changed after this summary was made"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <input
+                    ref={slidesInputRef}
+                    type="file"
+                    accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                    className="hidden"
+                    aria-label="Upload lecture slides"
+                    onChange={(event) => void handleSlideUpload(event.target.files?.[0])}
                   />
-                  {(
-                    [
-                      ["slides", "Slides"],
-                      ["summary", "Summary"],
-                    ] as const
-                  ).map(([view, label]) => {
-                    const active = rightView === view;
-                    return (
-                      <button
-                        key={view}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => {
-                          rightViewChosen.current = true;
-                          setRightView(view);
-                        }}
-                        data-class-tab={view}
-                        className={cn(
-                          "relative inline-flex items-center gap-1.5 pb-1 transition-colors max-sm:min-h-10 after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:rounded-full after:transition-colors",
-                          active
-                            ? "text-foreground after:bg-primary"
-                            : "text-muted-foreground/70 after:bg-transparent hover:text-foreground",
-                        )}
-                      >
-                        {view === "summary" && <Sparkles className="h-5 w-5 text-primary" />}
-                        {label}
-                        {view === "summary" && summaryStale && (
-                          <span
-                            className="absolute -right-2.5 top-0.5 h-2 w-2 rounded-full bg-amber-500"
-                            aria-label="Summary is out of date"
+                  {rightView === "slides" ? (
+                    <>
+                      {/* Narrow panels: the deck's name gets a line of its own. */}
+                      <div className="flex min-w-0 flex-1 items-center gap-1 @max-[30rem]:order-last @max-[30rem]:basis-full">
+                        {decks && activeSlides && (
+                          <DeckPicker
+                            decks={decks}
+                            current={activeSlides}
+                            onPick={setSelectedSlideId}
                           />
                         )}
-                      </button>
-                    );
-                  })}
-                </h2>
-                <input
-                  ref={slidesInputRef}
-                  type="file"
-                  accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation"
-                  className="hidden"
-                  aria-label="Upload lecture slides"
-                  onChange={(event) => void handleSlideUpload(event.target.files?.[0])}
-                />
-                {rightView === "slides" ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <NeedsInternet offline={offline}>
+                        {activeSlides && !activeShared && (
+                          <SyncStateLabel
+                            itemKey={slideKey(activeSlides.id)}
+                            pendingLabel="Will upload"
+                            className="shrink-0 px-1"
+                          />
+                        )}
+                      </div>
+                      <div className="ml-auto flex shrink-0 items-center gap-1">
+                        <AddSlidesMenu
+                          upload={slideUpload.state}
+                          uploading={uploadingSlides}
+                          offline={offline}
+                          onUpload={() => slidesInputRef.current?.click()}
+                          onShare={() => setShareOpen(true)}
+                        />
+                        {activeSlides && slideOptions}
+                      </div>
+                    </>
+                  ) : (
+                    mySummary && (
                       <Button
                         variant="outline"
                         size="sm"
-                        disabled={offline}
-                        onClick={() => setShareOpen(true)}
-                        data-testid="share-with-class"
+                        className="ml-auto gap-1.5 max-lg:h-10"
+                        disabled={summarizing || !hasNotes}
+                        onClick={handleSummarize}
                       >
-                        <Users className="mr-2 h-4 w-4" />
-                        Share with class
+                        <Sparkles />
+                        {summarizing ? "Summarizing…" : "Regenerate"}
                       </Button>
-                    </NeedsInternet>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={uploadingSlides}
-                      onClick={() => slidesInputRef.current?.click()}
-                    >
-                      {slideUpload.state.phase === "idle" ? (
-                        <FileUp className="mr-2 h-4 w-4" />
-                      ) : (
-                        <UploadProgressIcon state={slideUpload.state} />
-                      )}
-                      {uploadingSlides
-                        ? `Uploading… ${slideUpload.state.phase === "uploading" ? `${slideUpload.state.percent}%` : ""}`.trim()
-                        : slideUpload.state.phase === "done"
-                          ? "Uploaded"
-                          : "Add slides"}
-                    </Button>
-                  </div>
-                ) : (
-                  mySummary && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={summarizing || !hasNotes}
-                      onClick={handleSummarize}
-                    >
-                      <Sparkles className="mr-2 h-4 w-4" />
-                      {summarizing ? "Summarizing…" : "Regenerate"}
-                    </Button>
-                  )
-                )}
+                    )
+                  )}
+                </div>
               </div>
 
               {rightView === "summary" && (
                 <div
-                  className="motion-tab-panel mt-4 min-h-0 flex-1 overflow-y-auto pr-1 lg:overscroll-contain"
+                  className="motion-tab-panel min-h-0 flex-1 overflow-y-auto p-4 lg:overscroll-contain"
                   data-state="active"
                   aria-label="Your AI summary"
                 >
@@ -2210,152 +2072,8 @@ function ClassPage() {
                 )}
                 data-state={rightView === "slides" ? "active" : "inactive"}
               >
-                {decks && decks.length > 0 && (
-                  <div className="mt-4 flex h-9 shrink-0 items-center gap-1 rounded-lg bg-muted p-1 max-sm:h-12">
-                    <div
-                      ref={deckTabs.listRef}
-                      className="relative flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]"
-                      role="tablist"
-                      aria-label="Your slide decks"
-                    >
-                      <span
-                        ref={deckTabs.indicatorRef}
-                        className="motion-tab-indicator rounded-md bg-background shadow-sm"
-                        aria-hidden="true"
-                      />
-                      {decks.map((item) => {
-                        const active = item.id === activeSlides?.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={active}
-                            title={item.file_name}
-                            onClick={() => setSelectedSlideId(item.id)}
-                            className={cn(
-                              "max-w-[14rem] shrink-0 truncate rounded-md px-3 py-1 text-sm font-medium transition-colors max-sm:min-h-10",
-                              active
-                                ? "bg-background text-foreground shadow-sm"
-                                : "text-muted-foreground hover:text-foreground",
-                            )}
-                          >
-                            {item.title || item.file_name}
-                            {item.shared && <ClassBadge />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {activeShared && (
-                      <div
-                        className="flex shrink-0 items-center border-l border-border/70 pl-1"
-                        data-testid="shared-deck-actions"
-                      >
-                        <TooltipProvider delayDuration={150}>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7"
-                                aria-label={activeShared.sharedBy}
-                                data-testid="shared-by"
-                              >
-                                <Info />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {activeShared.sharedBy}
-                              {activeShared.lecture_date
-                                ? ` · lecture ${new Date(`${activeShared.lecture_date}T12:00:00`).toLocaleDateString()}`
-                                : ""}
-                            </TooltipContent>
-                          </Tooltip>
-                        </TooltipProvider>
-                        {activeShared.mine ? (
-                          <NeedsInternet offline={offline}>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label="Remove shared slides for the class"
-                              title="Remove shared slides for the class"
-                              disabled={offline || removingSlideId === activeShared.id}
-                              onClick={() =>
-                                setSharedToDelete({
-                                  id: activeShared.id,
-                                  title: activeShared.title,
-                                })
-                              }
-                              className="h-7 w-7 text-destructive hover:text-destructive"
-                            >
-                              <Trash2 />
-                            </Button>
-                          </NeedsInternet>
-                        ) : (
-                          <NeedsInternet offline={offline}>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label="Report these slides"
-                              title="Report these slides"
-                              disabled={offline}
-                              onClick={() =>
-                                setReportTarget({ id: activeShared.id, title: activeShared.title })
-                              }
-                              className="h-7 w-7"
-                            >
-                              <Flag />
-                            </Button>
-                          </NeedsInternet>
-                        )}
-                      </div>
-                    )}
-                    {activeSlides && !activeShared && (
-                      <div className="flex shrink-0 items-center border-l border-border/70 pl-1">
-                        <SyncStateLabel
-                          itemKey={slideKey(activeSlides.id)}
-                          pendingLabel="Will upload"
-                          className="px-1.5"
-                        />
-                        <NeedsInternet
-                          offline={offline || queuedSlideIds.has(activeSlides.id)}
-                          label={offline ? "Needs internet" : "Rename after it uploads"}
-                        >
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7"
-                            aria-label="Rename slides"
-                            title="Rename slides"
-                            disabled={offline || queuedSlideIds.has(activeSlides.id)}
-                            onClick={() => void handleSlideRename()}
-                          >
-                            <Pencil />
-                          </Button>
-                        </NeedsInternet>
-                        <NeedsInternet offline={offline && !queuedSlideIds.has(activeSlides.id)}>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Remove selected slides"
-                            title="Remove selected slides"
-                            disabled={
-                              removingSlideId === activeSlides.id ||
-                              (offline && !queuedSlideIds.has(activeSlides.id))
-                            }
-                            onClick={() => void handleSlideRemove()}
-                            className="h-7 w-7 text-destructive hover:text-destructive"
-                          >
-                            <Trash2 />
-                          </Button>
-                        </NeedsInternet>
-                      </div>
-                    )}
-                  </div>
-                )}
-
                 {activeSlides ? (
-                  <div className="mt-3 flex min-h-0 flex-1 flex-col">
+                  <div className="flex min-h-0 flex-1 flex-col">
                     <LectureSlideViewer
                       key={activeSlides.id}
                       slideId={activeSlides.id}
@@ -2363,10 +2081,12 @@ function ClassPage() {
                       fileName={activeSlides.file_name}
                       contentType={activeSlides.content_type}
                       shared={Boolean(activeShared)}
+                      onInfo={setSlideViewer}
+                      flush
                     />
                   </div>
                 ) : (
-                  <div className="mt-4 flex min-h-[320px] flex-1 flex-col gap-2">
+                  <div className="flex min-h-[320px] p-3 sm:p-4 flex-1 flex-col gap-2">
                     <button
                       type="button"
                       onClick={() => slidesInputRef.current?.click()}
@@ -2462,16 +2182,4 @@ async function slideFileType(file: File): Promise<typeof PDF_TYPE | typeof PPTX_
   if (name.endsWith(".pdf") && text === "%PDF") return PDF_TYPE;
   if (name.endsWith(".pptx") && text.startsWith("PK")) return PPTX_TYPE;
   return null;
-}
-
-/** Marks a deck shared with the whole class in the deck tabs. */
-function ClassBadge() {
-  return (
-    <span
-      className="ml-1.5 inline-flex items-center rounded bg-primary/10 px-1.5 py-px align-middle text-[0.65rem] font-semibold uppercase tracking-wide text-primary"
-      data-testid="class-badge"
-    >
-      Class
-    </span>
-  );
 }

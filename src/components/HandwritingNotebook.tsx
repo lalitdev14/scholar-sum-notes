@@ -26,15 +26,17 @@ import {
   Presentation,
   Redo2,
   Save,
-  Shrink,
   Sparkles,
   Trash2,
   Undo2,
   ZoomIn,
   ZoomOut,
+  type LucideIcon,
 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { BAR_BUTTON, Line, useToolbarMenuSide } from "@/components/class/FloatingToolbar";
 import { cn } from "@/lib/utils";
 import {
   captureAllSlides,
@@ -65,7 +67,6 @@ export const PAGE_W = 1000;
 /** Default page length; pages grow longer as you write near the bottom. */
 export const PAGE_H = 700;
 const PEN_SEEN_KEY = "lectureloop:pen-seen";
-const SLIDES_WIDTH_KEY = "lectureloop:fullscreen-slides-width";
 const MAX_PAGE_H = 8000;
 /** Grow a page when ink comes this close to the bottom, by this much. */
 const GROW_MARGIN = 140;
@@ -332,8 +333,13 @@ type Props = {
   onRenameNotebook?: (id: string, title: string) => void;
   /** Title for new notebooks, e.g. "CS-221 notebook · Nov 16". */
   defaultTitle?: string;
-  /** Slide viewer shown in the sidebar of full-screen mode. */
-  slidesPanel?: ReactNode;
+  /** Full screen: the page fills its box and the tools go into the floating toolbar. */
+  fullscreen?: boolean;
+  onEnterFullscreen?: () => void;
+  /** Full screen: the box in the floating toolbar for the pen tools. */
+  toolbarSlot?: HTMLElement | null;
+  /** Full screen: no zoom buttons on a page at 100% (with a pen, two fingers zoom). */
+  hideZoom?: boolean;
   /** Told whether the open notebook has any ink or slide pages (e.g. to enable Export). */
   onHasContentChange?: (hasContent: boolean) => void;
   /** Called when the notebook gains or loses unsaved pages. */
@@ -349,7 +355,10 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
     onSave,
     onRenameNotebook,
     defaultTitle = "Notebook",
-    slidesPanel,
+    fullscreen = false,
+    onEnterFullscreen,
+    toolbarSlot,
+    hideZoom = false,
     onHasContentChange,
     onUnsavedChange,
   },
@@ -430,20 +439,8 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
   /** Which way the page just turned, for the slide-in animation. */
   const [flip, setFlip] = useState<{ dir: 1 | -1; n: number } | null>(null);
   const frameRef = useRef(0);
-  const [fullscreen, setFullscreen] = useState(false);
   /** Progress while "Write on all slides" renders the deck. */
   const [allSlides, setAllSlides] = useState<{ done: number; total: number } | null>(null);
-  const [slidesOpen, setSlidesOpen] = useState(false);
-  /** Full screen: the slides panel's share of the width (dragged with the divider). */
-  const [slidesFrac, setSlidesFrac] = useState<number | null>(() => {
-    try {
-      const v = Number(localStorage.getItem(SLIDES_WIDTH_KEY));
-      return v > 0.15 && v < 0.85 ? v : null;
-    } catch {
-      return null;
-    }
-  });
-  const splitRef = useRef<HTMLDivElement>(null);
   const [moreOpen, setMoreOpen] = useState(false);
 
   const updatePage = useCallback(
@@ -1276,81 +1273,10 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
     setView(viewRef.current);
   }, [page.height]);
 
-  /* ---------------- full screen */
-  function enterFullscreen() {
-    setFullscreen(true);
-    // Also hide the browser's own bars where supported (the whole document, so messages
-    // and dialogs stay visible). Not on touch screens: there a downward pen or finger swipe
-    // ends the browser's full screen. The overlay alone covers the window just as well.
-    const root = document.documentElement;
-    const touchScreen = navigator.maxTouchPoints > 0 || matchMedia("(pointer: coarse)").matches;
-    if (!touchScreen && !document.fullscreenElement && root.requestFullscreen) {
-      root.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
-    }
-  }
-  function exitFullscreen() {
-    setFullscreen(false);
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  }
-  useEffect(() => {
-    if (!fullscreen) return;
-    const html = document.documentElement;
-    const prevOverflow = html.style.overflow;
-    const prevOverscroll = html.style.overscrollBehavior;
-    html.style.overflow = "hidden"; // no page scrolling behind the overlay
-    html.style.overscrollBehavior = "none"; // no pull-to-refresh / bounce while writing
-    const onKey = (e: KeyboardEvent) => {
-      // Esc closes an open menu first (it marks the event handled), then full screen.
-      if (e.key === "Escape" && !e.defaultPrevented) exitFullscreen();
-    };
-    // Leaving the browser's full screen (Esc, gesture) also leaves full-screen writing.
-    let wasNative = Boolean(document.fullscreenElement);
-    const onChange = () => {
-      if (document.fullscreenElement) wasNative = true;
-      else if (wasNative) setFullscreen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    document.addEventListener("fullscreenchange", onChange);
-    return () => {
-      html.style.overflow = prevOverflow;
-      html.style.overscrollBehavior = prevOverscroll;
-      window.removeEventListener("keydown", onKey);
-      document.removeEventListener("fullscreenchange", onChange);
-    };
-  }, [fullscreen]);
-
+  const side = useToolbarMenuSide();
   const colors = tool === "highlighter" ? HIGHLIGHT : INK;
   const activeColor = tool === "highlighter" ? hlColor : inkColor;
   const isEmpty = !page.strokes.length;
-  /** Drag the divider between the page and the slides (full screen). */
-  function setSlidesWidth(frac: number) {
-    const f = Math.min(0.85, Math.max(0.2, frac));
-    setSlidesFrac(f);
-    try {
-      localStorage.setItem(SLIDES_WIDTH_KEY, f.toFixed(3));
-    } catch {
-      /* private mode */
-    }
-  }
-  function onSplitDown(e: ReactPointerEvent<HTMLDivElement>) {
-    const box = splitRef.current?.getBoundingClientRect();
-    if (!box) return;
-    e.preventDefault();
-    const el = e.currentTarget;
-    el.setPointerCapture(e.pointerId);
-    // The handle is the panel's left edge: the panel spans from the pointer to its right edge.
-    const right = el.parentElement?.getBoundingClientRect().right ?? box.right;
-    const move = (ev: PointerEvent) => setSlidesWidth((right - ev.clientX) / box.width);
-    const up = () => {
-      el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerup", up);
-      el.removeEventListener("pointercancel", up);
-    };
-    el.addEventListener("pointermove", move);
-    el.addEventListener("pointerup", up);
-    el.addEventListener("pointercancel", up);
-  }
-
   const colorRadios = () => (
     <div className="flex items-center gap-1" role="radiogroup" aria-label="Colour">
       {colors.map((c) => (
@@ -1399,492 +1325,635 @@ export const HandwritingNotebook = forwardRef<NotebookHandle, Props>(function Ha
     </div>
   );
 
+  const addPageItems = (
+    <>
+      <DropdownMenuItem onSelect={() => addPage()}>
+        <FilePlus2 className="h-4 w-4" /> New page
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => void writeOnSlide()}>
+        <Presentation className="h-4 w-4" /> Write on slide
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => void writeOnAllSlides()}>
+        <Layers className="h-4 w-4" /> Write on all slides
+      </DropdownMenuItem>
+    </>
+  );
+  const notebookOptions = (
+    <>
+      <div className="px-1 pb-2">
+        <label className="text-xs font-medium text-muted-foreground" htmlFor="nb-title">
+          Notebook
+        </label>
+        <Input
+          id="nb-title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value.slice(0, 200))}
+          onBlur={() => {
+            if (pages.some((p) => p.savedId) && title.trim())
+              onRenameNotebook?.(notebookId, title.trim());
+          }}
+          aria-label="Notebook title"
+          className="mt-1 h-8"
+        />
+        <p className="mt-1 text-xs text-muted-foreground">
+          {pages.length} page{pages.length === 1 ? "" : "s"}
+          {unsavedPages.length ? ` · ${unsavedPages.length} unsaved` : ""}
+        </p>
+      </div>
+      <div className="grid gap-0.5 border-t border-border pt-2">
+        {(
+          [
+            [
+              Save,
+              savingAll ? "Saving…" : "Save all",
+              "Save all",
+              () => void saveAll(),
+              savingAll || !unsavedPages.length,
+            ],
+            [
+              FileDown,
+              exportingPdf ? "Making PDF…" : "Download PDF",
+              "PDF",
+              () => void downloadPdf(),
+              exportingPdf,
+            ],
+            [
+              Sparkles,
+              converting
+                ? "Converting…"
+                : offline
+                  ? "Convert to text · Needs internet"
+                  : "Convert to text",
+              "Convert to text",
+              () => void convert(),
+              isEmpty || converting || offline,
+            ],
+            [BookPlus, "New notebook", "New notebook", () => void newNotebook(), false],
+          ] as const
+        ).map(([Icon, text, name, run, off]) => (
+          <Button
+            key={name}
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="justify-start gap-2"
+            onClick={() => {
+              setMoreOpen(false);
+              run();
+            }}
+            disabled={off}
+            aria-label={name}
+          >
+            <Icon className="h-4 w-4" /> {text}
+          </Button>
+        ))}
+      </div>
+      <div className="mt-2 flex items-center gap-2 border-t border-border px-1 pt-2">
+        <select
+          value={page.paper}
+          onChange={(e) => setPaper(e.target.value as Paper)}
+          disabled={Boolean(page.background)}
+          aria-label="Paper"
+          className="h-8 flex-1 rounded-md border border-input bg-background px-2 text-sm max-sm:h-10 max-sm:text-base"
+        >
+          {PAPERS.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l} paper
+            </option>
+          ))}
+        </select>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+          onClick={() => {
+            setMoreOpen(false);
+            deletePage();
+          }}
+          aria-label="Remove page from notebook"
+          title="Remove this page from the notebook"
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </div>
+    </>
+  );
+  /** One tool of the floating toolbar. */
+  const floatingTool = (t: Tool, Icon: LucideIcon, label: string, name = label) => (
+    <button
+      key={t}
+      type="button"
+      aria-pressed={tool === t}
+      aria-label={name}
+      title={name}
+      onClick={() => (t === "laser" && tool === "laser" ? laserOff() : chooseTool(t))}
+      className={cn(
+        BAR_BUTTON,
+        tool === t &&
+          "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
+      )}
+    >
+      <Icon />
+    </button>
+  );
+  const unsaved = hasContent(page) && (page.dirty || !page.savedId);
+  // Full screen: pen tools only. Pointing, moving and the notebook's options are under "More".
+  const floatingTools = (
+    <>
+      <div data-group className="flex shrink-0 items-center gap-0.5">
+        {floatingTool("pen", Pen, "Pen")}
+        {floatingTool("highlighter", Highlighter, "Highlighter")}
+        {floatingTool("eraser", Eraser, "Eraser")}
+        {tool === "hand" && floatingTool("hand", Hand, "Move")}
+        {tool === "laser" && floatingTool("laser", Crosshair, "Laser pointer")}
+        {(tool === "pen" || tool === "highlighter") && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className={BAR_BUTTON}
+                aria-label="Colour and thickness"
+                title="Colour and thickness"
+              >
+                <span
+                  className="shrink-0 rounded-full ring-2 ring-border ring-offset-1"
+                  style={{
+                    width: 10 + sizeIdx * 4,
+                    height: 10 + sizeIdx * 4,
+                    backgroundColor: activeColor,
+                  }}
+                />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent
+              side={side}
+              className="w-auto space-y-3 p-3 pointer-coarse:[&_[role=radio]]:h-11 pointer-coarse:[&_[role=radio]]:w-11"
+            >
+              {colorRadios()}
+              {sizeRadios()}
+            </PopoverContent>
+          </Popover>
+        )}
+        {tool === "laser" && (
+          <LaserColorRadios value={laserColor} onChange={setLaserColor} size="sm" />
+        )}
+      </div>
+      <Line />
+      <div data-group className="flex shrink-0 items-center gap-0.5">
+        <button
+          type="button"
+          className={BAR_BUTTON}
+          onClick={undo}
+          disabled={!page.undo.length}
+          aria-label="Undo"
+          title="Undo (⌘Z)"
+        >
+          <Undo2 />
+        </button>
+        <button
+          type="button"
+          className={BAR_BUTTON}
+          onClick={redo}
+          disabled={!page.redo.length}
+          aria-label="Redo"
+          title="Redo (⇧⌘Z)"
+        >
+          <Redo2 />
+        </button>
+      </div>
+      <Line />
+      <div data-group className="flex shrink-0 items-center gap-0.5">
+        {pages.length > 1 && (
+          <>
+            <button
+              type="button"
+              className={BAR_BUTTON}
+              onClick={() => turnPage(-1)}
+              disabled={index === 0}
+              aria-label="Previous page"
+              title="Previous page"
+            >
+              <ChevronLeft />
+            </button>
+            <span className="shrink-0 px-0.5 text-center text-sm tabular-nums text-muted-foreground">
+              <span className="sr-only">Page </span>
+              {index + 1}/{pages.length}
+            </span>
+            <button
+              type="button"
+              className={BAR_BUTTON}
+              onClick={() => turnPage(1)}
+              disabled={index >= pages.length - 1}
+              aria-label="Next page"
+              title="Next page"
+            >
+              <ChevronRight />
+            </button>
+          </>
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className={BAR_BUTTON}
+              aria-label="Add page"
+              title="Add a page"
+              disabled={Boolean(allSlides)}
+            >
+              <FilePlus2 />
+              {allSlides && (
+                <span className="tabular-nums">
+                  {allSlides.done}/{allSlides.total}
+                </span>
+              )}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side={side}
+            className="w-60 pointer-coarse:[&_[role=menuitem]]:min-h-11"
+          >
+            {addPageItems}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <button
+          type="button"
+          className={cn(BAR_BUTTON, "relative")}
+          disabled={saving || (isEmpty && !page.background) || (!page.dirty && !!page.savedId)}
+          onClick={() => void save()}
+          aria-label="Save page"
+          aria-busy={saving}
+          title={page.savedId && !page.dirty ? "Saved" : "Save this page"}
+        >
+          <Save />
+          {unsaved && (
+            <span
+              className="absolute left-[calc(50%+0.25rem)] top-[calc(50%-0.75rem)] h-2 w-2 rounded-full bg-amber-500"
+              aria-hidden
+            />
+          )}
+        </button>
+        <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className={BAR_BUTTON}
+              aria-label="More options"
+              title="Move, laser, notebook, PDF, paper, convert…"
+            >
+              <MoreHorizontal />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            side={side}
+            className="max-h-[var(--radix-popover-content-available-height)] w-72 overflow-y-auto p-2"
+          >
+            <div className="mb-2 grid grid-cols-2 gap-1 border-b border-border pb-2">
+              {(
+                [
+                  ["hand", Hand, "Move"],
+                  ["laser", Crosshair, "Laser pointer"],
+                ] as const
+              ).map(([t, Icon, label]) => (
+                <Button
+                  key={t}
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="justify-start gap-2"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    chooseTool(t);
+                  }}
+                >
+                  <Icon /> {label}
+                </Button>
+              ))}
+            </div>
+            {notebookOptions}
+          </PopoverContent>
+        </Popover>
+      </div>
+    </>
+  );
+
   return (
     <div
       className={cn(
         "flex flex-col gap-3",
-        fullscreen &&
-          "fixed inset-0 z-50 bg-background p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4",
+        fullscreen && "min-h-0 flex-1",
         // No text selection / iOS callout around the page (it would grab the pen).
         "select-none [-webkit-touch-callout:none] [&_input]:select-text",
       )}
       ref={notebookRef}
       data-testid="notebook"
       data-fullscreen={fullscreen || undefined}
-      role={fullscreen ? "dialog" : undefined}
-      aria-modal={fullscreen || undefined}
-      aria-label={fullscreen ? "Full-screen handwriting" : undefined}
     >
       {/* One toolbar. Labels show only when there's room; everything else is in "More". */}
-      <div className="@container">
-        <div
-          className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-background p-1.5 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:[scrollbar-width:thin] max-sm:[&>*]:shrink-0"
-          role="toolbar"
-          aria-label="Handwriting tools"
-          data-tour="handwriting-toolbar"
-        >
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="h-8 w-8"
-            onClick={() => turnPage(-1)}
-            disabled={index === 0}
-            aria-label="Previous page"
+      {fullscreen ? (
+        toolbarSlot && createPortal(floatingTools, toolbarSlot)
+      ) : (
+        <div className="@container">
+          <div
+            className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-background p-1.5 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:[scrollbar-width:thin] max-sm:[&>*]:shrink-0"
+            role="toolbar"
+            aria-label="Handwriting tools"
+            data-tour="handwriting-toolbar"
           >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <span className="min-w-[3.25rem] text-center text-sm tabular-nums text-muted-foreground">
-            <span className="sr-only @min-[44rem]:not-sr-only">Page </span>
-            {index + 1} / {pages.length}
-          </span>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="h-8 w-8"
-            onClick={() => turnPage(1)}
-            disabled={index >= pages.length - 1}
-            aria-label="Next page"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-          <span className="mx-0.5 h-6 w-px bg-border" aria-hidden />
-          {(
-            [
-              ["pen", Pen, "Pen"],
-              ["highlighter", Highlighter, "Highlighter"],
-              ["eraser", Eraser, "Eraser"],
-              ["hand", Hand, "Move"],
-              ["laser", Crosshair, "Laser"],
-            ] as const
-          ).map(([t, Icon, label]) => (
-            <Button
-              key={t}
-              type="button"
-              size="sm"
-              variant={tool === t ? "default" : "ghost"}
-              aria-pressed={tool === t}
-              aria-label={t === "laser" ? "Laser pointer" : label}
-              title={t === "laser" ? "Laser pointer (L)" : label}
-              onClick={() => (t === "laser" && tool === "laser" ? laserOff() : chooseTool(t))}
-              className="h-8 gap-1.5 px-2 max-sm:min-w-10"
-            >
-              <Icon className="h-4 w-4" />
-              <span className="hidden @min-[62rem]:inline">{label}</span>
-            </Button>
-          ))}
-          {(tool === "pen" || tool === "highlighter") && (
-            <>
-              <span className="mx-0.5 h-6 w-px bg-border" aria-hidden />
-              {/* Wide bar: colours inline. Narrow bar: one swatch that opens them. */}
-              <div className="hidden items-center gap-1 @min-[62rem]:flex">{colorRadios()}</div>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    className="grid h-8 w-8 place-items-center rounded-md hover:bg-muted max-sm:h-10 max-sm:w-10 @min-[62rem]:hidden"
-                    aria-label="Colour and thickness"
-                    title="Colour and thickness"
-                  >
-                    <span
-                      className="rounded-full ring-2 ring-border ring-offset-1"
-                      style={{
-                        width: 10 + sizeIdx * 4,
-                        height: 10 + sizeIdx * 4,
-                        backgroundColor: activeColor,
-                      }}
-                    />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto space-y-3 p-3" align="start">
-                  <div className="flex items-center gap-1.5">{colorRadios()}</div>
-                  <div className="flex items-center gap-1">{sizeRadios()}</div>
-                </PopoverContent>
-              </Popover>
-              <div className="hidden items-center gap-0.5 @min-[62rem]:flex">{sizeRadios()}</div>
-            </>
-          )}
-          {tool === "laser" && (
-            <>
-              <span className="mx-0.5 h-6 w-px bg-border" aria-hidden />
-              <LaserColorRadios value={laserColor} onChange={setLaserColor} size="sm" />
-            </>
-          )}
-          <span className="mx-0.5 h-6 w-px bg-border" aria-hidden />
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="h-8 w-8"
-            onClick={undo}
-            disabled={!page.undo.length}
-            aria-label="Undo"
-            title="Undo (⌘Z)"
-          >
-            <Undo2 className="h-4 w-4" />
-          </Button>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="h-8 w-8"
-            onClick={redo}
-            disabled={!page.redo.length}
-            aria-label="Redo"
-            title="Redo (⇧⌘Z)"
-          >
-            <Redo2 className="h-4 w-4" />
-          </Button>
-
-          <div className="ml-auto flex items-center gap-1">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-8 gap-1.5 px-2 max-sm:min-w-10"
-                  aria-label="Add page"
-                  title="Add a page"
-                  disabled={Boolean(allSlides)}
-                >
-                  <FilePlus2 className="h-4 w-4" />
-                  {allSlides ? (
-                    <span className="tabular-nums">
-                      {allSlides.done}/{allSlides.total}
-                    </span>
-                  ) : (
-                    <span className="hidden @min-[44rem]:inline">Add page</span>
-                  )}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-60">
-                <DropdownMenuItem onSelect={() => addPage()}>
-                  <FilePlus2 className="h-4 w-4" /> New page
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void writeOnSlide()}>
-                  <Presentation className="h-4 w-4" /> Write on slide
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void writeOnAllSlides()}>
-                  <Layers className="h-4 w-4" /> Write on all slides
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
             <Button
               type="button"
-              size="sm"
-              variant="outline"
-              className="relative h-8 gap-1.5 px-2 max-sm:min-w-10"
-              disabled={saving || (isEmpty && !page.background) || (!page.dirty && !!page.savedId)}
-              onClick={() => void save()}
-              aria-label="Save page"
-              title={page.savedId && !page.dirty ? "Saved" : "Save this page"}
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8"
+              onClick={() => turnPage(-1)}
+              disabled={index === 0}
+              aria-label="Previous page"
             >
-              <Save className="h-4 w-4" />
-              <span className="hidden @min-[44rem]:inline">
-                {saving ? "Saving…" : page.savedId && !page.dirty ? "Saved" : "Save"}
-              </span>
-              {hasContent(page) && (page.dirty || !page.savedId) && (
-                <span
-                  className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-500"
-                  aria-hidden
-                />
-              )}
+              <ChevronLeft className="h-4 w-4" />
             </Button>
-            <Popover open={moreOpen} onOpenChange={setMoreOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="outline"
-                  className="h-8 w-8"
-                  aria-label="More options"
-                  title="Notebook, PDF, paper, convert…"
-                >
-                  <MoreHorizontal className="h-4 w-4" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-72 p-2">
-                <div className="px-1 pb-2">
-                  <label className="text-xs font-medium text-muted-foreground" htmlFor="nb-title">
-                    Notebook
-                  </label>
-                  <Input
-                    id="nb-title"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value.slice(0, 200))}
-                    onBlur={() => {
-                      if (pages.some((p) => p.savedId) && title.trim())
-                        onRenameNotebook?.(notebookId, title.trim());
-                    }}
-                    aria-label="Notebook title"
-                    className="mt-1 h-8"
-                  />
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {pages.length} page{pages.length === 1 ? "" : "s"}
-                    {unsavedPages.length ? ` · ${unsavedPages.length} unsaved` : ""}
-                  </p>
-                </div>
-                <div className="grid gap-0.5 border-t border-border pt-2">
-                  {(
-                    [
-                      [
-                        Save,
-                        savingAll ? "Saving…" : "Save all",
-                        "Save all",
-                        () => void saveAll(),
-                        savingAll || !unsavedPages.length,
-                      ],
-                      [
-                        FileDown,
-                        exportingPdf ? "Making PDF…" : "Download PDF",
-                        "PDF",
-                        () => void downloadPdf(),
-                        exportingPdf,
-                      ],
-                      [
-                        Sparkles,
-                        converting
-                          ? "Converting…"
-                          : offline
-                            ? "Convert to text · Needs internet"
-                            : "Convert to text",
-                        "Convert to text",
-                        () => void convert(),
-                        isEmpty || converting || offline,
-                      ],
-                      [BookPlus, "New notebook", "New notebook", () => void newNotebook(), false],
-                    ] as const
-                  ).map(([Icon, text, name, run, off]) => (
-                    <Button
-                      key={name}
+            <span className="min-w-[3.25rem] text-center text-sm tabular-nums text-muted-foreground">
+              <span className="sr-only @min-[44rem]:not-sr-only">Page </span>
+              {index + 1} / {pages.length}
+            </span>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8"
+              onClick={() => turnPage(1)}
+              disabled={index >= pages.length - 1}
+              aria-label="Next page"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+            <span className="mx-0.5 h-6 w-px bg-border" aria-hidden />
+            {(
+              [
+                ["pen", Pen, "Pen"],
+                ["highlighter", Highlighter, "Highlighter"],
+                ["eraser", Eraser, "Eraser"],
+                ["hand", Hand, "Move"],
+                ["laser", Crosshair, "Laser"],
+              ] as const
+            ).map(([t, Icon, label]) => (
+              <Button
+                key={t}
+                type="button"
+                size="sm"
+                variant={tool === t ? "default" : "ghost"}
+                aria-pressed={tool === t}
+                aria-label={t === "laser" ? "Laser pointer" : label}
+                title={t === "laser" ? "Laser pointer (L)" : label}
+                onClick={() => (t === "laser" && tool === "laser" ? laserOff() : chooseTool(t))}
+                className="h-8 gap-1.5 px-2 max-sm:min-w-10"
+              >
+                <Icon className="h-4 w-4" />
+                <span className="hidden @min-[62rem]:inline">{label}</span>
+              </Button>
+            ))}
+            {(tool === "pen" || tool === "highlighter") && (
+              <>
+                <span className="mx-0.5 h-6 w-px bg-border" aria-hidden />
+                {/* Wide bar: colours inline. Narrow bar: one swatch that opens them. */}
+                <div className="hidden items-center gap-1 @min-[62rem]:flex">{colorRadios()}</div>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
                       type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="justify-start gap-2"
-                      onClick={() => {
-                        setMoreOpen(false);
-                        run();
-                      }}
-                      disabled={off}
-                      aria-label={name}
+                      className="grid h-8 w-8 place-items-center rounded-md hover:bg-muted max-sm:h-10 max-sm:w-10 @min-[62rem]:hidden"
+                      aria-label="Colour and thickness"
+                      title="Colour and thickness"
                     >
-                      <Icon className="h-4 w-4" /> {text}
-                    </Button>
-                  ))}
-                </div>
-                <div className="mt-2 flex items-center gap-2 border-t border-border px-1 pt-2">
-                  <select
-                    value={page.paper}
-                    onChange={(e) => setPaper(e.target.value as Paper)}
-                    disabled={Boolean(page.background)}
-                    aria-label="Paper"
-                    className="h-8 flex-1 rounded-md border border-input bg-background px-2 text-sm max-sm:h-10 max-sm:text-base"
+                      <span
+                        className="rounded-full ring-2 ring-border ring-offset-1"
+                        style={{
+                          width: 10 + sizeIdx * 4,
+                          height: 10 + sizeIdx * 4,
+                          backgroundColor: activeColor,
+                        }}
+                      />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto space-y-3 p-3" align="start">
+                    <div className="flex items-center gap-1.5">{colorRadios()}</div>
+                    <div className="flex items-center gap-1">{sizeRadios()}</div>
+                  </PopoverContent>
+                </Popover>
+                <div className="hidden items-center gap-0.5 @min-[62rem]:flex">{sizeRadios()}</div>
+              </>
+            )}
+            {tool === "laser" && (
+              <>
+                <span className="mx-0.5 h-6 w-px bg-border" aria-hidden />
+                <LaserColorRadios value={laserColor} onChange={setLaserColor} size="sm" />
+              </>
+            )}
+            <span className="mx-0.5 h-6 w-px bg-border" aria-hidden />
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8"
+              onClick={undo}
+              disabled={!page.undo.length}
+              aria-label="Undo"
+              title="Undo (⌘Z)"
+            >
+              <Undo2 className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8"
+              onClick={redo}
+              disabled={!page.redo.length}
+              aria-label="Redo"
+              title="Redo (⇧⌘Z)"
+            >
+              <Redo2 className="h-4 w-4" />
+            </Button>
+
+            <div className="ml-auto flex items-center gap-1">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 gap-1.5 px-2 max-sm:min-w-10"
+                    aria-label="Add page"
+                    title="Add a page"
+                    disabled={Boolean(allSlides)}
                   >
-                    {PAPERS.map(([v, l]) => (
-                      <option key={v} value={v}>
-                        {l} paper
-                      </option>
-                    ))}
-                  </select>
+                    <FilePlus2 className="h-4 w-4" />
+                    {allSlides ? (
+                      <span className="tabular-nums">
+                        {allSlides.done}/{allSlides.total}
+                      </span>
+                    ) : (
+                      <span className="hidden @min-[44rem]:inline">Add page</span>
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-60">
+                  {addPageItems}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="relative h-8 gap-1.5 px-2 max-sm:min-w-10"
+                disabled={
+                  saving || (isEmpty && !page.background) || (!page.dirty && !!page.savedId)
+                }
+                onClick={() => void save()}
+                aria-label="Save page"
+                title={page.savedId && !page.dirty ? "Saved" : "Save this page"}
+              >
+                <Save className="h-4 w-4" />
+                <span className="hidden @min-[44rem]:inline">
+                  {saving ? "Saving…" : page.savedId && !page.dirty ? "Saved" : "Save"}
+                </span>
+                {hasContent(page) && (page.dirty || !page.savedId) && (
+                  <span
+                    className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-500"
+                    aria-hidden
+                  />
+                )}
+              </Button>
+              <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+                <PopoverTrigger asChild>
                   <Button
                     type="button"
                     size="icon"
-                    variant="ghost"
-                    className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                    onClick={() => {
-                      setMoreOpen(false);
-                      deletePage();
-                    }}
-                    aria-label="Remove page from notebook"
-                    title="Remove this page from the notebook"
+                    variant="outline"
+                    className="h-8 w-8"
+                    aria-label="More options"
+                    title="Notebook, PDF, paper, convert…"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <MoreHorizontal className="h-4 w-4" />
                   </Button>
-                </div>
-              </PopoverContent>
-            </Popover>
-            <Button
-              type="button"
-              size="sm"
-              variant={fullscreen ? "default" : "outline"}
-              onClick={fullscreen ? exitFullscreen : enterFullscreen}
-              aria-label={fullscreen ? "Exit full screen" : "Full screen"}
-              title={fullscreen ? "Exit full screen (Esc)" : "Write in full screen"}
-              className="h-8 gap-1.5 px-2 max-sm:min-w-10"
-            >
-              {fullscreen ? <Shrink className="h-4 w-4" /> : <Expand className="h-4 w-4" />}
-              <span className="hidden @min-[44rem]:inline">
-                {fullscreen ? "Exit" : "Full screen"}
-              </span>
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* Full screen: page column + slides sidebar. Inline: these wrappers do nothing. */}
-      <div ref={splitRef} className={fullscreen ? "relative flex min-h-0 flex-1" : "contents"}>
-        <div
-          className={
-            fullscreen ? "flex min-w-0 flex-1 flex-col gap-3 overflow-hidden pr-2" : "contents"
-          }
-        >
-          {/* Page */}
-          <div ref={wrapRef} className={cn("relative w-full", fullscreen && "min-h-0 flex-1")}>
-            <canvas
-              ref={canvasRef}
-              onPointerDown={onDown}
-              onPointerMove={onMove}
-              onPointerUp={onUp}
-              onPointerCancel={onUp}
-              onLostPointerCapture={onUp}
-              onPointerLeave={() => laserRef.current?.hideHover()}
-              className={cn(
-                "block w-full touch-none select-none rounded-lg border border-border bg-white shadow-sm",
-                fullscreen && "h-full",
-                tool === "eraser"
-                  ? "cursor-cell"
-                  : tool === "hand"
-                    ? "cursor-grab active:cursor-grabbing"
-                    : tool === "laser"
-                      ? "cursor-none"
-                      : "cursor-crosshair",
-              )}
-              style={fullscreen ? undefined : { aspectRatio: `${PAGE_W} / ${PAGE_H}` }}
-              aria-label={`Handwriting page ${index + 1} of ${pages.length}`}
-            />
-            {tool === "laser" && <LaserOverlay ref={laserRef} color={laserColor} />}
-            {scrollInfo && (
-              // Where you are on a long page.
-              <div
-                className="pointer-events-none absolute bottom-2 right-1 top-2 w-1 rounded-full bg-black/5"
-                aria-hidden
-              >
-                <div
-                  className="absolute w-full rounded-full bg-black/30"
-                  style={{ top: `${scrollInfo.top * 100}%`, height: `${scrollInfo.size * 100}%` }}
-                />
-              </div>
-            )}
-            {page.dirty && page.savedId && (
-              <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
-                Unsaved changes
-              </span>
-            )}
-            <div
-              className="absolute bottom-2 right-2 flex items-center gap-0.5 rounded-lg border border-border bg-background/90 p-0.5 shadow-sm backdrop-blur"
-              role="group"
-              aria-label="Zoom"
-            >
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-72 p-2">
+                  {notebookOptions}
+                </PopoverContent>
+              </Popover>
               <Button
                 type="button"
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7"
-                onClick={() => zoomBy(1 / 1.25)}
-                disabled={zoomPct <= MIN_ZOOM * 100}
-                aria-label="Zoom out"
-                title="Zoom out"
+                size="sm"
+                variant="outline"
+                onClick={onEnterFullscreen}
+                data-enter-full-screen
+                aria-label="Full screen"
+                title="Write in full screen"
+                className="h-8 gap-1.5 px-2 max-sm:min-w-10"
               >
-                <ZoomOut className="h-4 w-4" />
-              </Button>
-              <button
-                type="button"
-                onClick={fitPage}
-                className="min-w-[3.25rem] rounded px-1 text-xs font-medium tabular-nums hover:bg-muted max-sm:min-h-10"
-                title="Reset to 100%"
-                aria-label={`Zoom ${zoomPct}%, reset`}
-              >
-                {zoomPct}%
-              </button>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7"
-                onClick={() => zoomBy(1.25)}
-                disabled={zoomPct >= MAX_ZOOM * 100}
-                aria-label="Zoom in"
-                title="Zoom in (or pinch / ⌘ + scroll)"
-              >
-                <ZoomIn className="h-4 w-4" />
-              </Button>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7"
-                onClick={fitPage}
-                disabled={zoomPct === 100 && viewRef.current.x === 0 && viewRef.current.y === 0}
-                aria-label="Fit page"
-                title="Fit page"
-              >
-                <Maximize2 className="h-4 w-4" />
+                <Expand className="h-4 w-4" />
+                <span className="hidden @min-[44rem]:inline">Full screen</span>
               </Button>
             </div>
           </div>
         </div>
+      )}
 
-        {fullscreen && (
-          <>
-            {/* Click the bar to show the slides; click it again to hide them. */}
-            <button
-              type="button"
-              onClick={() => setSlidesOpen((o) => !o)}
-              aria-expanded={slidesOpen}
-              aria-controls="notebook-slides"
-              aria-label={slidesOpen ? "Hide slides" : "Show slides"}
-              title={slidesOpen ? "Hide slides" : "Show slides"}
-              className={cn(
-                "flex w-9 shrink-0 flex-col items-center justify-center gap-2 border border-border bg-muted/70 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-                slidesOpen ? "rounded-none border-r-0" : "rounded-lg",
-              )}
-            >
-              {slidesOpen ? (
-                <ChevronRight className="h-4 w-4" />
-              ) : (
-                <ChevronLeft className="h-4 w-4" />
-              )}
-              <span className="tracking-wide" style={{ writingMode: "vertical-rl" }}>
-                Slides
-              </span>
-              <Presentation className="h-4 w-4" />
-            </button>
-            {slidesOpen && (
-              <aside
-                id="notebook-slides"
-                aria-label="Lecture slides"
-                style={slidesFrac ? { width: `${slidesFrac * 100}%` } : undefined}
-                className="relative flex w-[42%] min-w-[15rem] shrink-0 flex-col overflow-hidden rounded-r-lg border border-border bg-background p-3 pl-5 max-lg:absolute max-lg:inset-y-0 max-lg:right-9 max-lg:z-10 max-lg:w-[85%] max-lg:shadow-xl"
-              >
-                {/* Drag to give the page or the slides more room (arrow keys work too). */}
-                <div
-                  role="separator"
-                  aria-orientation="vertical"
-                  aria-label="Resize slides panel"
-                  aria-valuenow={Math.round((slidesFrac ?? 0.42) * 100)}
-                  aria-valuemin={20}
-                  aria-valuemax={85}
-                  tabIndex={0}
-                  onPointerDown={onSplitDown}
-                  onKeyDown={(e) => {
-                    if (e.key === "ArrowLeft") setSlidesWidth((slidesFrac ?? 0.42) + 0.03);
-                    if (e.key === "ArrowRight") setSlidesWidth((slidesFrac ?? 0.42) - 0.03);
-                  }}
-                  className="group absolute inset-y-0 left-0 z-10 flex w-4 cursor-col-resize touch-none items-center justify-center focus-visible:outline-none"
-                >
-                  <span className="flex h-14 w-1.5 items-center justify-center rounded-full bg-border transition-colors group-hover:bg-primary/60 group-focus-visible:bg-primary group-active:bg-primary" />
-                </div>
-                {slidesPanel ?? (
-                  <p className="m-auto max-w-xs text-center text-sm text-muted-foreground">
-                    Add lecture slides on the Slides side to see them here.
-                  </p>
-                )}
-              </aside>
-            )}
-          </>
+      {/* Page */}
+      <div ref={wrapRef} className={cn("relative w-full", fullscreen && "min-h-0 flex-1")}>
+        <canvas
+          ref={canvasRef}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={onUp}
+          onLostPointerCapture={onUp}
+          onPointerLeave={() => laserRef.current?.hideHover()}
+          className={cn(
+            "block w-full touch-none select-none rounded-lg border border-border bg-white shadow-sm",
+            fullscreen && "h-full",
+            tool === "eraser"
+              ? "cursor-cell"
+              : tool === "hand"
+                ? "cursor-grab active:cursor-grabbing"
+                : tool === "laser"
+                  ? "cursor-none"
+                  : "cursor-crosshair",
+          )}
+          style={fullscreen ? undefined : { aspectRatio: `${PAGE_W} / ${PAGE_H}` }}
+          aria-label={`Handwriting page ${index + 1} of ${pages.length}`}
+        />
+        {tool === "laser" && <LaserOverlay ref={laserRef} color={laserColor} />}
+        {scrollInfo && (
+          // Where you are on a long page.
+          <div
+            className="pointer-events-none absolute bottom-2 right-1 top-2 w-1 rounded-full bg-black/5"
+            aria-hidden
+          >
+            <div
+              className="absolute w-full rounded-full bg-black/30"
+              style={{ top: `${scrollInfo.top * 100}%`, height: `${scrollInfo.size * 100}%` }}
+            />
+          </div>
         )}
+        {page.dirty && page.savedId && (
+          <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+            Unsaved changes
+          </span>
+        )}
+        <div
+          className={cn(
+            "absolute bottom-2 right-2 flex items-center gap-0.5 rounded-lg border border-border bg-background/90 p-0.5 shadow-sm backdrop-blur",
+            fullscreen && hideZoom && zoomPct === 100 && "hidden",
+          )}
+          role="group"
+          aria-label="Zoom"
+        >
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-7 w-7"
+            onClick={() => zoomBy(1 / 1.25)}
+            disabled={zoomPct <= MIN_ZOOM * 100}
+            aria-label="Zoom out"
+            title="Zoom out"
+          >
+            <ZoomOut className="h-4 w-4" />
+          </Button>
+          <button
+            type="button"
+            onClick={fitPage}
+            className="min-w-[3.25rem] rounded px-1 text-xs font-medium tabular-nums hover:bg-muted max-sm:min-h-10"
+            title="Reset to 100%"
+            aria-label={`Zoom ${zoomPct}%, reset`}
+          >
+            {zoomPct}%
+          </button>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-7 w-7"
+            onClick={() => zoomBy(1.25)}
+            disabled={zoomPct >= MAX_ZOOM * 100}
+            aria-label="Zoom in"
+            title="Zoom in (or pinch / ⌘ + scroll)"
+          >
+            <ZoomIn className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-7 w-7"
+            onClick={fitPage}
+            disabled={zoomPct === 100 && viewRef.current.x === 0 && viewRef.current.y === 0}
+            aria-label="Fit page"
+            title="Fit page"
+          >
+            <Maximize2 className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
 
       <p className={cn("text-xs text-muted-foreground", fullscreen && "hidden")}>
