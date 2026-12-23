@@ -57,4 +57,6 @@ manager roles. Record every step with `node scripts/req/audit.mjs <folder> "<Rol
 - Open PRs against `preprod`, never `main`. `preprod` deploys to
   https://lectureloop-preprod.vercel.app for testing; a release PR `preprod` → `main` takes it
   live (see "Release flow" in `DEPLOYMENT.md`). Pre-prod shares the live database.
+- `docs/plans/LectureLoop-plan-features.xlsx` lists what Free, the Pro trial and Pro include. Update it
+  (and its change log) in the same PR whenever a feature, limit or its live status changes.
 - See `AGENTS.md` for UI notes and `DEPLOYMENT.md` for hosting.

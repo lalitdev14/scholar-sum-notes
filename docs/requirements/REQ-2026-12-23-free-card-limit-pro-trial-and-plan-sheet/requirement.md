@@ -3,7 +3,7 @@
 | Field        | Value             |
 | ------------ | ----------------- |
 | ID           | REQ-2026-12-23-free-card-limit-pro-trial-and-plan-sheet            |
-| Status       | In test |
+| Status       | PR raised |
 | Requested by | Product owner     |
 | Created      | 2026-12-23          |
 | Branch       | `claude/pro-trial-free-cards` |
@@ -90,7 +90,7 @@ New SQL file: `supabase/migrations/20261223150000_pro_trial_free_cards.sql`.
 | AC-12 | One transaction, safe to run twice, old functions keep their signatures; 7 check rows at the end. The app falls back to `study_charge` / `study_refund` until it has run. |
 | AC-13 | `src/lib/missing-migration.ts` picks the SQL file from the object named in the error. |
 | AC-14 | `planFeatures()` with the limits from `getPlanLimits()`; shared constants are checked against the SQL files by unit tests. |
-| AC-15 | Main session. |
+| AC-15 | Sheet in `docs/plans/`, rule in CLAUDE.md. |
 | AC-16 | See the browser and SQL logs in `evidence/`. |
 
 Decisions the requirement left open:
@@ -134,3 +134,6 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-23T19:57:16Z | Developer | Built | SQL file 20261223150000_pro_trial_free_cards.sql, plan and study mode code, Plans, Profile, dashboard and admin pages, DEPLOYMENT.md section 3k |
 | 2026-12-23T19:58:23Z | Developer | Tested | Throwaway Postgres 123 checks, study browser suite 106, new browser suite 61, 852 unit tests: 0 failed. Typecheck and build pass, lint 0 errors. Mock data only |
 | 2026-12-23T19:58:23Z | Developer | Handed over | Status set to In test; AC-15 is done by the main session |
+| 2026-12-23T20:01:38Z | Requirement analyst | Plan sheet added (AC-15) | docs/plans/LectureLoop-plan-features.xlsx and a CLAUDE.md rule to keep it current |
+| 2026-12-23T20:01:38Z | Requirement analyst | Code and SQL reviewed | Reran typecheck, 852 unit tests, build, 123 SQL checks, 106 and 61 browser checks: all pass |
+| 2026-12-23T20:01:38Z | Product owner | Steps 3-5 waived | Standing instruction: develop it and raise the PR |
