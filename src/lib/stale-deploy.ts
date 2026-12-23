@@ -15,8 +15,24 @@ export function isStaleDeployError(error: unknown): boolean {
   return CHUNK_ERROR.test(text);
 }
 
+let loadsWithoutReload = 0;
+
+/**
+ * Loads code on demand on a page that may hold unsaved work: if it fails, the error goes to the
+ * caller instead of reloading the page.
+ */
+export async function loadWithoutReload<T>(load: () => Promise<T>): Promise<T> {
+  loadsWithoutReload++;
+  try {
+    return await load();
+  } finally {
+    loadsWithoutReload--;
+  }
+}
+
 /** Reloads the page (once per 15 s). Returns false when it just reloaded and gave up. */
 export function reloadForNewVersion(): boolean {
+  if (loadsWithoutReload > 0) return false;
   try {
     const last = Number(sessionStorage.getItem(KEY) ?? 0);
     if (Date.now() - last < GUARD_MS) return false;
@@ -26,6 +42,27 @@ export function reloadForNewVersion(): boolean {
   }
   window.location.reload();
   return true;
+}
+
+let loadingInPlace = 0;
+
+/**
+ * Loads a code file for one part of a page that is already open (see src/components/LazyPart.tsx).
+ * If it fails, that part shows a message where it would have been; the page is not reloaded, so
+ * notes being typed are never lost because, say, a dialog didn't load.
+ */
+export async function loadInPlace<T>(load: () => Promise<T>): Promise<T> {
+  loadingInPlace++;
+  try {
+    return await load();
+  } finally {
+    loadingInPlace--;
+  }
+}
+
+/** True while a part of the open page is loading: its failure must not reload the page. */
+export function isLoadingInPlace(): boolean {
+  return loadingInPlace > 0;
 }
 
 /** Whether the stale-reload guard would block a reload right now (it just reloaded). */

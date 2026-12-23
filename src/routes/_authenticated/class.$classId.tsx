@@ -16,15 +16,23 @@ import {
   organizeTranscriptPart,
   transcribeHandwriting,
 } from "@/lib/notes.functions";
-import { AudioTranscriber } from "@/components/AudioTranscriber";
 import {
+  AudioTranscriber,
+  HandwritingNotebook,
+  LectureSlideViewer,
+  NotebookViewer,
   RecordingsList,
-  type Recording,
-  type RecordingExportFormat,
-} from "@/components/RecordingsList";
+  ReportSlidesDialog,
+  ShareSlidesDialog,
+  UpgradeDialog,
+  notebookHandle,
+  pptxToPdf,
+} from "@/components/class-parts";
+import type { Recording, RecordingExportFormat } from "@/components/RecordingsList";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { NoteEditor, noteContentExtensions } from "@/components/NoteEditor";
+import { NoteHistoryButton } from "@/components/NoteHistoryButton";
 import type { ExportFormat, ExportPart } from "@/lib/export-notes";
 import { renderNote } from "@/components/SummaryMarkdown";
 import {
@@ -36,31 +44,25 @@ import {
 } from "@/lib/note-format";
 import { refineTranscript, type RefineProgress } from "@/lib/refine-transcript";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { NotebookViewer } from "@/components/NotebookViewer";
 import { AUDIO_BUCKET, audioPath, listAudioIds } from "@/lib/lecture-audio";
-import { UpgradeDialog } from "@/components/UpgradeDialog";
 import { PRO_REQUIRED, freeSummariesLeft, usePlan } from "@/lib/plan";
-import { LAST_CLASS_KEY } from "@/components/WelcomeHome";
-import {
-  HandwritingNotebook,
-  type NotebookHandle,
-  type OpenPage,
-  type Paper,
-  type RenderedPage,
-  type SavedPageResult,
-  type Stroke,
+import { LAST_CLASS_KEY } from "@/lib/last-class";
+import type {
+  NotebookHandle,
+  OpenPage,
+  Paper,
+  RenderedPage,
+  SavedPageResult,
+  Stroke,
 } from "@/components/HandwritingNotebook";
-import { LectureSlideViewer } from "@/components/LectureSlideViewer";
-import { ShareSlidesDialog } from "@/components/ShareSlidesDialog";
-import { ReportSlidesDialog } from "@/components/ReportSlidesDialog";
 import { deleteMySharedSlide, listSharedSlides } from "@/lib/shared-slides.functions";
-import { ensurePdfCopy, forgetDeck } from "@/lib/pptx-to-pdf";
 import { slideStorageFiles } from "@/lib/slide-copy-path";
 import { AdjustableClassWorkspace } from "@/components/AdjustableClassWorkspace";
 import { UploadProgressIcon, useUploadProgress } from "@/components/UploadProgress";
 import { useTabIndicator } from "@/hooks/use-tab-indicator";
 import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
 import { classQueryOptions, myNoteQueryOptions, preloadClass } from "@/lib/class-queries";
+import { waitAtMost } from "@/lib/wait-at-most";
 import { toast } from "sonner";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
 import { NeedsInternet, SyncStateLabel } from "@/components/OfflineStatus";
@@ -399,7 +401,7 @@ function ClassPage() {
       }
       // Start the exact PDF copy of a PowerPoint right away; the viewer shows the deck meanwhile
       // and joins this conversion.
-      if (contentType === PPTX_TYPE) void ensurePdfCopy(filePath, file);
+      if (contentType === PPTX_TYPE) pptxToPdf((m) => void m.ensurePdfCopy(filePath, file));
       setSelectedSlideId(row.id);
       await queryClient.invalidateQueries({ queryKey: ["lecture-slides", classId] });
       uploaded = true;
@@ -453,7 +455,7 @@ function ClassPage() {
     }
     setRemovingSlideId(activeSlides.id);
     try {
-      forgetDeck(activeSlides.file_path);
+      pptxToPdf((m) => m.forgetDeck(activeSlides.file_path));
       const { error } = await supabase.storage
         .from("lecture-slides")
         // A PowerPoint's exact PDF copy goes with it.
@@ -690,7 +692,7 @@ function ClassPage() {
         });
       }
     }
-    notebookRef.current?.openSaved({
+    (await notebookHandle(notebookRef))?.openSaved({
       id: row.id,
       imagePath: row.image_path,
       strokes: (Array.isArray(row.strokes) ? row.strokes : []) as Stroke[],
@@ -790,7 +792,7 @@ function ClassPage() {
     if (!group.id) return;
     const loaded = await Promise.all(group.pages.map(toOpenPage));
     setNotesTab("write");
-    notebookRef.current?.openNotebook({
+    (await notebookHandle(notebookRef))?.openNotebook({
       id: group.id,
       title: group.title,
       pages: loaded,
@@ -1133,40 +1135,63 @@ function ClassPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [content, offline, queuedNote?.content]);
 
-  /** Saves the typed notes (queued on the device when offline). Resolves false on failure. */
-  async function saveTypedNotes(): Promise<boolean> {
-    if (!noteToPlainText(content)) {
+  /**
+   * Saves the typed notes: "saved" on the server, or "queued" on the device when offline.
+   * Resolves false on failure.
+   */
+  async function saveTypedNotes(text = content): Promise<"saved" | "queued" | false> {
+    if (!noteToPlainText(text)) {
       toast.error(NOTHING_TO_SAVE);
       return false;
     }
-    const text = content;
     try {
       // Offline, or an older offline copy is still waiting: queue behind it (keeps the order).
       if (isOffline() || queuedNoteRef.current) {
         await saveOnDevice(text);
         setLastSavedContent(text);
         toast.success(isOffline() ? "Saved on this device · will sync" : "Notes saved");
-        return true;
+        return "queued";
       }
       const res = await save({ data: { classId, noteId, content: text } });
       setNoteId(res.id);
       setLastSavedContent(text);
       toast.success("Notes saved");
       queryClient.invalidateQueries({ queryKey: ["my-note", classId] });
-      return true;
+      return "saved";
     } catch (err) {
       if (isNetworkError(err)) {
         try {
           await saveOnDevice(text);
           setLastSavedContent(text);
           toast.success("Saved on this device · will sync");
-          return true;
+          return "queued";
         } catch {
           /* fall through to the error below */
         }
       }
       toast.error(friendlyError(err, "Could not save notes"));
       return false;
+    }
+  }
+
+  /**
+   * Version history: saves unsaved edits first, then puts `text` in the editor and saves it.
+   * The edits have to reach the server, because the database keeps the text a save replaces.
+   */
+  async function restoreVersion(text: string): Promise<boolean> {
+    if (saving || queuedNoteRef.current) return false;
+    setSaving(true);
+    try {
+      if (typedUnsaved && (await saveTypedNotes()) !== "saved") return false;
+      setNotesTab("type");
+      setContent(text);
+      if (!(await saveTypedNotes(text))) return false;
+      // The first save's refresh may have put the older text back meanwhile.
+      setContent(text);
+      await waitAtMost(queryClient.invalidateQueries({ queryKey: ["my-note", classId] }), 3000);
+      return true;
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -1686,6 +1711,13 @@ function ClassPage() {
                       )}
                     </Tooltip>
                   </TooltipProvider>
+                  <NoteHistoryButton
+                    noteId={noteId}
+                    content={content}
+                    offline={offline}
+                    busy={saving || queuedNote !== null}
+                    onRestore={restoreVersion}
+                  />
                   <NeedsInternet offline={offline}>
                     <Button
                       variant="outline"

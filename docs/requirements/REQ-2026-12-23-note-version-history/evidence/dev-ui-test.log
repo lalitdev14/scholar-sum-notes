@@ -1,0 +1,66 @@
+Built app + mock Supabase on localhost; every other host blocked. 2026-12-23T01:33:28Z
+--- AC-4/5 list, preview, restore with unsaved edits, undo
+PASS panel code not loaded before it's opened
+PASS panel code loaded on demand
+PASS AC-4 newest first with time, words, change
+PASS AC-4 shows words in the editor now
+PASS AC-6 no other student's version
+PASS AC-4 preview keeps formatting
+PASS AC-4 preview is safe and read-only
+PASS AC-5 cancel changes nothing
+PASS AC-5 panel closes after restoring
+PASS AC-5 note saved with the version's text
+PASS AC-5 unsaved edits became a version
+PASS AC-5 editor shows the restored text
+PASS AC-5 saved indicator: nothing left to save
+PASS focus returns to the button
+PASS editor keeps the restored text after the refresh
+PASS undo: the replaced text is the newest version
+PASS AC-5 restore undone
+PASS editing and saving still work afterwards
+--- cleared editor, handwrite tab
+PASS restore into a cleared editor
+PASS the Type tab opens with the restored text
+PASS the current text can't be restored onto itself
+--- failed saves lose nothing
+PASS first save fails: reported
+PASS first save fails: not restored, edits still in the editor
+PASS trying again restores, edits kept as a version
+PASS restore save fails: reported
+PASS restore save fails: server text unchanged, Save is available
+--- AC-8 before the migration
+PASS AC-8 says history isn't available yet
+PASS AC-8 saving works as before
+PASS no versions yet
+--- AC-8 offline and syncing
+PASS offline, panel code not loaded yet: message, page stays
+PASS AC-8 offline: says it needs internet
+PASS edits still waiting to sync: restore is off, with the reason
+PASS restore turns on once they synced
+PASS offline edits are a version after the restore
+--- connection drops while restoring
+PASS dropped connection: not restored, edits queued and shown
+PASS the edits reach the server by themselves
+--- missing code file keeps the page
+PASS missing code file: message, no reload, text kept
+--- keyboard only, dark
+PASS AC-9 Tab reaches the list
+PASS AC-9 Tab reaches Restore
+PASS AC-9 1280 dark fits
+PASS AC-9 Tab reaches the confirm button
+PASS AC-9 restored with the keyboard only
+--- phone
+PASS AC-9 390 light page doesn't scroll sideways
+PASS AC-9 390 light list fits
+PASS AC-9 390 light preview fits, list hidden
+PASS AC-9 390 light back to the list, focus on the version
+PASS AC-5 390 light restored
+PASS AC-9 390 dark page doesn't scroll sideways
+PASS AC-9 390 dark list fits
+PASS AC-9 390 dark preview fits, list hidden
+PASS AC-9 390 dark back to the list, focus on the version
+PASS AC-5 390 dark restored
+PASS the app never writes versions itself
+PASS versions are asked for by note or id only
+blocked external hosts: fonts.googleapis.com
+54 pass, 0 fail
