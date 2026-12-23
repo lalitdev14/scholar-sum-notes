@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
-import { ArrowRight, BookOpen, Plus, Search, Sparkles, Trash2, User } from "lucide-react";
+import { ArrowRight, BookOpen, Layers, Plus, Search, Sparkles, Trash2, User } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   AlertDialog,
@@ -56,6 +56,10 @@ import {
 import { NeedsInternet } from "@/components/OfflineStatus";
 import { AskTutorButton } from "@/components/tutor/AskTutorButton";
 import { useOnline } from "@/lib/offline/engine";
+import { useStudyCards, useToday } from "@/hooks/useStudyCards";
+import { isMissingTableError } from "@/lib/tutor-settings";
+import { isDue } from "@/lib/study-schedule";
+import { STUDY_CARDS_KEY } from "@/lib/study-cards";
 import { cn, friendlyError } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -104,6 +108,12 @@ function Dashboard() {
     enabled: enrollments !== undefined,
   });
 
+  const today = useToday();
+  const { cards } = useStudyCards();
+  const dueCards = cards.filter(
+    (c) => isDue(c, today) && classes?.some((k) => k.id === c.class_id),
+  ).length;
+
   const { data: searchResults, isFetching: searching } = useQuery({
     queryKey: ["class-search", search],
     enabled: enrollOpen && search.trim().length > 0,
@@ -128,7 +138,7 @@ function Dashboard() {
   const [deleteMyData, setDeleteMyData] = useState(false);
   const [removing, setRemoving] = useState(false);
 
-  /** Unenrolls the student; optionally deletes their own notes, slides, handwriting and transcripts for the class. */
+  /** Unenrolls the student; optionally deletes their own notes, slides, handwriting, transcripts and study cards for the class. */
   async function removeClass() {
     if (!removeTarget) return;
     setRemoving(true);
@@ -189,6 +199,13 @@ function Dashboard() {
           .eq("class_id", classId)
           .eq("user_id", userId);
         if (transcriptsError) throw transcriptsError;
+        const { error: cardsError } = await supabase
+          .from("study_cards")
+          .delete()
+          .eq("class_id", classId)
+          .eq("user_id", userId);
+        if (cardsError && !isMissingTableError(cardsError)) throw cardsError;
+        void queryClient.invalidateQueries({ queryKey: STUDY_CARDS_KEY });
         const { error: notesError } = await supabase
           .from("notes")
           .delete()
@@ -301,6 +318,17 @@ function Dashboard() {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            {dueCards > 0 && (
+              <Button
+                asChild
+                className="motion-pop h-11 rounded-full bg-[#d6ff5c] px-5 font-semibold text-[#0d0d12] shadow-none hover:bg-[#c8f24a] focus-visible:ring-[#6d4aff]"
+              >
+                <Link to="/study" data-testid="cards-due">
+                  <Layers className="h-4 w-4" aria-hidden="true" />
+                  {dueCards} {dueCards === 1 ? "card" : "cards"} due
+                </Link>
+              </Button>
+            )}
             <AskTutorButton
               size="default"
               className={`h-11 px-5 ${boldOutline}`}
@@ -590,7 +618,7 @@ function Dashboard() {
             <AlertDialogTitle>Remove {removeTarget?.subject}?</AlertDialogTitle>
             <AlertDialogDescription>
               {deleteMyData
-                ? "The class is removed from your dashboard and your notes, AI summary, slides, handwriting and lecture transcripts for it are permanently deleted."
+                ? "The class is removed from your dashboard and your notes, AI summary, slides, handwriting, lecture transcripts and study cards for it are permanently deleted."
                 : "The class is removed from your dashboard. Your notes are kept and come back if you enroll in it again."}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -598,11 +626,11 @@ function Dashboard() {
             <Checkbox
               checked={deleteMyData}
               onCheckedChange={(v) => setDeleteMyData(v === true)}
-              aria-label="Also delete my notes, slides, handwriting and transcripts for this class"
+              aria-label="Also delete my notes, slides, handwriting, transcripts and study cards for this class"
               className="mt-0.5"
             />
             <span>
-              Also delete my notes, slides, handwriting and transcripts for this class
+              Also delete my notes, slides, handwriting, transcripts and study cards for this class
               <span className="block text-xs text-muted-foreground">This cannot be undone.</span>
             </span>
           </label>

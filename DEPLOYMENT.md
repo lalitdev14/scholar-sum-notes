@@ -634,6 +634,15 @@ Settings are cached per server instance for up to 60 seconds (the instance where
 saved applies them at once). `TUTOR_SETTINGS_CACHE_MS` can only lower that cache time (tests
 use `0`).
 
+## 3i. Study mode (flashcards and practice tests)
+
+1. In Supabase → SQL Editor, run `supabase/migrations/20261223120000_study_mode.sql`. It only adds
+   (two tables, one function, one AI limit) and can be run twice, so run it before the deploy.
+2. No new environment variables: cards and tests use the same AI key as summaries.
+3. Check: open **Study** in the header, make cards from a class with notes, and review one.
+
+Until the migration has run, `/study` says it is being set up and the rest of the app is unchanged.
+
 ## 4. Post-deploy checklist
 
 - Supabase Auth → URL configuration: add your Vercel domain to **Site URL** and
@@ -651,8 +660,9 @@ bun run dev            # http://localhost:8080
 ## Security settings
 
 - **AI limits (per user, per day, UTC):** 20 summaries, 80 handwriting conversions, 150 slide
-  overviews, 1500 audio chunks (about 5 hours). Admins get 5x. Change them in the
-  `consume_ai_quota` function (`supabase/migrations/20261115120000_security_hardening.sql`).
+  overviews, 1500 audio chunks (about 5 hours), 10 study generations (flashcards and practice
+  tests together). Admins get 5x. Change them in the `consume_ai_quota` function (newest version:
+  `supabase/migrations/20261223120000_study_mode.sql`).
 - **Browser security headers** (CSP, no framing, nosniff, referrer and permissions policies) are
   set in `vite.config.ts` and emitted into the Vercel routing config at build time. If you add
   a new third-party script, font, image or API host, add it to `CONTENT_SECURITY_POLICY`.

@@ -12,7 +12,10 @@ import { cn } from "@/lib/utils";
 /** Header pill: "Offline" while offline (with unsynced changes), nothing when online. */
 export function OfflineIndicator({ className }: { className?: string }) {
   const s = useOfflineState();
-  const pending = s.ops.length;
+  // A flashcard rating on its way the first time is not worth a flashing pill per card.
+  const pending = s.online
+    ? s.ops.filter((o) => o.kind !== "review" || o.attempts > 0).length
+    : s.ops.length;
   if (s.online) {
     if (!pending) return null;
     return (

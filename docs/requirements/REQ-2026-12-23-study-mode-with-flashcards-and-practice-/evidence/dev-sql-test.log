@@ -1,0 +1,94 @@
+PostgreSQL: PostgreSQL 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+Date: 2026-12-23T01:43:41Z
+Database: throwaway local cluster (unix socket only) with a minimal stub of Supabase's auth/storage schemas and roles. Never the live DB.
+stub: OK
+
+=== Apply all migrations in filename order
+applied 53 migrations (last: 20261223120000_study_mode.sql)
+PASS new migration run a second time
+=== Seed: students A and B enrolled in class 1, student N enrolled nowhere
+=== Owner (A)
+ PASS owner adds and reads own cards
+ PASS owner edits own card
+--- EXPECT ERROR: owner writes the schedule directly
+ERROR:  permission denied for table study_cards
+--- EXPECT ERROR: owner sets the schedule on insert
+ERROR:  permission denied for table study_cards
+--- EXPECT ERROR: owner moves a card to another class
+ERROR:  permission denied for table study_cards
+--- EXPECT ERROR: card for another student
+ERROR:  new row violates row-level security policy for table "study_cards"
+=== Reviews: counted once, order-independent
+ PASS first Good -> due 2 days later
+ PASS the same review sent again changes nothing
+ PASS stored once
+--- EXPECT ERROR: same review id inserted directly (unique)
+ERROR:  duplicate key value violates unique constraint "study_reviews_pkey"
+ PASS Good when due -> 5 days
+ PASS an earlier Again from another device arriving late is replayed in its place
+ PASS a device clock a year ahead is corrected
+--- EXPECT ERROR: rating 5
+ERROR:  new row for relation "study_reviews" violates check constraint "study_reviews_rating_check"
+--- EXPECT ERROR: reviews are never changed
+ERROR:  permission denied for table study_reviews
+--- EXPECT ERROR: reviews are not deleted on their own
+ERROR:  permission denied for table study_reviews
+=== Other student in the same class (B)
+ PASS sees none of A's cards
+ PASS sees none of A's reviews
+ PASS cannot edit A's card
+ PASS cannot delete A's card
+ PASS cannot rate A's card (function returns nothing)
+--- EXPECT ERROR: B inserts a review for A's card
+ERROR:  new row violates row-level security policy for table "study_reviews"
+=== Not enrolled (N)
+--- EXPECT ERROR: not enrolled adds a card
+ERROR:  new row violates row-level security policy for table "study_cards"
+=== CHECK limits (A)
+ PASS 500 / 2,000 characters accepted
+--- EXPECT ERROR: question 501 characters
+ERROR:  new row for relation "study_cards" violates check constraint "study_cards_front_len"
+--- EXPECT ERROR: answer 2001 characters
+ERROR:  new row for relation "study_cards" violates check constraint "study_cards_back_len"
+--- EXPECT ERROR: blank question
+ERROR:  new row for relation "study_cards" violates check constraint "study_cards_front_len"
+--- EXPECT ERROR: blank answer
+ERROR:  new row for relation "study_cards" violates check constraint "study_cards_back_len"
+--- EXPECT ERROR: unknown source
+ERROR:  new row for relation "study_cards" violates check constraint "study_cards_source_check"
+=== anon
+--- EXPECT ERROR: anon reads cards
+ERROR:  permission denied for table study_cards
+--- EXPECT ERROR: anon reads reviews
+ERROR:  permission denied for table study_reviews
+--- EXPECT ERROR: anon adds a card
+ERROR:  permission denied for table study_cards
+--- EXPECT ERROR: anon rates
+ERROR:  permission denied for function record_study_review
+--- EXPECT ERROR: anon consumes quota
+ERROR:  permission denied for function consume_ai_quota
+=== consume_ai_quota: calls allowed out of (limit + 3), student and admin
+ PASS student summary = 20
+ PASS student handwriting = 80
+ PASS student slide_overview = 150
+ PASS student audio = 1500
+ PASS student study = 10
+ PASS student unknown = 0
+ PASS admin summary = 100
+ PASS admin handwriting = 400
+ PASS admin slide_overview = 750
+ PASS admin audio = 7500
+ PASS admin study = 50
+ PASS admin unknown = 0
+=== Parallel requests
+PASS 20 requests at once: 10 allowed
+PASS 10 reviews of one card at once: all counted, state as if in order (reps 4, interval 33)
+=== Database and TypeScript schedulers agree
+PASS database schedule = TypeScript schedule for 300 of 300 random histories, reviews inserted in random order (2068 reviews)
+PASS new migration run again with data: OK
+=== Cascades
+ PASS cards of a deleted class are gone
+ PASS and their reviews
+ PASS cards of the other class stay
+ PASS deleting the account removes its cards and reviews
+PASS 35  FAIL 0  EXPECT-ERROR 20  ERROR 20

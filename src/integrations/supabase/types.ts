@@ -1017,6 +1017,103 @@ export type Database = {
           },
         ]
       }
+      study_cards: {
+        Row: {
+          back: string
+          class_id: string
+          created_at: string
+          deleted_at: string | null
+          due_on: string | null
+          ease: number
+          front: string
+          id: string
+          interval_days: number
+          lapses: number
+          last_reviewed_at: string | null
+          reps: number
+          source: string
+          user_id: string
+        }
+        Insert: {
+          back: string
+          class_id: string
+          created_at?: string
+          deleted_at?: string | null
+          due_on?: string | null
+          ease?: number
+          front: string
+          id?: string
+          interval_days?: number
+          lapses?: number
+          last_reviewed_at?: string | null
+          reps?: number
+          source?: string
+          user_id?: string
+        }
+        Update: {
+          back?: string
+          class_id?: string
+          created_at?: string
+          deleted_at?: string | null
+          due_on?: string | null
+          ease?: number
+          front?: string
+          id?: string
+          interval_days?: number
+          lapses?: number
+          last_reviewed_at?: string | null
+          reps?: number
+          source?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_cards_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      study_reviews: {
+        Row: {
+          card_id: string
+          created_at: string
+          id: string
+          rating: number
+          review_day: string
+          reviewed_at: string
+          user_id: string
+        }
+        Insert: {
+          card_id: string
+          created_at?: string
+          id: string
+          rating: number
+          review_day: string
+          reviewed_at: string
+          user_id?: string
+        }
+        Update: {
+          card_id?: string
+          created_at?: string
+          id?: string
+          rating?: number
+          review_day?: string
+          reviewed_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_reviews_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "study_cards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tutor_class_settings: {
         Row: {
           class_id: string
@@ -1233,6 +1330,16 @@ export type Database = {
       can_register: { Args: { _email: string }; Returns: boolean }
       consume_ai_quota: { Args: { _feature: string }; Returns: boolean }
       consume_summary_quota: { Args: never; Returns: string }
+      record_study_review: {
+        Args: {
+          _id: string
+          _card_id: string
+          _rating: number
+          _reviewed_at: string
+          _review_day: string
+        }
+        Returns: Database["public"]["Tables"]["study_cards"]["Row"][]
+      }
       my_plan: { Args: never; Returns: Json }
       current_university_id: { Args: never; Returns: string }
       has_role: {

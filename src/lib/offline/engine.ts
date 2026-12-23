@@ -7,6 +7,7 @@ import { onlineManager, type QueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { supabaseHandlers, type StoredFile } from "./handlers";
+import { putServerCard, type StudyCard } from "@/lib/study-cards";
 import { persistQueries, restoreQueries } from "./persist";
 import { isOffline, readLocalSession } from "./session";
 import { idbStoreFactory, type KV, type StoreFactory } from "./store";
@@ -17,6 +18,7 @@ import type {
   NotePayload,
   Op,
   OpKind,
+  ReviewPayload,
   SlidePayload,
 } from "./types";
 
@@ -45,6 +47,7 @@ export type OpView = {
   nextAttemptAt: number;
   note?: { classId: string; content: string; editedAt: number };
   slide?: SlidePayload;
+  review?: ReviewPayload;
 };
 
 export type OfflineState = {
@@ -107,6 +110,7 @@ function toView(op: Op): OpView {
       editedAt: op.payload.editedAt,
     };
   if (op.kind === "slide") view.slide = op.payload;
+  if (op.kind === "review") view.review = op.payload;
   return view;
 }
 
@@ -144,6 +148,7 @@ function afterSync(
   op: Op,
   result: {
     note?: { id: string; content: string; updatedAt: string };
+    card?: StudyCard | null;
     conflict?: boolean;
     notice?: string;
   },
@@ -186,6 +191,9 @@ function afterSync(
       void client.invalidateQueries({ queryKey: ["my-note", op.payload.classId] });
       void client.invalidateQueries({ queryKey: ["classes"] });
       void client.invalidateQueries({ queryKey: ["my-plan"] });
+      break;
+    case "review":
+      void putServerCard(client, op.payload.cardId, result.card ?? null);
       break;
   }
 }
@@ -380,6 +388,20 @@ export async function queueSummary(classId: string): Promise<void> {
     key: summaryKey(classId),
     group: classGroup(classId),
     payload: { classId },
+  });
+  await refreshOps();
+  kick();
+}
+
+/** Keeps a flashcard rating on the device and queues it for the server. */
+export async function queueReview(payload: ReviewPayload): Promise<void> {
+  const s = await ready();
+  await s.queue.enqueue({
+    kind: "review",
+    key: `review:${payload.reviewId}`,
+    // Ratings of one card are sent in order; one card never holds back another.
+    group: `study-card:${payload.cardId}`,
+    payload,
   });
   await refreshOps();
   kick();

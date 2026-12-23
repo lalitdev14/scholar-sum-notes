@@ -6,6 +6,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { summarizeMyNotes } from "@/lib/notes.functions";
 import { PRO_REQUIRED } from "@/lib/plan-constants";
+import { sendReview } from "@/lib/study-cards";
 import { resolveNoteSync } from "./conflict";
 import { isAlreadyExists } from "./outbox";
 import type { KV } from "./store";
@@ -163,5 +164,6 @@ export function supabaseHandlers(userId: () => string, kv: KV): Handlers {
     slide: (op) => syncSlide(op, userId(), kv),
     handwriting: (op) => syncHandwriting(op, userId()),
     summary: (op) => syncSummary(op),
+    review: async (op) => ({ card: await sendReview(op.payload) }),
   };
 }
