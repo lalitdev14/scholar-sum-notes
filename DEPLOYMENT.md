@@ -60,6 +60,7 @@ into `preprod` afterwards so the two stay in step.
 ### Pre-prod shares the live database
 
 Pre-prod uses the same Supabase project as lectureloop.org. So:
+
 - Test with test accounts (for example `zz-test-…@nyu.edu`) and delete them afterwards.
   Don't change or delete real students' data.
 - A database change (`supabase/migrations/…`) must be run in Supabase **before** the PR is
@@ -82,29 +83,29 @@ Pre-prod uses the same Supabase project as lectureloop.org. So:
 
 Copy them from `.env.example`. Set each one for **Production, Preview and Development**.
 
-| Variable | Needed for |
-| --- | --- |
-| `VITE_SUPABASE_URL` | browser database/auth calls |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | browser database/auth calls |
-| `VITE_SUPABASE_PROJECT_ID` | browser client |
-| `SUPABASE_URL` | server functions |
-| `SUPABASE_PUBLISHABLE_KEY` | server functions (auth middleware) |
-| `SUPABASE_SERVICE_ROLE_KEY` | admin panel (user directory, roles, class management) |
-| `ADMIN_AUDIT_PEPPER` | admin portal: secret mixed into the IP and email hashes in the audit log and sign-in throttle (server-only, see 3e) |
-| one AI key (see below) | AI note summaries, handwriting transcription, slide overviews |
-| `TUTOR_AI_BASE_URL`, `TUTOR_AI_API_KEY`, `TUTOR_AI_MODEL` | Concept tutor chatbot LLM (optional, falls back to the AI key; see below) |
-| `TUTOR_ENABLED`, `TUTOR_DAILY_TOKENS_*`, `TUTOR_GLOBAL_DAILY_TOKENS`, … | Concept tutor cost guard (optional; safe defaults — see "Tutor token limits" below) |
-| `VITE_VAPID_PUBLIC_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `REMINDERS_CRON_SECRET` | class push reminders (optional, see 3d) |
+| Variable                                                                                                   | Needed for                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`                                                                                        | browser database/auth calls                                                                                         |
+| `VITE_SUPABASE_PUBLISHABLE_KEY`                                                                            | browser database/auth calls                                                                                         |
+| `VITE_SUPABASE_PROJECT_ID`                                                                                 | browser client                                                                                                      |
+| `SUPABASE_URL`                                                                                             | server functions                                                                                                    |
+| `SUPABASE_PUBLISHABLE_KEY`                                                                                 | server functions (auth middleware)                                                                                  |
+| `SUPABASE_SERVICE_ROLE_KEY`                                                                                | admin panel (user directory, roles, class management)                                                               |
+| `ADMIN_AUDIT_PEPPER`                                                                                       | admin portal: secret mixed into the IP and email hashes in the audit log and sign-in throttle (server-only, see 3e) |
+| one AI key (see below)                                                                                     | AI note summaries, handwriting transcription, slide overviews                                                       |
+| `TUTOR_AI_BASE_URL`, `TUTOR_AI_API_KEY`, `TUTOR_AI_MODEL`                                                  | Concept tutor chatbot LLM (optional, falls back to the AI key; see below)                                           |
+| `TUTOR_ENABLED`, `TUTOR_DAILY_TOKENS_*`, `TUTOR_GLOBAL_DAILY_TOKENS`, …                                    | Concept tutor cost guard (optional; safe defaults — see "Tutor token limits" below)                                 |
+| `VITE_VAPID_PUBLIC_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `REMINDERS_CRON_SECRET` | class push reminders (optional, see 3d)                                                                             |
 
 ### AI key (pluggable)
 
 `src/lib/ai-gateway.server.ts` picks the first provider it finds:
 
-| Set this | Provider used | Default model |
-| --- | --- | --- |
-| `AI_BASE_URL` + `AI_API_KEY` | any OpenAI-compatible endpoint | `gpt-4o-mini` |
-| `OPENAI_API_KEY` | OpenAI | `gpt-4o-mini` |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | Google AI | `gemini-3.8-flash` |
+| Set this                       | Provider used                  | Default model      |
+| ------------------------------ | ------------------------------ | ------------------ |
+| `AI_BASE_URL` + `AI_API_KEY`   | any OpenAI-compatible endpoint | `gpt-4o-mini`      |
+| `OPENAI_API_KEY`               | OpenAI                         | `gpt-4o-mini`      |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Google AI                      | `gemini-3.8-flash` |
 
 Override the model anywhere with `AI_TEXT_MODEL`.
 
@@ -113,11 +114,11 @@ Override the model anywhere with `AI_TEXT_MODEL`.
 The **Concept tutor** chatbot (class page and dashboard → "Ask the tutor") talks to any
 OpenAI-compatible chat endpoint (`/chat/completions` with streaming). Server-only — never `VITE_`:
 
-| Variable | Meaning | Default |
-| --- | --- | --- |
-| `TUTOR_AI_BASE_URL` | base URL of the endpoint, e.g. `https://api.example.com/v1` | — (use the AI key above) |
-| `TUTOR_AI_API_KEY` | its key, sent as `Authorization: Bearer …` (optional for keyless endpoints) | — |
-| `TUTOR_AI_MODEL` | model id | `gpt-4o-mini` (or the main provider's model) |
+| Variable            | Meaning                                                                     | Default                                      |
+| ------------------- | --------------------------------------------------------------------------- | -------------------------------------------- |
+| `TUTOR_AI_BASE_URL` | base URL of the endpoint, e.g. `https://api.example.com/v1`                 | — (use the AI key above)                     |
+| `TUTOR_AI_API_KEY`  | its key, sent as `Authorization: Bearer …` (optional for keyless endpoints) | —                                            |
+| `TUTOR_AI_MODEL`    | model id                                                                    | `gpt-4o-mini` (or the main provider's model) |
 
 Without `TUTOR_AI_BASE_URL` the tutor falls back to the AI key above (`TUTOR_AI_MODEL` still
 overrides the model). With nothing configured the panel says "The tutor isn't set up yet".
@@ -131,25 +132,25 @@ limit is a server env var (no `VITE_`); leave a variable unset for its default. 
 (empty, text, `0`, negative, decimals) are ignored and the default is used, so a typo can't
 remove a limit. Redeploy after changing them.
 
-| Variable | Meaning | Default |
-| --- | --- | --- |
-| `TUTOR_ENABLED` | kill switch: `false` (or `0` / `off` / `no`) turns the tutor off — the panel says "The tutor is turned off" and the API returns 503 without calling the model | on |
-| `TUTOR_MAX_OUTPUT_TOKENS_SIMPLE` | output cap per answer, Simple level | `450` |
-| `TUTOR_MAX_OUTPUT_TOKENS_STANDARD` | output cap per answer, Standard level | `800` |
-| `TUTOR_MAX_OUTPUT_TOKENS_DEEP` | output cap per answer, In depth level | `1300` |
-| `TUTOR_HISTORY_MAX_MESSAGES` | earlier messages sent with each question (max 12) | `8` |
-| `TUTOR_HISTORY_MAX_CHARS` | total characters of those messages | `6000` |
-| `TUTOR_HISTORY_ANSWER_MAX_CHARS` | each earlier tutor answer is shortened to this | `1500` |
-| `TUTOR_NOTES_MAX_CHARS` | "Use my notes" excerpt | `4000` |
-| `TUTOR_DAILY_TOKENS_FREE` | tokens per Free student per day (UTC) | `40000` |
-| `TUTOR_DAILY_TOKENS_PRO` | tokens per Pro student per day (UTC) | `300000` |
-| `TUTOR_DAILY_TOKENS_PRO_PLUS` | tokens per Pro Plus student per day (UTC); never less than Pro | `900000` |
-| `TUTOR_MIN_TOKENS_LEFT` | a question is refused when fewer tokens than this are left today | `500` |
-| `TUTOR_PER_MINUTE` | questions per student per minute ("Slow down a little…" after that) | `5` |
-| `TUTOR_DAILY_MESSAGES_FREE` | messages per Free student per day (UTC) | `20` |
-| `TUTOR_DAILY_MESSAGES_PRO` | messages per Pro student per day (UTC) | `200` |
-| `TUTOR_DAILY_MESSAGES_PRO_PLUS` | messages per Pro Plus student per day (UTC); never less than Pro | `600` |
-| `TUTOR_GLOBAL_DAILY_TOKENS` | tokens per day for **all** students together; when reached the tutor "is resting for today" | unset = no site-wide cap |
+| Variable                           | Meaning                                                                                                                                                       | Default                  |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `TUTOR_ENABLED`                    | kill switch: `false` (or `0` / `off` / `no`) turns the tutor off — the panel says "The tutor is turned off" and the API returns 503 without calling the model | on                       |
+| `TUTOR_MAX_OUTPUT_TOKENS_SIMPLE`   | output cap per answer, Simple level                                                                                                                           | `450`                    |
+| `TUTOR_MAX_OUTPUT_TOKENS_STANDARD` | output cap per answer, Standard level                                                                                                                         | `800`                    |
+| `TUTOR_MAX_OUTPUT_TOKENS_DEEP`     | output cap per answer, In depth level                                                                                                                         | `1300`                   |
+| `TUTOR_HISTORY_MAX_MESSAGES`       | earlier messages sent with each question (max 12)                                                                                                             | `8`                      |
+| `TUTOR_HISTORY_MAX_CHARS`          | total characters of those messages                                                                                                                            | `6000`                   |
+| `TUTOR_HISTORY_ANSWER_MAX_CHARS`   | each earlier tutor answer is shortened to this                                                                                                                | `1500`                   |
+| `TUTOR_NOTES_MAX_CHARS`            | "Use my notes" excerpt                                                                                                                                        | `4000`                   |
+| `TUTOR_DAILY_TOKENS_FREE`          | tokens per Free student per day (UTC)                                                                                                                         | `40000`                  |
+| `TUTOR_DAILY_TOKENS_PRO`           | tokens per Pro student per day (UTC)                                                                                                                          | `300000`                 |
+| `TUTOR_DAILY_TOKENS_PRO_PLUS`      | tokens per Pro Plus student per day (UTC); never less than Pro                                                                                                | `900000`                 |
+| `TUTOR_MIN_TOKENS_LEFT`            | a question is refused when fewer tokens than this are left today                                                                                              | `500`                    |
+| `TUTOR_PER_MINUTE`                 | questions per student per minute ("Slow down a little…" after that)                                                                                           | `5`                      |
+| `TUTOR_DAILY_MESSAGES_FREE`        | messages per Free student per day (UTC)                                                                                                                       | `20`                     |
+| `TUTOR_DAILY_MESSAGES_PRO`         | messages per Pro student per day (UTC)                                                                                                                        | `200`                    |
+| `TUTOR_DAILY_MESSAGES_PRO_PLUS`    | messages per Pro Plus student per day (UTC); never less than Pro                                                                                              | `600`                    |
+| `TUTOR_GLOBAL_DAILY_TOKENS`        | tokens per day for **all** students together; when reached the tutor "is resting for today"                                                                   | unset = no site-wide cap |
 
 How it works: tokens are the provider's reported input + output usage (estimated at ~4
 characters per token when the provider doesn't report it) and are stored in `ai_usage` with
@@ -178,10 +179,10 @@ Most of these can also be changed without a redeploy in the admin portal → **C
 The Transcribe tab's AI mode uses **Whisper** when one of these is set (`src/lib/whisper.server.ts`),
 otherwise it falls back to the AI key above:
 
-| Set this | Provider used | Default model |
-| --- | --- | --- |
-| `GROQ_API_KEY` | Groq (fast, about $0.11 per audio hour) | `whisper-large-v3` |
-| `WHISPER_API_KEY` (+ optional `WHISPER_BASE_URL`) | OpenAI or any OpenAI-compatible endpoint | `whisper-1` |
+| Set this                                          | Provider used                            | Default model      |
+| ------------------------------------------------- | ---------------------------------------- | ------------------ |
+| `GROQ_API_KEY`                                    | Groq (fast, about $0.11 per audio hour)  | `whisper-large-v3` |
+| `WHISPER_API_KEY` (+ optional `WHISPER_BASE_URL`) | OpenAI or any OpenAI-compatible endpoint | `whisper-1`        |
 
 Override the model with `WHISPER_MODEL` (e.g. `whisper-large-v3-turbo`, `gpt-4o-transcribe`).
 When Whisper is configured, AI mode becomes the default in the Transcribe tab.
@@ -213,7 +214,6 @@ These are the steps used to set it up, for reference or for a new environment:
    Project Settings → API into your Vercel environment variables.
 6. If you did not restore a backup, sign up and set roles in the `user_roles` table
    for the first admin.
-
 
 ## 3c. Google Calendar sync (removed)
 
@@ -399,10 +399,10 @@ confirmations) in 15 minutes. Every attempt is logged. Students and faculty are 
 
 **Two-factor is a switch, and it is currently OFF** (REQ-2026-12-08-admin-two-factor-off-switch):
 
-| `require_mfa` | Admin sign-in | Sensitive actions |
-| --- | --- | --- |
+| `require_mfa`          | Admin sign-in                                                                                         | Sensitive actions                                               |
+| ---------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | `false` (default, now) | email + password only; no QR code or code screen, also for admins who already set up an authenticator | "Confirm your password" (password re-entered within 10 minutes) |
-| `true` | email + password, then an authenticator-app code (TOTP); first sign-in shows the QR code | a fresh 6-digit code (within 10 minutes) |
+| `true`                 | email + password, then an authenticator-app code (TOTP); first sign-in shows the QR code              | a fresh 6-digit code (within 10 minutes)                        |
 
 ### Turning two-factor on or off
 
@@ -646,7 +646,7 @@ Study mode is **off for students** until a super admin turns it on.
    run twice; running it again keeps the saved settings.
 2. Try it: as an admin, open **Study** on pre-prod, make cards from your own notes in a class you
    are enrolled in, and judge them. Students see nothing yet.
-3. When the cards are good enough: Admin → **Study mode** → *On for students* → Save.
+3. When the cards are good enough: Admin → **Study mode** → _On for students_ → Save.
 
 **Pre-prod and live share one database, so they share this switch.** Turning it on while testing
 pre-prod also opens it on the live site as soon as the live site has this code. To open it on
@@ -655,13 +655,13 @@ pre-prod only, set `STUDY_ENABLED=false` for Production in Vercel first (and red
 Admin → Study mode (every admin can look, only the super admin saves, with password or code; each
 change is in the audit log as `study.settings.update` with before and after):
 
-| Setting | Default | Notes |
-| --- | --- | --- |
-| On for students | off | Admins can always try it. Turning it off deletes nothing. |
-| AI cards a day, Free | 3 | Counted in cards, 0 to 100. 0 = AI cards are Pro only. Practice tests are for Pro and Pro Plus only. |
-| AI generations a day, Pro | 10 | One set of up to 20 cards or one practice test. Admins get 5x this. |
-| AI generations a day, Pro Plus | 30 | 1 to 100, never less than Pro. Needs the SQL file in section 3l. |
-| Whole site per day | 200 | Everyone together, failed tries and admins included. Empty = 200. "No site-wide limit" is a separate choice. |
+| Setting                        | Default | Notes                                                                                                        |
+| ------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------ |
+| On for students                | off     | Admins can always try it. Turning it off deletes nothing.                                                    |
+| AI cards a day, Free           | 3       | Counted in cards, 0 to 100. 0 = AI cards are Pro only. Practice tests are for Pro and Pro Plus only.         |
+| AI generations a day, Pro      | 10      | One set of up to 20 cards or one practice test. Admins get 5x this.                                          |
+| AI generations a day, Pro Plus | 30      | 1 to 100, never less than Pro. Needs the SQL file in section 3l.                                             |
+| Whole site per day             | 200     | Everyone together, failed tries and admins included. Empty = 200. "No site-wide limit" is a separate choice. |
 
 - Days are UTC. At the site limit students see "Study mode is resting for today"; reviewing works.
 - A try that gives no usable cards is given back to the student, at most 3 a day, so a student can
@@ -703,7 +703,7 @@ Run `supabase/migrations/20261223150000_pro_trial_free_cards.sql` in the Supabas
   their older versions of `my_plan()` and `study_access()`. Its check shows whether that happened.
   Then run the file in section 3l again too, if you have run it before.
 - Until it has run the app works as before, and Admin → Pro plans and → Study mode name the file.
-- An admin's choice always wins: approving Pro has no end date, and Admin → Pro plans → *End trial*
+- An admin's choice always wins: approving Pro has no end date, and Admin → Pro plans → _End trial_
   moves a new account to Free at once.
 - To stop giving trials: `UPDATE public.pro_trial_settings SET starts_at = 'infinity';` (this also
   ends the ones running).
@@ -729,11 +729,21 @@ Run `supabase/migrations/20261223200000_pro_plus.sql` in the Supabase SQL editor
   someone to Free clears the mark, so giving them Pro later gives plain Pro.
 - **Until the live site has this code, approve Pro Plus requests on pre-prod.** The live admin page
   shows them as ordinary requests, and approving one there gives Pro, not Pro Plus. To correct that:
-  Admin → Pro plans → *Move to Pro Plus* on pre-prod.
+  Admin → Pro plans → _Move to Pro Plus_ on pre-prod.
 - Limits: 600 tutor messages and 900,000 tokens a day (Admin → Concept tutor), 30 AI generations a
   day (Admin → Study mode). Everything else is the same as Pro. Admins keep the limits they had.
 - Two optional environment variables, `TUTOR_DAILY_MESSAGES_PRO_PLUS` and
   `TUTOR_DAILY_TOKENS_PRO_PLUS`. No payment is taken in the app.
+
+## 3m. Admin sign-ins and active users
+
+Run `supabase/migrations/20261224180000_user_activity.sql` in the Supabase SQL editor.
+
+- It needs no other file, changes no saved data and can be run twice. It ends with a check: every
+  row should say `true`.
+- Until it has run, Admin → Sign-ins shows only each account's last sign-in, and names the file.
+- Counting starts when it has run and the new code is live; earlier days can't be recovered.
+- It keeps one row per person per day (first use, last use, sign-in), for 30 days.
 
 ## 4. Post-deploy checklist
 
@@ -772,8 +782,8 @@ bun run dev            # http://localhost:8080
 ## Backups (nightly, two copies)
 
 `.github/workflows/nightly-db-backup.yml` runs every night at **midnight New York time**
-(05:00 UTC; 01:00 during daylight saving) and can also be run by hand (Actions → *Nightly
-database backup* → *Run workflow*). It dumps the whole production database with the Supabase
+(05:00 UTC; 01:00 during daylight saving) and can also be run by hand (Actions → _Nightly
+database backup_ → _Run workflow_). It dumps the whole production database with the Supabase
 CLI (roles, schema, all data including accounts, notes, classes and transcripts), checks the
 dump isn't empty or partial, **encrypts it (AES-256) with your passphrase**, and keeps:
 
@@ -785,21 +795,23 @@ dump isn't empty or partial, **encrypts it (AES-256) with your passphrase**, and
 GitHub emails you if a nightly run fails.
 
 ### One-time setup
-1. **Create the backup project:** in Supabase, *New project* → name `lectureloop-backup`, same
+
+1. **Create the backup project:** in Supabase, _New project_ → name `lectureloop-backup`, same
    region (East US). Free plan is fine. Save its database password in your password manager.
-2. **Backup project keys:** in the backup project, *Project Settings → API Keys*: copy the
+2. **Backup project keys:** in the backup project, _Project Settings → API Keys_: copy the
    Project URL and a **secret** key.
-3. **Production connection string:** in the production project, *Connect* → **Session pooler**
-   → URI, and put the database password in it (reset it under *Database → Settings* if needed).
+3. **Production connection string:** in the production project, _Connect_ → **Session pooler**
+   → URI, and put the database password in it (reset it under _Database → Settings_ if needed).
    Use the session pooler: GitHub runners can't reach the direct (IPv6) address.
 4. **Passphrase:** generate one (for example `openssl rand -base64 32`) and keep it in your
    password manager. **Without it, the backups can't be opened.**
-5. In GitHub, *Settings → Secrets and variables → Actions → New repository secret*, add:
+5. In GitHub, _Settings → Secrets and variables → Actions → New repository secret_, add:
    `PROD_DB_URL`, `BACKUP_PASSPHRASE`, `BACKUP_SUPABASE_URL`, `BACKUP_SUPABASE_SERVICE_KEY`.
 6. Run the workflow once by hand and check it goes green and a file appears in the backup
-   project's *Storage → db-backups*.
+   project's _Storage → db-backups_.
 
 ### Restoring
+
 Download a backup (from the backup project's storage or the workflow run's artifacts), then:
 
 ```bash

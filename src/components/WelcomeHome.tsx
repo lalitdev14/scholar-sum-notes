@@ -12,6 +12,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SemesterSubjectsDialog } from "@/components/SemesterSubjectsDialog";
 import { NextLectureCard } from "@/components/NextLectureCard";
 import { RemindersCard } from "@/components/RemindersCard";
+import { useRecordActivity } from "@/hooks/use-record-activity";
 import { supabase } from "@/integrations/supabase/client";
 import { Greeting, GreetingLine } from "@/components/HomeGreeting";
 import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
@@ -122,6 +123,8 @@ export function WelcomeHome() {
   const [openedFromButton, setOpenedFromButton] = useState(false);
   const autoOpened = useRef(false);
   const userId = data?.userId ?? "";
+  // Home is outside the signed-in layout, which records activity on the other pages.
+  useRecordActivity(userId);
   const hasClasses = (data?.classes.length ?? 0) > 0;
   useEffect(() => {
     if (!userId || hasClasses || autoOpened.current || isSubjectsDone(userId)) return;
