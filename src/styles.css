@@ -847,6 +847,24 @@
     linear-gradient(transparent, #000 8%, #000 91%, transparent);
   mask-composite: intersect;
 }
+/* Cuts out the banner on the lamp post, in both drawings: only open sky is behind it. */
+.campus-no-banner {
+  clip-path: polygon(
+    evenodd,
+    0 0,
+    100% 0,
+    100% 100%,
+    0 100%,
+    0 0,
+    72.35% 23.2%,
+    79.1% 22.2%,
+    79.45% 22.2%,
+    79.45% 45.5%,
+    72.45% 47%,
+    72.35% 23.2%,
+    0 0
+  );
+}
 /* The light behind the drawing: its paper and sky are see-through. */
 .campus-light {
   inset: 0;

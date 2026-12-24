@@ -88,7 +88,14 @@ function useScene(): CampusScene | null {
  * street lamp are over it (`campus-*` in styles.css). The button pauses the movement, remembered
  * on this device; it starts paused for people who ask their device for less motion.
  */
-export function CampusPicture({ className }: { className?: string }) {
+export function CampusPicture({
+  className,
+  withBanner = true,
+}: {
+  className?: string;
+  /** False leaves out the NYU banner on the street lamp. */
+  withBanner?: boolean;
+}) {
   const [paused, setPaused] = useState(false);
   const scene = useScene();
   useEffect(() => {
@@ -111,8 +118,10 @@ export function CampusPicture({ className }: { className?: string }) {
       // Still pauses for this page.
     }
   }
-  const picture =
-    "h-auto w-full motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500";
+  const picture = cn(
+    "h-auto w-full motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500",
+    !withBanner && "campus-no-banner",
+  );
   const shared = { alt: "", width: 1200, height: 800, loading: "lazy", draggable: false } as const;
   return (
     <figure className={className} data-testid="campus-picture" data-paused={paused || undefined}>

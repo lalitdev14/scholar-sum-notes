@@ -40,6 +40,7 @@ The campus picture was cut from screenshots and only had leaves, stars and a lam
 | AC-4 | Dark theme: evening; after 11 pm bluer light and a quieter lamp |
 | AC-5 | Extra by season: petals (spring), butterflies (summer, by day), golden leaves (autumn), snow (winter); holiday lights in December; confetti 10-24 May |
 | AC-6 | Pause works and is remembered; starts paused for people who ask for less motion |
+| AC-7 | Landing page: the top bar is violet, not black, and the picture has no NYU banner (Home keeps it) |
 
 ## 6. Design / technical notes
 
@@ -77,3 +78,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | ---------- | ---- | ------ | ------- |
 | 2026-12-24T09:31:42Z | Requirement analyst | Requirement created | Campus picture follows time and season |
 | 2026-12-24T09:36:42Z | Product owner | Steps 3-5 waived | Standing instruction: develop it and raise the PR. Artwork and animation supplied as WashingtonSquare.zip |
+| 2026-12-24T09:42:10Z | Product owner | Added to scope | Violet landing bar; no NYU banner in the landing picture |
