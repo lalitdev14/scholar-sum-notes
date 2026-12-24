@@ -16,7 +16,7 @@ Status values: Draft → Ready for build → In build → In test → In PM revi
 
 > give a pro label to anyone who is on pro or pro plus, on lectureloop; and remove beta for them
 
-Follow-ups: "make pro plus golden", "sparkling golden".
+Follow-ups: "make pro plus golden", "sparkling golden", "take the 3rd one and increase the + size" (the 3rd one: "PRO+").
 
 ## 2. Problem / goal
 
@@ -35,10 +35,10 @@ Members can't see that they are on Pro. Show their plan beside the logo instead 
 
 | ID   | Criterion |
 | ---- | --------- |
-| AC-1 | Pro members, trial accounts and admins see "Pro"; Pro Plus members see "Pro Plus"; neither sees Beta, not even while the page loads. |
+| AC-1 | Pro members, trial accounts and admins see "Pro"; Pro Plus members see "Pro+" with a large plus; none of them sees Beta, not even while the page loads. |
 | AC-2 | Free students and signed-out visitors still see Beta. |
 | AC-3 | Pro Plus is sparkling gold: it sparkles when a page opens and on hover, then rests. It stays still for people who ask for reduced motion. |
-| AC-4 | It fits from 1440 to 320 px without covering anything. Below 390 px Pro Plus reads "Pro+". Screen readers hear the full plan name. |
+| AC-4 | It fits from 1440 to 320 px without covering anything. Screen readers hear the full plan name. |
 
 ## 6. Design / technical notes
 

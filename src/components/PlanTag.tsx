@@ -30,9 +30,11 @@ export function useHeaderTag() {
       >
         {tier === "pro_plus" ? (
           <>
-            {/* On the narrowest phones the full name would cut the wordmark. */}
-            <span className="max-[389px]:hidden">{name}</span>
-            <span className="min-[390px]:hidden">Pro+</span>
+            Pro
+            {/* Bigger than the letters without making the pill taller. */}
+            <span className="relative -top-px -my-1 text-[15px] font-bold leading-none tracking-normal">
+              +
+            </span>
           </>
         ) : (
           name
