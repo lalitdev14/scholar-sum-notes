@@ -771,3 +771,41 @@
     animation: none;
   }
 }
+
+/*
+ * Pro Plus label in the header: gold, with a gleam that passes over it and two small stars.
+ * It sparkles when a page opens and on hover, then rests, so nothing moves while writing notes.
+ */
+.plan-tag-gold {
+  position: relative;
+  color: #2b1a00;
+  background:
+    linear-gradient(110deg, transparent 40%, rgb(255 255 255 / 0.9) 50%, transparent 60%) 150% 0 / 250% 100% no-repeat,
+    linear-gradient(180deg, #ffeeb0, #f6c945 50%, #dda021);
+  box-shadow: inset 0 0 0 1px rgb(255 246 214 / 0.7), 0 0 8px rgb(255 208 84 / 0.55);
+}
+.plan-tag-gold::before,
+.plan-tag-gold::after {
+  content: "";
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: #fffbe8;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  pointer-events: none;
+}
+.plan-tag-gold::before { top: -5px; right: 3px; }
+.plan-tag-gold::after { bottom: -4px; left: 4px; width: 7px; height: 7px; }
+@media (prefers-reduced-motion: no-preference) {
+  .plan-tag-gold { animation: plan-gleam 2.4s ease-in-out 3; }
+  .plan-tag-gold::before { animation: plan-twinkle 1.2s ease-in-out 6; }
+  .plan-tag-gold::after { animation: plan-twinkle 1.2s ease-in-out 0.6s 6; }
+  a:hover > .plan-tag-gold { animation: plan-gleam-again 2.4s ease-in-out infinite; }
+  a:hover > .plan-tag-gold::before { animation: plan-twinkle-again 1.2s ease-in-out infinite; }
+  a:hover > .plan-tag-gold::after { animation: plan-twinkle-again 1.2s ease-in-out 0.6s infinite; }
+}
+/* The hover copies have their own names, so hovering starts them again. */
+@keyframes plan-gleam { 60%, 100% { background-position: -50% 0, 0 0; } }
+@keyframes plan-gleam-again { 60%, 100% { background-position: -50% 0, 0 0; } }
+@keyframes plan-twinkle { 50% { opacity: 0.15; transform: scale(0.4) rotate(45deg); } }
+@keyframes plan-twinkle-again { 50% { opacity: 0.15; transform: scale(0.4) rotate(45deg); } }

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BetaTag, BETA_LOGO_LABEL } from "@/components/BetaTag";
+import { useHeaderTag } from "@/components/PlanTag";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
   // Admin accounts get a way into the separate admin portal (/admin); students never see it.
   const { showAdminLink } = useRoles();
   const study = useStudyAccess();
+  const { tag, logoLabel } = useHeaderTag();
   const uniTheme = useUniversityTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -133,11 +134,11 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
             to="/dashboard"
             className="flex min-w-0 items-center gap-2 max-sm:min-h-10"
             style={{ color: "#fff" }}
-            aria-label={BETA_LOGO_LABEL}
+            aria-label={logoLabel}
           >
             <GraduationCap className="h-5 w-5 shrink-0" style={{ color: "#fff" }} />
             <span className="truncate font-display text-lg font-bold sm:text-xl">LectureLoop</span>
-            <BetaTag tone="onDark" />
+            {tag}
           </Link>
 
           <nav className="hidden items-center gap-1 lg:flex lg:max-xl:gap-0 lg:max-xl:[&_a]:px-2.5">
@@ -282,7 +283,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
               >
                 <p className="flex items-center gap-2 font-display text-lg font-bold">
                   LectureLoop
-                  <BetaTag tone="onDark" />
+                  {tag}
                 </p>
                 {me?.full_name && (
                   <p className="mt-2 flex min-w-0 items-center gap-2 text-sm text-white/90">
