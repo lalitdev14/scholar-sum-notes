@@ -7,6 +7,9 @@
 
 @theme inline {
   --color-bold-page: var(--bold-page);
+  --color-campus-ink: var(--campus-ink);
+  --color-campus-line: var(--campus-line);
+  --color-campus-button: var(--campus-button);
   --color-bold-block: var(--bold-block);
   --color-bold-hover: var(--bold-hover);
   --color-bold-ink: var(--bold-ink);
@@ -37,6 +40,10 @@
 
 :root {
   --bold-page: #f4f4f1;
+  /* First screen of the landing page: matches the campus picture. */
+  --campus-ink: #5b34b0;
+  --campus-line: #b39ce8;
+  --campus-button: #6537b5;
   --bold-block: #ffffff;
   --bold-hover: #ececea;
   --bold-ink: #0d0d12;
@@ -69,6 +76,9 @@
 
 .dark {
   --bold-page: #0f0f15;
+  --campus-ink: #c4a5f9;
+  --campus-line: #a684e8;
+  --campus-button: #7a48d1;
   --bold-block: #1a1a23;
   --bold-hover: #272732;
   --bold-ink: #f2f2f5;

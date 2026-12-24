@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowRight, ChevronDown, GraduationCap } from "lucide-react";
+import { ArrowRight, ChevronDown, CirclePlay, GraduationCap } from "lucide-react";
 import { INK_PANEL, VIOLET, headingFont } from "@/lib/bold-theme";
+import { CampusPicture } from "@/components/CampusPicture";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { PLANS } from "@/lib/plan-constants";
 import { FREE_SUMMARIES_PER_WEEK, PRO_SUMMARIES_PER_DAY } from "@/lib/plan-usage";
 import {
   ClassPagePreview,
-  HeroNextLecture,
   LandingVisualStyles,
   OfflineVisual,
   PrivateVisual,
@@ -242,56 +242,62 @@ export function LandingMain() {
 
       {/* Hero */}
       <section
-        className={`${container} grid items-center gap-12 pb-16 pt-12 sm:pt-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-16 lg:pb-24`}
+        className={`${container} grid items-center gap-10 pb-16 pt-12 sm:pt-16 lg:grid-cols-2 lg:gap-12 lg:pb-24`}
         aria-labelledby="hero-title"
       >
         <div className="min-w-0">
-          <span className="inline-flex items-center gap-2 rounded-full bg-bold-block px-3 py-1.5 text-xs font-semibold text-bold-ink shadow-sm">
-            <span className="h-2 w-2 rounded-full bg-[#d6ff5c] ring-2 ring-[#6d4aff]" />
+          <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.1em] text-campus-ink">
+            <GraduationCap className="h-5 w-5" aria-hidden="true" />
             For NYU students
-          </span>
+          </p>
           <h1
             id="hero-title"
-            className="mt-6 text-[2.5rem] font-bold leading-[1.06] tracking-[-0.02em] text-balance text-bold-ink sm:text-[3.5rem] xl:text-[4.25rem]"
+            className="mt-6 text-[2.75rem] font-bold leading-[1.1] tracking-[-0.02em] text-bold-ink sm:text-[3.5rem] xl:text-[4.25rem]"
             style={headingFont}
           >
-            Your own notes for every NYU class,{" "}
-            <span className="text-bold-violet-text">next to the slides</span>,{" "}
-            <span className="relative whitespace-nowrap">
-              <span className="relative z-10">summarized by AI.</span>
-              <span
-                className="absolute inset-x-0 bottom-[0.08em] -z-0 h-[0.28em] rounded-sm bg-[#d6ff5c] opacity-80 dark:bg-[#6d4aff] dark:opacity-70"
-                aria-hidden="true"
-              />
+            Every lecture,
+            <span className="block font-medium italic text-campus-ink">
+              in your{" "}
+              <span className="relative inline-block">
+                words.
+                <svg
+                  viewBox="0 0 160 14"
+                  preserveAspectRatio="none"
+                  className="absolute -bottom-[0.12em] left-0 h-[0.16em] w-full text-campus-line"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M1 9C40 3 100 0 159 3 110 3 60 6 1 11Z" />
+                  <path d="M32 13C70 8 110 6 150 7 112 8 76 10 32 14Z" />
+                </svg>
+              </span>
             </span>
           </h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-bold-text">
-            Type or handwrite with Apple Pencil on the lecture slides, record and transcribe the
-            lecture, and get a clear AI summary of what <em>you</em> wrote. Private to you, ready
-            for revision.
+          <p className="mt-8 max-w-[30rem] text-lg leading-relaxed text-bold-text">
+            Take notes right beside your slides, record class, and turn what you wrote into an AI
+            summary for review.
           </p>
-          <div className="mt-9 flex flex-wrap gap-3">
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
             <Link
               to="/auth"
-              className={`${pill} text-white shadow-[0_12px_30px_-12px_rgba(109,74,255,0.85)] hover:brightness-110`}
-              style={{ backgroundColor: VIOLET, outlineColor: VIOLET }}
+              className="inline-flex items-center justify-center rounded-xl bg-campus-button px-7 py-4 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-campus-button"
             >
-              Get started free <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              Get started free
             </Link>
             <a
               href="#tour"
-              className={`${pill} border-2 border-bold-ink bg-bold-block text-bold-ink outline-bold-ink hover:bg-bold-hover`}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-bold-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-campus-button"
             >
-              Take a look <ArrowDown className="h-4 w-4" aria-hidden="true" />
+              <CirclePlay className="h-5 w-5 text-campus-ink" aria-hidden="true" />
+              See a sample class
             </a>
           </div>
-          <p className="mt-5 text-sm font-medium text-bold-muted">
-            Sign in with your NYU email · {FREE_SUMMARIES_PER_WEEK} free AI summaries a week · no
-            card needed
+          <p className="mt-6 text-sm text-bold-muted">
+            {FREE_SUMMARIES_PER_WEEK} free AI summaries a week · No credit card needed
           </p>
         </div>
 
-        <HeroNextLecture />
+        <CampusPicture className="mx-auto w-full max-w-[38rem] lg:max-w-none" />
       </section>
 
       {/* Product tour */}

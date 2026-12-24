@@ -12,6 +12,7 @@ import { formatFullName } from "@/lib/format-name";
 import { LAST_CLASS_KEY } from "@/lib/last-class";
 import { isTourDoneOnDevice, startTour } from "@/components/GuidedTour";
 import { shouldAutoStartTour } from "@/lib/tour-steps";
+import { CampusPicture } from "@/components/CampusPicture";
 import { AskTutorButton } from "@/components/tutor/AskTutorButton";
 
 type Activity = "typed" | "handwriting" | "opened";
@@ -179,7 +180,7 @@ export function WelcomeHome() {
   return (
     <div className="flex-1 bg-home-page">
       <main className="mx-auto w-full max-w-[100rem] px-4 pb-20 pt-10 sm:px-6 sm:pt-14 lg:px-10 xl:px-16 min-[87.5rem]:max-w-6xl min-[87.5rem]:px-10">
-        <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:gap-12">
+        <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,31rem)] lg:gap-x-12">
           {/* Welcome note */}
           <section aria-labelledby="welcome-title" className="min-w-0">
             <div className="flex items-center justify-between gap-3">
@@ -372,6 +373,9 @@ export function WelcomeHome() {
               </Link>
             </section>
           )}
+
+          {/* Day or night campus, with the theme. Last on phones, so the class card stays up. */}
+          <CampusPicture className="mx-auto w-full max-w-[34rem] lg:col-start-2 lg:row-span-2 lg:row-start-1" />
         </div>
 
         {/* Countdown to the next lecture (from the student's saved NYU sections) */}
