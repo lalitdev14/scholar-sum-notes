@@ -830,3 +830,85 @@
 @keyframes plan-gleam-again { 60%, 100% { background-position: -50% 0, 0 0; } }
 @keyframes plan-twinkle { 50% { opacity: 0.15; transform: scale(0.4) rotate(45deg); } }
 @keyframes plan-twinkle-again { 50% { opacity: 0.15; transform: scale(0.4) rotate(45deg); } }
+
+/* The campus picture's movement (src/components/CampusPicture.tsx): leaves by day and night,
+   stars and the street lamp's glow at night. Only opacity and transform move. */
+.campus-star,
+.campus-leaf,
+.campus-glow {
+  position: absolute;
+  animation: campus-twinkle 5s ease-in-out infinite;
+}
+.campus-star {
+  fill: #ffe9a8;
+}
+.campus-leaf {
+  fill: #6f55b5;
+  opacity: 0;
+  animation-name: campus-leaf;
+  animation-timing-function: linear;
+}
+.dark .campus-leaf {
+  fill: #d48be0;
+}
+.campus-glow {
+  left: 60%;
+  top: 6%;
+  width: 16%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 178 72 / 0.55), rgb(255 150 50 / 0) 68%);
+  animation-name: campus-glow;
+}
+[data-paused] .campus-motion * {
+  animation-play-state: paused;
+}
+@keyframes campus-twinkle {
+  0%,
+  100% {
+    opacity: 0.1;
+    transform: scale(0.6);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes campus-glow {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+@keyframes campus-leaf {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  12%,
+  80% {
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate(calc(var(--leaf-x) * 0.7), calc(var(--leaf-y) * 0.45)) rotate(150deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--leaf-x), var(--leaf-y)) rotate(330deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .campus-star,
+  .campus-glow {
+    animation: none;
+    opacity: 0.7;
+  }
+  .campus-leaf {
+    display: none;
+  }
+}

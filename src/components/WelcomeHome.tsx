@@ -1,17 +1,34 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BookPlus, GraduationCap, LayoutGrid, Lock } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import {
+  ArrowRight,
+  BookPlus,
+  CalendarDays,
+  GraduationCap,
+  LayoutGrid,
+  NotebookText,
+  Plus,
+} from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SemesterSubjectsDialog } from "@/components/SemesterSubjectsDialog";
 import { NextLectureCard } from "@/components/NextLectureCard";
 import { RemindersCard } from "@/components/RemindersCard";
 import { supabase } from "@/integrations/supabase/client";
-import { pickGreeting, rememberGreeting } from "@/lib/greetings";
+import { homeGreeting } from "@/lib/greetings";
+import { useTheme } from "@/lib/theme";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
 import { formatFullName } from "@/lib/format-name";
 import { LAST_CLASS_KEY } from "@/lib/last-class";
 import { isTourDoneOnDevice, startTour } from "@/components/GuidedTour";
 import { shouldAutoStartTour } from "@/lib/tour-steps";
+import { CampusPicture } from "@/components/CampusPicture";
 import { AskTutorButton } from "@/components/tutor/AskTutorButton";
 
 type Activity = "typed" | "handwriting" | "opened";
@@ -47,9 +64,8 @@ function timeAgo(iso: string) {
  */
 export function WelcomeHome() {
   const viewTransitions = useViewTransitions();
-  // A new greeting each visit, fitting the time of day (kept for this page view).
-  const [greeting] = useState(() => pickGreeting());
-  useEffect(() => rememberGreeting(greeting), [greeting]);
+  // Changes with the picture when the theme does.
+  const greeting = homeGreeting(useTheme() === "dark", new Date().getHours());
   const { data } = useQuery({
     queryKey: ["welcome-home"],
     queryFn: async () => {
@@ -157,7 +173,7 @@ export function WelcomeHome() {
     if (userId) markSubjectsDone(userId);
   }
 
-  const fullName = formatFullName(data?.name ?? "");
+  const firstName = formatFullName(data?.name ?? "").split(" ")[0];
   const classes = data?.classes ?? [];
   const last = classes[0]?.lastAt ? classes[0] : null;
   // No activity yet: the classes they joined most recently.
@@ -167,8 +183,6 @@ export function WelcomeHome() {
 
   // Lightened in dark mode so it reads on the dark page (src/theme.css).
   const accent = "var(--home-accent)";
-  // A very dark shade of the university colour for the "continue" card.
-  const deep = "color-mix(in oklab, var(--uni-primary, #57068c) 32%, #0d0a12)";
   const mono = { fontFamily: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace' };
   const steps = [
     ["01", "Type or handwrite", "Use the Type tab, or the Handwrite tab with a pencil."],
@@ -179,199 +193,116 @@ export function WelcomeHome() {
   return (
     <div className="flex-1 bg-home-page">
       <main className="mx-auto w-full max-w-[100rem] px-4 pb-20 pt-10 sm:px-6 sm:pt-14 lg:px-10 xl:px-16 min-[87.5rem]:max-w-6xl min-[87.5rem]:px-10">
-        <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:gap-12">
-          {/* Welcome note */}
-          <section aria-labelledby="welcome-title" className="min-w-0">
-            <div className="flex items-center justify-between gap-3">
-              <p
-                className="text-xs font-medium uppercase tracking-[0.2em] text-home-label"
-                style={mono}
-              >
-                {new Date().toLocaleDateString(undefined, {
-                  weekday: "long",
-                  month: "long",
-                  day: "numeric",
-                })}
-              </p>
-              {userId && (
-                <span className="flex shrink-0 items-center gap-2">
-                  <AskTutorButton
-                    variant="ghost"
-                    className="h-auto rounded-full border border-home-chip-line bg-home-block px-2.5 py-1.5 text-xs font-medium text-home-text shadow-none hover:border-home-chip-line-hover hover:bg-home-block hover:text-home-ink max-sm:h-10"
-                    data-testid="home-ask-tutor"
-                  >
-                    <GraduationCap
-                      className="h-4 w-4"
-                      style={{ color: accent }}
-                      aria-hidden="true"
-                    />
-                    Ask the tutor
-                  </AskTutorButton>
-                  <button
-                    ref={subjectsButton}
-                    type="button"
-                    onClick={() => {
-                      setOpenedFromButton(true);
-                      setSubjectsOpen(true);
-                    }}
-                    aria-label="Update my subjects"
-                    title="Update my subjects"
-                    data-testid="update-subjects"
-                    data-tour="subjects"
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-home-chip-line bg-home-block px-2.5 py-1.5 max-sm:h-10 max-sm:min-w-10 max-sm:justify-center text-xs font-medium text-home-text transition hover:border-home-chip-line-hover hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2"
-                    style={{ outlineColor: accent }}
-                  >
-                    <BookPlus className="h-4 w-4" style={{ color: accent }} aria-hidden="true" />
-                    <span className="hidden sm:inline">My subjects</span>
-                  </button>
-                </span>
-              )}
-            </div>
+        <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-x-10">
+          {/* Welcome, and the way back into the last class */}
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-campus-ink">
+              <CalendarDays className="h-4 w-4" aria-hidden="true" />
+              {new Date().toLocaleDateString(undefined, {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+              })}
+            </p>
             <h1
               id="welcome-title"
-              className="mt-4 text-[2.5rem] font-semibold leading-[1.08] tracking-[-0.015em] text-home-ink sm:text-[3.25rem]"
+              className="mt-4 text-[2.5rem] font-semibold leading-[1.12] tracking-[-0.015em] text-home-ink sm:text-[3.25rem]"
             >
-              {greeting.lead}
-              {fullName ? (
+              {greeting}
+              {firstName ? (
                 <>
                   ,<br />
-                  <span className="italic break-words" style={{ color: accent }}>
-                    {fullName}
+                  <span className="relative inline-block max-w-full break-words font-medium italic text-campus-ink">
+                    {firstName}.
+                    <svg
+                      viewBox="0 0 120 10"
+                      preserveAspectRatio="none"
+                      className="absolute -bottom-1.5 left-0 h-2 w-full text-campus-line"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M1 7C30 2.500 80 1 119 2.500 85 4 45 5.500 3 9.500Z"
+                        fill="currentColor"
+                      />
+                    </svg>
                   </span>
                 </>
-              ) : null}
-              {greeting.end}
+              ) : (
+                "."
+              )}
             </h1>
-            <p className="mt-6 max-w-[34rem] text-[1.05rem] leading-relaxed text-home-text">
-              Welcome to LectureLoop, your own notebook for every class. Type or handwrite your
-              notes right next to the lecture slides, and turn them into a clear summary when it's
-              time to revise.
-            </p>
-            <p className="mt-5 flex items-center gap-2 text-sm text-home-muted">
-              <Lock className="h-3.5 w-3.5" /> Your notes are private to you.
-            </p>
-          </section>
 
-          {/* Continue where you left off: the last class they were in */}
-          {last ? (
-            <section
-              className="motion-tilt min-w-0 rounded-[1.25rem] p-6 text-white shadow-[0_24px_60px_-28px_rgba(60,10,90,0.65)] sm:p-7"
-              style={{ backgroundColor: deep, ...classTransitionStyle(last.id) }}
-              data-class-morph="card"
-              aria-labelledby="continue-title"
-              data-testid="continue-card"
-            >
-              <div className="flex items-baseline justify-between gap-3">
-                <p
-                  id="continue-title"
-                  className="text-xs font-semibold uppercase tracking-[0.12em] text-[#d9c2f0]"
-                >
-                  Continue where you left off
-                </p>
-                <p
-                  className="shrink-0 text-xs text-white/60"
-                  title={ACTIVITY_LABEL[last.lastWhat ?? "opened"]}
-                >
-                  {capitalize(timeAgo(last.lastAt!))}
-                </p>
-              </div>
-              <p className="mt-5 text-xs text-white/60" style={mono}>
-                {last.code}
-              </p>
-              <p className="mt-1 line-clamp-2 break-words font-display text-2xl font-bold leading-tight tracking-tight sm:line-clamp-none sm:truncate">
-                {last.subject}
-              </p>
-              {last.professor && <p className="mt-1 text-sm text-white/70">{last.professor}</p>}
-              <Link
-                to="/class/$classId"
-                params={{ classId: last.id }}
-                viewTransition={viewTransitions}
-                preload="intent"
-                className="mt-6 flex items-center justify-between rounded-xl bg-white px-5 py-3.5 text-sm font-semibold text-[#17151c] transition hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            {last ? (
+              <section
+                className={homeCard}
+                style={classTransitionStyle(last.id)}
+                data-class-morph="card"
+                aria-labelledby="continue-title"
+                data-testid="continue-card"
               >
-                Open note <ArrowRight className="h-4 w-4" />
-              </Link>
-            </section>
-          ) : classes.length ? (
-            <section
-              className="min-w-0 rounded-[1.25rem] p-6 text-white sm:p-7"
-              style={{ backgroundColor: deep }}
-              aria-labelledby="your-classes-title"
-              data-testid="your-classes-card"
-            >
-              <div className="flex items-baseline justify-between gap-3">
-                <p
-                  id="your-classes-title"
-                  className="text-xs font-semibold uppercase tracking-[0.12em] text-[#d9c2f0]"
+                <CardLabel id="continue-title">Continue where you left off</CardLabel>
+                <ClassRow
+                  title={last.subject}
+                  detail={
+                    <span title={ACTIVITY_LABEL[last.lastWhat ?? "opened"]}>
+                      {last.code} · {timeAgo(last.lastAt!)}
+                    </span>
+                  }
                 >
-                  Your classes
-                </p>
-                <p className="shrink-0 text-xs text-white/60">
-                  {classes.length} class{classes.length === 1 ? "" : "es"}
-                </p>
-              </div>
-              <ul className="mt-4 space-y-2.5">
-                {recent.map((c) => (
-                  <li
-                    key={c.id}
-                    className="flex items-center gap-3 rounded-xl bg-white/[0.07] px-4 py-3"
-                    style={classTransitionStyle(c.id)}
-                    data-class-morph="card"
+                  <Link
+                    to="/class/$classId"
+                    params={{ classId: last.id }}
+                    viewTransition={viewTransitions}
+                    preload="intent"
+                    className={homeButton}
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs text-white/60" style={mono}>
-                        {c.code}
-                      </p>
-                      <p className="line-clamp-2 break-words font-semibold leading-snug">
-                        {c.subject}
-                      </p>
-                    </div>
-                    <Link
-                      to="/class/$classId"
-                      params={{ classId: c.id }}
-                      viewTransition={viewTransitions}
-                      preload="intent"
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-[#17151c] transition hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                      aria-label={`Open ${c.subject}`}
-                    >
-                      Open <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <Link
-                to="/dashboard"
-                className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-white/80 underline-offset-4 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    Open note
+                  </Link>
+                </ClassRow>
+              </section>
+            ) : classes.length ? (
+              <section
+                className={homeCard}
+                aria-labelledby="your-classes-title"
+                data-testid="your-classes-card"
               >
-                {classes.length > recent.length
-                  ? `See all ${classes.length} classes on your dashboard`
-                  : "See them on your dashboard"}
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </section>
-          ) : (
-            <section
-              className="min-w-0 rounded-[1.25rem] p-6 text-white sm:p-7"
-              style={{ backgroundColor: deep }}
-              aria-label="Get started"
-            >
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#d9c2f0]">
-                Get started
-              </p>
-              <p className="mt-4 font-display text-2xl font-bold leading-tight tracking-tight">
-                {data && !classes.length ? "Join your first class" : "Open a class to begin"}
-              </p>
-              <p className="mt-1 text-sm text-white/70">
-                Find your class by name or code on the dashboard.
-              </p>
-              <Link
-                to="/dashboard"
-                className="mt-6 flex items-center justify-between rounded-xl bg-white px-5 py-3.5 text-sm font-semibold text-[#17151c] transition hover:bg-white/90"
-              >
-                Find a class <ArrowRight className="h-4 w-4" />
-              </Link>
-            </section>
-          )}
+                <CardLabel id="your-classes-title">Your classes</CardLabel>
+                <ul>
+                  {recent.map((c) => (
+                    <li key={c.id} style={classTransitionStyle(c.id)} data-class-morph="card">
+                      <ClassRow title={c.subject} detail={c.code}>
+                        <Link
+                          to="/class/$classId"
+                          params={{ classId: c.id }}
+                          viewTransition={viewTransitions}
+                          preload="intent"
+                          className={homeButton}
+                          aria-label={`Open ${c.subject}`}
+                        >
+                          Open
+                        </Link>
+                      </ClassRow>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : (
+              <section className={homeCard} aria-label="Get started">
+                <CardLabel>Get started</CardLabel>
+                <ClassRow
+                  title={data ? "Join your first class" : "Open a class to begin"}
+                  detail="Find it by name or code on the dashboard."
+                >
+                  <Link to="/dashboard" className={homeButton}>
+                    Find a class
+                  </Link>
+                </ClassRow>
+              </section>
+            )}
+          </div>
+
+          {/* Day or night campus, with the theme. Last on phones, so the class card stays up. */}
+          <CampusPicture className="mx-auto w-full max-w-[36rem]" />
         </div>
 
         {/* Countdown to the next lecture (from the student's saved NYU sections) */}
@@ -383,6 +314,63 @@ export function WelcomeHome() {
               setSubjectsOpen(true);
             }}
           />
+        )}
+
+        {/* Start writing, or change what is here */}
+        {userId && (
+          <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+            <AskTutorButton
+              variant="ghost"
+              className="h-10 rounded-full border border-home-chip-line bg-home-block px-3.5 text-sm font-medium text-home-text shadow-none hover:border-home-chip-line-hover hover:bg-home-block hover:text-home-ink"
+              data-testid="home-ask-tutor"
+            >
+              <GraduationCap className="h-4 w-4" style={{ color: accent }} aria-hidden="true" />
+              Ask the tutor
+            </AskTutorButton>
+            <button
+              ref={subjectsButton}
+              type="button"
+              onClick={() => {
+                setOpenedFromButton(true);
+                setSubjectsOpen(true);
+              }}
+              aria-label="Update my subjects"
+              title="Update my subjects"
+              data-testid="update-subjects"
+              data-tour="subjects"
+              className="inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-home-chip-line bg-home-block px-3 text-sm font-medium text-home-text transition hover:border-home-chip-line-hover hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{ outlineColor: accent }}
+            >
+              <BookPlus className="h-4 w-4" style={{ color: accent }} aria-hidden="true" />
+              <span className="hidden sm:inline">My subjects</span>
+            </button>
+            {classes.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-home-chip-line bg-home-block px-3.5 text-sm font-semibold text-[var(--home-accent)] transition hover:border-home-chip-line-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--home-accent)]"
+                    data-testid="home-new-note"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" /> New note
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="max-h-80 w-64 overflow-y-auto">
+                  <DropdownMenuLabel>Which class is it for?</DropdownMenuLabel>
+                  {classes.map((c) => (
+                    <DropdownMenuItem key={c.id} asChild>
+                      <Link to="/class/$classId" params={{ classId: c.id }}>
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">{c.subject}</span>
+                          <span className="block text-xs text-muted-foreground">{c.code}</span>
+                        </span>
+                      </Link>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
         )}
 
         {/* Push reminders 15 and 5 minutes before each class */}
@@ -470,6 +458,39 @@ function markSubjectsDone(userId: string) {
   }
 }
 
-function capitalize(s: string) {
-  return s.charAt(0).toUpperCase() + s.slice(1);
+const homeCard =
+  "motion-tilt mt-7 min-w-0 rounded-2xl border border-home-line bg-home-block p-5 shadow-[0_12px_32px_-24px_rgba(40,20,60,0.35)]";
+const homeButton =
+  "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--home-accent)] px-4 text-sm font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--home-accent)] dark:text-home-page";
+
+function CardLabel({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <p id={id} className="text-xs font-semibold uppercase tracking-[0.12em] text-home-label">
+      {children}
+    </p>
+  );
+}
+
+/** One class in the card at the top: its name, a short line under it, and a button. */
+function ClassRow({
+  title,
+  detail,
+  children,
+}: {
+  title: string;
+  detail: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="mt-3 flex items-center gap-3">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-home-icon-bg text-[var(--home-accent)] max-[23rem]:hidden">
+        <NotebookText className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="line-clamp-2 break-words font-semibold leading-snug text-home-ink">{title}</p>
+        <p className="mt-0.5 text-sm text-home-muted">{detail}</p>
+      </div>
+      {children}
+    </div>
+  );
 }

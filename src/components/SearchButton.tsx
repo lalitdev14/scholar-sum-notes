@@ -67,13 +67,9 @@ export function SearchButton() {
         aria-keyshortcuts={mac ? "Meta+K" : "Control+K"}
         title={`Search my notes (${mac ? "⌘K" : "Ctrl+K"})`}
         data-testid="search-button"
-        className="inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-lg text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white max-md:h-10 max-md:min-w-10 2xl:border 2xl:border-white/25 2xl:px-3"
+        className="inline-flex h-9 min-w-9 shrink-0 items-center justify-center rounded-full text-home-text transition-colors hover:bg-home-icon-bg hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--home-accent)] max-md:h-10 max-md:min-w-10"
       >
-        <Search className="h-4 w-4" aria-hidden="true" />
-        <span className="hidden 2xl:inline">Search</span>
-        <kbd className="hidden font-sans text-xs text-white/75 2xl:inline">
-          {mac ? "⌘K" : "Ctrl K"}
-        </kbd>
+        <Search className="h-[1.15rem] w-[1.15rem]" aria-hidden="true" />
       </button>
       {Dialog && <Dialog open={open} onOpenChange={setOpen} />}
     </>

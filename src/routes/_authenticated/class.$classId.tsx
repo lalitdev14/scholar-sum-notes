@@ -1579,7 +1579,7 @@ function ClassPage() {
                           data-testid="type-fullscreen"
                         >
                           <Expand />
-                          <span className="@max-[34rem]:hidden">Full screen</span>
+                          <span className="@max-[37rem]:hidden">Full screen</span>
                         </Button>
                       )}
                       <NotesOptionsMenu

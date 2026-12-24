@@ -1,6 +1,7 @@
+import { cn } from "@/lib/utils";
 import { useMemo, useState } from "react";
 import { useNow } from "@/hooks/use-now";
-import { CalendarCheck2, CalendarClock, CheckCircle2, MoreHorizontal } from "lucide-react";
+import { CheckCircle2, MoreHorizontal, Plus } from "lucide-react";
 import { SplitFlap } from "@/components/SplitFlap";
 import { useMySections } from "@/lib/class-sections";
 import { isManualSection, manualLabel } from "@/lib/manual-schedule";
@@ -118,184 +119,223 @@ export function NextLectureCard({
 
   return (
     <section
-      className="mt-10 rounded-2xl border border-home-line bg-home-block p-5 sm:p-6"
+      className="mt-10 flex items-start gap-4 rounded-2xl border border-home-line bg-home-block p-5 sm:gap-6 sm:p-6"
       aria-labelledby="next-lecture-title"
       data-testid="next-lecture-card"
       data-tour="next-lecture"
       data-status={status}
     >
-      <div className="flex items-center justify-between gap-3">
-        <h2
-          id="next-lecture-title"
-          className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-home-label"
-        >
-          <CalendarClock className="h-4 w-4" style={{ color: accent }} aria-hidden="true" />
-          Next lecture
-        </h2>
-        <div className="flex shrink-0 items-center gap-1">
-          {(status === "soon" || status === "now" || status === "later" || status === "none") && (
+      {/* A phone needs the whole width for the countdown digits, which name the day below. */}
+      <CalendarTile
+        date={next?.start ?? now}
+        accent={fill}
+        className={next ? "max-sm:hidden" : ""}
+      />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-3">
+          <h2
+            id="next-lecture-title"
+            className="text-xs font-semibold uppercase tracking-[0.12em] text-home-label"
+          >
+            Next lecture
+          </h2>
+          <div className="flex shrink-0 items-center gap-1">
+            {(status === "soon" || status === "now" || status === "later") && (
+              <button
+                type="button"
+                onClick={onSetSections}
+                className="shrink-0 text-xs font-medium text-home-label max-sm:-my-3 max-sm:inline-flex max-sm:min-h-10 max-sm:items-center max-sm:px-1 max-sm:text-sm underline-offset-4 hover:text-home-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                style={{ outlineColor: accent }}
+                data-testid="next-lecture-change-sections"
+              >
+                Change sections
+              </button>
+            )}
+            {(status === "soon" || status === "now" || status === "later") && next && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="grid h-8 w-8 place-items-center rounded-full text-home-label hover:bg-home-line/40 hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2 max-sm:-my-2 max-sm:h-10 max-sm:w-10"
+                    style={{ outlineColor: accent }}
+                    aria-label={`More options for ${next.item.name}`}
+                    data-testid="next-lecture-menu"
+                  >
+                    <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      setDoneFor({ classId: next.item.classId, subject: next.item.name })
+                    }
+                    data-testid="next-lecture-mark-done"
+                  >
+                    <CheckCircle2 className="mr-2 h-4 w-4" aria-hidden="true" />
+                    This class is over for me
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+        </div>
+        {doneFor && (
+          <MarkClassDoneDialog
+            open={!!doneFor}
+            onOpenChange={(open) => !open && setDoneFor(null)}
+            classId={doneFor.classId}
+            subject={doneFor.subject}
+          />
+        )}
+
+        {status === "loading" && (
+          <p className="mt-3 h-[4.5rem] text-sm text-home-muted" aria-busy="true">
+            Loading your timetable…
+          </p>
+        )}
+
+        {status === "invite" && (
+          <div className="mt-3" data-testid="next-lecture-invite">
+            <p className="text-lg font-semibold text-home-ink">See when your next lecture starts</p>
+            <p className="mt-1 text-sm text-home-body">
+              {classes.length
+                ? "Pick your NYU section (or enter your class times) for each class and we'll count down to your next lecture."
+                : "Add your subjects and pick your NYU section or enter your class times, and we'll count down to your next lecture."}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={onSetSections}
+                className="inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2"
+                style={{ backgroundColor: fill, outlineColor: accent }}
+                data-testid="next-lecture-set-sections"
+              >
+                Set your sections
+              </button>
+              <AlbertImportButton
+                variant="outline"
+                size="default"
+                className="h-10 rounded-xl"
+                testId="next-lecture-albert-import"
+              />
+            </div>
+            <p className="mt-2 text-xs text-home-muted">
+              Have your NYU Albert class calendar? Import it to set up every class at once (Albert →
+              Student Center → Class Calendar → Download).
+            </p>
+          </div>
+        )}
+
+        {status === "none" && (
+          <div
+            className="mt-1.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3"
+            data-testid="next-lecture-none"
+          >
+            <div className="min-w-0">
+              <p
+                className="text-lg font-semibold text-home-ink"
+                data-testid="next-lecture-semester-over"
+              >
+                That's a wrap for the semester.
+              </p>
+              <p className="mt-0.5 text-sm text-home-body">
+                Add next term's classes when you have your schedule.
+              </p>
+            </div>
             <button
               type="button"
               onClick={onSetSections}
-              className="shrink-0 text-xs font-medium text-home-label max-sm:-my-3 max-sm:inline-flex max-sm:min-h-10 max-sm:items-center max-sm:px-1 max-sm:text-sm underline-offset-4 hover:text-home-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-              style={{ outlineColor: accent }}
-              data-testid="next-lecture-change-sections"
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-home-chip-line px-4 text-sm font-semibold transition hover:border-home-chip-line-hover hover:bg-home-icon-bg focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{ color: accent, outlineColor: accent }}
+              data-testid="next-lecture-add-next-term"
             >
-              Change sections
+              <Plus className="h-4 w-4" aria-hidden="true" /> Add classes
             </button>
-          )}
-          {(status === "soon" || status === "now" || status === "later") && next && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="grid h-8 w-8 place-items-center rounded-full text-home-label hover:bg-home-line/40 hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2 max-sm:-my-2 max-sm:h-10 max-sm:w-10"
-                  style={{ outlineColor: accent }}
-                  aria-label={`More options for ${next.item.name}`}
-                  data-testid="next-lecture-menu"
-                >
-                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onSelect={() =>
-                    setDoneFor({ classId: next.item.classId, subject: next.item.name })
-                  }
-                  data-testid="next-lecture-mark-done"
-                >
-                  <CheckCircle2 className="mr-2 h-4 w-4" aria-hidden="true" />
-                  This class is over for me
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
-      </div>
-      {doneFor && (
-        <MarkClassDoneDialog
-          open={!!doneFor}
-          onOpenChange={(open) => !open && setDoneFor(null)}
-          classId={doneFor.classId}
-          subject={doneFor.subject}
-        />
-      )}
-
-      {status === "loading" && (
-        <p className="mt-3 h-[4.5rem] text-sm text-home-muted" aria-busy="true">
-          Loading your timetable…
-        </p>
-      )}
-
-      {status === "invite" && (
-        <div className="mt-3" data-testid="next-lecture-invite">
-          <p className="text-lg font-semibold text-home-ink">See when your next lecture starts</p>
-          <p className="mt-1 text-sm text-home-body">
-            {classes.length
-              ? "Pick your NYU section (or enter your class times) for each class and we'll count down to your next lecture."
-              : "Add your subjects and pick your NYU section or enter your class times, and we'll count down to your next lecture."}
-          </p>
-          <button
-            type="button"
-            onClick={onSetSections}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2"
-            style={{ backgroundColor: fill, outlineColor: accent }}
-            data-testid="next-lecture-set-sections"
-          >
-            Set your sections
-          </button>
-          <AlbertImportButton
-            variant="outline"
-            size="default"
-            className="ml-2 mt-4 rounded-xl"
-            testId="next-lecture-albert-import"
-          />
-          <p className="mt-2 text-xs text-home-muted">
-            Have your NYU Albert class calendar? Import it to set up every class at once (Albert →
-            Student Center → Class Calendar → Download).
-          </p>
-        </div>
-      )}
-
-      {status === "none" && (
-        <div className="mt-3" data-testid="next-lecture-none">
-          <p
-            className="flex items-center gap-2 text-lg font-semibold text-home-ink"
-            data-testid="next-lecture-semester-over"
-          >
-            <CalendarCheck2
-              className="h-5 w-5 shrink-0"
-              style={{ color: accent }}
-              aria-hidden="true"
-            />
-            {items.length === 1
-              ? `Semester's over — no more classes for ${items[0]!.name}`
-              : "Semester's over"}
-          </p>
-          <p className="mt-1 text-sm text-home-body">
-            {items.length === 1
-              ? "Enjoy the break. Add next term's classes when you have them and we'll count down again."
-              : "No upcoming lectures this term. Add next term's classes when you have them and we'll count down again."}
-          </p>
-          <button
-            type="button"
-            onClick={onSetSections}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2"
-            style={{ backgroundColor: fill, outlineColor: accent }}
-            data-testid="next-lecture-add-next-term"
-          >
-            Add next term's classes
-          </button>
-        </div>
-      )}
-
-      {(status === "soon" || status === "later" || status === "now") && parts && (
-        <div className="mt-3" data-testid="next-lecture-countdown">
-          <p
-            className="text-[0.95rem] font-semibold text-home-ink"
-            data-testid="next-lecture-title"
-            aria-hidden="true"
-          >
-            {status === "now" ? (
-              <>
-                {name} · <span style={{ color: accent }}>happening now</span> · ends in
-              </>
-            ) : (
-              <>{name} starts in</>
-            )}
-          </p>
-          {/* The days group wraps above the clock when the card is too narrow for both. */}
-          <div
-            className="mt-2.5 flex max-w-full flex-wrap items-center gap-x-3 gap-y-2"
-            data-testid="next-lecture-digits"
-          >
-            {parts.days > 0 && (
-              <span className="flex items-center gap-2" data-testid="next-lecture-days">
-                <SplitFlap value={String(parts.days)} />
-                <span
-                  className="text-sm font-medium text-home-muted"
-                  data-testid="next-lecture-days-label"
-                  aria-hidden="true"
-                >
-                  {dayLabel(parts.days)}
-                </span>
-              </span>
-            )}
-            <SplitFlap value={parts.clock} />
           </div>
-          <p className="mt-2.5 text-sm text-home-muted" data-testid="next-lecture-when">
-            {status === "now" ? `Started ${when}` : when}
-            {detail ? ` · ${detail}` : ""}
-          </p>
-        </div>
-      )}
+        )}
 
-      {spoken && (
-        <p className="sr-only" data-testid="next-lecture-sr">
-          {spoken}
-          {detail ? ` ${detail}.` : ""}
-        </p>
-      )}
+        {(status === "soon" || status === "later" || status === "now") && parts && (
+          <div className="mt-3" data-testid="next-lecture-countdown">
+            <p
+              className="text-[0.95rem] font-semibold text-home-ink"
+              data-testid="next-lecture-title"
+              aria-hidden="true"
+            >
+              {status === "now" ? (
+                <>
+                  {name} · <span style={{ color: accent }}>happening now</span> · ends in
+                </>
+              ) : (
+                <>{name} starts in</>
+              )}
+            </p>
+            {/* The days group wraps above the clock when the card is too narrow for both. */}
+            <div
+              className="mt-2.5 flex max-w-full flex-wrap items-center gap-x-3 gap-y-2"
+              data-testid="next-lecture-digits"
+            >
+              {parts.days > 0 && (
+                <span className="flex items-center gap-2" data-testid="next-lecture-days">
+                  <SplitFlap value={String(parts.days)} />
+                  <span
+                    className="text-sm font-medium text-home-muted"
+                    data-testid="next-lecture-days-label"
+                    aria-hidden="true"
+                  >
+                    {dayLabel(parts.days)}
+                  </span>
+                </span>
+              )}
+              <SplitFlap value={parts.clock} />
+            </div>
+            <p className="mt-2.5 text-sm text-home-muted" data-testid="next-lecture-when">
+              {status === "now" ? `Started ${when}` : when}
+              {detail ? ` · ${detail}` : ""}
+            </p>
+          </div>
+        )}
+
+        {spoken && (
+          <p className="sr-only" data-testid="next-lecture-sr">
+            {spoken}
+            {detail ? ` ${detail}.` : ""}
+          </p>
+        )}
+      </div>
     </section>
+  );
+}
+
+/** A tear-off calendar page: the next lecture's date (New York time), or today's. */
+function CalendarTile({
+  date,
+  accent,
+  className,
+}: {
+  date: Date | null;
+  accent: string;
+  className?: string;
+}) {
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    date?.toLocaleDateString("en-US", { ...options, timeZone: NYU_TIME_ZONE });
+  return (
+    <span
+      className={cn(
+        "w-12 shrink-0 overflow-hidden rounded-xl border border-home-line bg-home-page text-center shadow-sm sm:w-14",
+        className,
+      )}
+      aria-hidden="true"
+      data-testid="next-lecture-date"
+    >
+      <span
+        className="block py-1 text-[0.65rem] font-bold uppercase leading-none tracking-wider text-white"
+        style={{ backgroundColor: accent }}
+      >
+        {part({ month: "short" }) ?? "\u00a0"}
+      </span>
+      <span className="block py-1.5 font-display text-xl font-bold leading-none text-home-ink sm:py-2 sm:text-2xl">
+        {part({ day: "numeric" }) ?? "\u00a0"}
+      </span>
+    </span>
   );
 }
