@@ -116,7 +116,6 @@
  * `html.` raises specificity above the :root / .dark token blocks in styles.css.
  */
 html.admin-portal {
-  --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
   --background: var(--bold-page);
   --foreground: var(--bold-ink);
   --card: var(--bold-block);

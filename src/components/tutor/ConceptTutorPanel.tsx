@@ -27,7 +27,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { readLocalSession } from "@/lib/offline/session";
 import { useOnline } from "@/lib/offline/engine";
 import { cn } from "@/lib/utils";
-import { grotesk } from "@/lib/bold-theme";
+import { headingFont } from "@/lib/bold-theme";
 import {
   DEFAULT_TUTOR_LEVEL,
   TUTOR_DISCLAIMER,
@@ -328,7 +328,7 @@ export default function ConceptTutorPanel({
               <GraduationCap className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <SheetTitle className="text-lg font-bold leading-tight" style={grotesk}>
+              <SheetTitle className="text-lg font-bold leading-tight" style={headingFont}>
                 Concept tutor
               </SheetTitle>
               <SheetDescription className="truncate text-xs">

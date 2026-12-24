@@ -203,7 +203,7 @@ function ProfileContent({ profile }: { profile: ProfileData }) {
             Your profile
           </h1>
           <p
-            className="mt-1 text-[1.75rem] font-bold leading-[1.1] tracking-[-0.03em] break-words text-home-ink sm:text-4xl"
+            className="mt-1 font-display text-[1.75rem] font-bold leading-[1.1] tracking-[-0.015em] break-words text-home-ink sm:text-4xl"
             data-testid="profile-name"
           >
             {fullName || "Your name"}

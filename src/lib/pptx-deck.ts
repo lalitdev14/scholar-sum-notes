@@ -523,7 +523,7 @@ function fallbackSlide(
     overflow: "auto",
     padding: "36px 48px",
     boxSizing: "border-box",
-    font: "16px/1.5 Inter, system-ui, sans-serif",
+    font: "16px/1.5 DM Sans, system-ui, sans-serif",
     color: "#1f2330",
   } satisfies Partial<CSSStyleDeclaration>);
   const lines = slide?.textLines ?? slideText(slide?.source);
