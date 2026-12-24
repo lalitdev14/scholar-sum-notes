@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNow } from "@/hooks/use-now";
 import { useScheduledClasses } from "@/hooks/use-scheduled-classes";
-import { greetingLines, homeGreeting, pickLine } from "@/lib/greetings";
-import { findNextLecture, lecturesToday } from "@/lib/next-lecture";
+import { classPhase, isoToday } from "@/lib/academic-calendar";
+import { greetingLines, homeGreeting, pickLine, type GreetingFacts } from "@/lib/greetings";
+import { lecturesToday, NYU_TIME_ZONE } from "@/lib/next-lecture";
+
+type HomeClass = { id: string; subject: string; code: string; addedAt: string };
 
 const LAST_LINE_KEY = "lectureloop:greeting-line";
 
@@ -19,10 +22,10 @@ export function GreetingLine({
   classes,
 }: {
   /** Undefined while loading. */
-  classes: { id: string; subject: string; code: string }[] | undefined;
+  classes: HomeClass[] | undefined;
 }) {
   const now = useNow();
-  const { items, calendar, settled } = useScheduledClasses(classes ?? []);
+  const { items, calendar, completions, settled } = useScheduledClasses(classes ?? []);
   const [random] = useState(() => [Math.random(), Math.random()] as const);
   const [lastId] = useState(() => {
     try {
@@ -31,23 +34,36 @@ export function GreetingLine({
       return null;
     }
   });
+  function factsFor(now: Date, classes: HomeClass[]): GreetingFacts {
+    const today = isoToday(now, NYU_TIME_ZONE);
+    const byClass = new Map(items.map((i) => [i.classId, i]));
+    return {
+      now,
+      hour: now.getHours(),
+      classes: classes.map((c) => {
+        const item = byClass.get(c.id);
+        // Without saved times, the term the class was added in decides.
+        const dates = item ?? {
+          startDate: null,
+          endDate: null,
+          savedAt: c.addedAt,
+          completedOn: completions?.[c.id] ?? null,
+        };
+        return {
+          id: c.id,
+          subject: c.subject,
+          scheduled: !!item?.meetings.length,
+          ...classPhase(calendar, dates, today),
+        };
+      }),
+      today: lecturesToday(items, now, calendar),
+      dayOff: calendar?.noClass.get(today) ?? null,
+      nextTerm: calendar?.terms.find((t) => t.start > today) ?? null,
+    };
+  }
   const line =
     now && classes && settled
-      ? pickLine(
-          greetingLines({
-            now,
-            hour: now.getHours(),
-            classes,
-            today: lecturesToday(items, now, calendar),
-            allScheduled: items.length === classes.length,
-            semesterOver:
-              items.length > 0 &&
-              items.length === classes.length &&
-              !findNextLecture(items, now, undefined, calendar),
-          }),
-          random,
-          lastId,
-        )
+      ? pickLine(greetingLines(factsFor(now, classes)), random, lastId)
       : null;
   const id = line?.id;
   useEffect(() => {

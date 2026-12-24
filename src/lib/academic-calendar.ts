@@ -277,6 +277,29 @@ export function sectionWindow(
   return { first, last };
 }
 
+export type ClassPhase = "upcoming" | "running" | "finals" | "over";
+
+/**
+ * Where a class is in its semester on `today`, and its first day when it hasn't started. A class
+ * without saved times is placed in a term by `savedAt` (when the student added it). Without a
+ * known term or dates it counts as running.
+ */
+export function classPhase(
+  cal: AcademicCalendar | null | undefined,
+  section: SectionDates,
+  today: string,
+): { phase: ClassPhase; first: string | null } {
+  const { first, last } = sectionWindow(cal, section, today);
+  if (isIsoDate(section.completedOn) && section.completedOn <= today)
+    return { phase: "over", first };
+  if (first && today < first) return { phase: "upcoming", first };
+  if (!last || today <= last) return { phase: "running", first };
+  const term = cal ? sectionTerm(cal, section, today) : null;
+  // A course that ended well before the term's last day of classes has no exam in finals week.
+  const toTheEnd = !!term?.classesEnd && last >= addIsoDays(term.classesEnd, -7);
+  return { phase: toTheEnd && term.end && today <= term.end ? "finals" : "over", first };
+}
+
 /**
  * Which weekday's classes meet on `iso` (0 = Monday): the day's own weekday, the substituted one
  * on a `classes_follow` day, or null on a day without classes (holiday, break, reading day).
