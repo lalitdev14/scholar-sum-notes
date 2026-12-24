@@ -7,7 +7,6 @@ import {
   GraduationCap,
   LayoutGrid,
   NotebookText,
-  Plus,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SemesterSubjectsDialog } from "@/components/SemesterSubjectsDialog";
@@ -17,13 +16,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { campusScene } from "@/lib/campus-scene";
 import { homeGreeting } from "@/lib/greetings";
 import { useTheme } from "@/lib/theme";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
 import { formatFullName } from "@/lib/format-name";
 import { LAST_CLASS_KEY } from "@/lib/last-class";
@@ -329,84 +321,41 @@ export function WelcomeHome() {
           />
         )}
 
-        {/* Start writing, or change what is here */}
         {userId && (
-          <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
-            <button
-              ref={subjectsButton}
-              type="button"
-              onClick={() => {
-                setOpenedFromButton(true);
-                setSubjectsOpen(true);
-              }}
-              aria-label="Update my subjects"
-              title="Update my subjects"
-              data-testid="update-subjects"
-              data-tour="subjects"
-              className="inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-home-chip-line bg-home-block px-3 text-sm font-medium text-home-text transition hover:border-home-chip-line-hover hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2"
-              style={{ outlineColor: accent }}
-            >
-              <BookPlus className="h-4 w-4" style={{ color: accent }} aria-hidden="true" />
-              <span className="hidden sm:inline">My subjects</span>
-            </button>
-            {classes.length > 0 && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-home-chip-line bg-home-block px-3.5 text-sm font-semibold text-[var(--home-accent)] transition hover:border-home-chip-line-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--home-accent)]"
-                    data-testid="home-new-note"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" /> New note
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="max-h-80 w-64 overflow-y-auto">
-                  <DropdownMenuLabel>Which class is it for?</DropdownMenuLabel>
-                  {classes.map((c) => (
-                    <DropdownMenuItem key={c.id} asChild>
-                      <Link to="/class/$classId" params={{ classId: c.id }}>
-                        <span className="min-w-0">
-                          <span className="block truncate font-medium">{c.subject}</span>
-                          <span className="block text-xs text-muted-foreground">{c.code}</span>
-                        </span>
-                      </Link>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </div>
+          <>
+            {/* Push reminders 15 and 5 minutes before each class */}
+            <RemindersCard />
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <button
+                ref={subjectsButton}
+                type="button"
+                onClick={() => {
+                  setOpenedFromButton(true);
+                  setSubjectsOpen(true);
+                }}
+                className={homeTile}
+                data-testid="update-subjects"
+                data-tour="subjects"
+              >
+                <TileText
+                  icon={<BookPlus />}
+                  title="My subjects"
+                  detail="Add or change your classes"
+                />
+              </button>
+              <Link to="/dashboard" className={homeTile} data-testid="home-dashboard">
+                <TileText
+                  icon={<LayoutGrid />}
+                  title="Dashboard"
+                  detail={
+                    classes.length ? "All your classes and notes" : "Find and join your classes"
+                  }
+                />
+              </Link>
+            </div>
+          </>
         )}
-
-        {/* Push reminders 15 and 5 minutes before each class */}
-        {userId && <RemindersCard />}
-
-        {/* On to the dashboard */}
-        <Link
-          to="/dashboard"
-          className="group mt-10 flex items-center gap-4 rounded-2xl border border-home-line bg-home-block p-5 transition hover:border-home-line-hover hover:shadow-[0_10px_30px_-20px_rgba(40,20,60,0.4)] focus-visible:outline-2 focus-visible:outline-offset-2"
-          style={{ outlineColor: accent }}
-          aria-label="Go to your dashboard"
-        >
-          <span
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-home-icon-bg"
-            style={{ color: accent }}
-          >
-            <LayoutGrid className="h-5 w-5" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold text-home-ink">Go to your dashboard</span>
-            <span className="block text-sm text-home-muted">
-              {data && !classes.length
-                ? "You haven't joined a class yet. Find your classes on the dashboard."
-                : "All your classes, notes and summaries are on your dashboard."}
-            </span>
-          </span>
-          <ArrowRight
-            className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-0.5"
-            style={{ color: accent }}
-          />
-        </Link>
 
         {/* How it works */}
         <section className="mt-10" aria-labelledby="how-title">
@@ -497,5 +446,29 @@ function ClassRow({
       </div>
       {children}
     </div>
+  );
+}
+
+const homeTile =
+  "group flex w-full items-center gap-4 rounded-2xl border border-home-line bg-home-block p-4 text-left transition hover:border-home-line-hover hover:shadow-[0_10px_30px_-20px_rgba(40,20,60,0.4)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--home-accent)] sm:px-6";
+
+function TileText({ icon, title, detail }: { icon: ReactNode; title: string; detail: string }) {
+  return (
+    <>
+      <span
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-home-icon-bg text-[var(--home-accent)] [&_svg]:h-5 [&_svg]:w-5"
+        aria-hidden="true"
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold text-home-ink">{title}</span>
+        <span className="block text-sm text-home-muted">{detail}</span>
+      </span>
+      <ArrowRight
+        className="h-5 w-5 shrink-0 text-[var(--home-accent)] transition-transform group-hover:translate-x-0.5"
+        aria-hidden="true"
+      />
+    </>
   );
 }
