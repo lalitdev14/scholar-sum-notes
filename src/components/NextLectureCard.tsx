@@ -1,11 +1,10 @@
 import { cn } from "@/lib/utils";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useNow } from "@/hooks/use-now";
+import { useScheduledClasses } from "@/hooks/use-scheduled-classes";
 import { CheckCircle2, MoreHorizontal, Plus } from "lucide-react";
 import { SplitFlap } from "@/components/SplitFlap";
-import { useMySections } from "@/lib/class-sections";
-import { isManualSection, manualLabel } from "@/lib/manual-schedule";
-import { albertLabel, isAlbertSection, shortRoom } from "@/lib/albert-import";
+import { shortRoom } from "@/lib/albert-import";
 import { AlbertImportButton } from "@/components/AlbertImportDialog";
 import { MarkClassDoneDialog } from "@/components/ClassDoneDialog";
 import {
@@ -14,7 +13,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useAcademicCalendar, useMyCompletions } from "@/lib/academic-calendar-client";
 import {
   countdownParts,
   dayLabel,
@@ -23,7 +21,6 @@ import {
   formatLectureTime,
   NYU_TIME_ZONE,
   timeLeft,
-  type ScheduledClass,
 } from "@/lib/next-lecture";
 
 type Status = "loading" | "invite" | "none" | "later" | "soon" | "now";
@@ -45,41 +42,8 @@ export function NextLectureCard({
   onSetSections: () => void;
 }) {
   const now = useNow();
-  const { data: saved, isPending, isError } = useMySections();
-  const calendar = useAcademicCalendar();
-  const { data: completions } = useMyCompletions();
+  const { items, calendar, isPending, isError } = useScheduledClasses(classes);
   const [doneFor, setDoneFor] = useState<{ classId: string; subject: string } | null>(null);
-
-  const items = useMemo<ScheduledClass[]>(() => {
-    if (!saved) return [];
-    return classes.flatMap((c) => {
-      const s = saved.get(c.id);
-      return s
-        ? [
-            {
-              classId: c.id,
-              name: c.subject,
-              code: c.code,
-              // Times the student entered themselves read "Your times · Tue, Thu 2:00–3:15 pm";
-              // imported ones "From Albert · Mon 4:55–6:55 pm, Fri 2:45–3:35 pm".
-              sectionNo: isManualSection(s) || isAlbertSection(s) ? "" : s.sectionNo,
-              meets: isManualSection(s)
-                ? manualLabel(s.meets)
-                : isAlbertSection(s)
-                  ? albertLabel(s.meets)
-                  : s.meets,
-              meetings: s.meetings,
-              startDate: s.startDate,
-              endDate: s.endDate,
-              skipDates: s.skipDates,
-              term: s.term,
-              savedAt: s.updatedAt,
-              completedOn: completions?.[c.id] ?? null,
-            },
-          ]
-        : [];
-    });
-  }, [saved, classes, completions]);
 
   const next = now && items.length ? findNextLecture(items, now, NYU_TIME_ZONE, calendar) : null;
 
