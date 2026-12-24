@@ -13,9 +13,7 @@ import { SemesterSubjectsDialog } from "@/components/SemesterSubjectsDialog";
 import { NextLectureCard } from "@/components/NextLectureCard";
 import { RemindersCard } from "@/components/RemindersCard";
 import { supabase } from "@/integrations/supabase/client";
-import { campusScene } from "@/lib/campus-scene";
-import { homeGreeting } from "@/lib/greetings";
-import { useTheme } from "@/lib/theme";
+import { Greeting, GreetingLine } from "@/components/HomeGreeting";
 import { classTransitionStyle, useViewTransitions } from "@/lib/motion";
 import { formatFullName } from "@/lib/format-name";
 import { LAST_CLASS_KEY } from "@/lib/last-class";
@@ -57,8 +55,6 @@ function timeAgo(iso: string) {
  */
 export function WelcomeHome() {
   const viewTransitions = useViewTransitions();
-  // Changes with the picture when the theme does.
-  const greeting = homeGreeting(useTheme() === "dark", campusScene(new Date()).hour);
   const { data } = useQuery({
     queryKey: ["welcome-home"],
     queryFn: async () => {
@@ -213,7 +209,7 @@ export function WelcomeHome() {
               id="welcome-title"
               className="mt-4 text-[2.5rem] font-semibold leading-[1.12] tracking-[-0.015em] text-home-ink sm:text-[3.25rem]"
             >
-              {greeting}
+              <Greeting />
               {firstName ? (
                 <>
                   ,<br />
@@ -236,6 +232,7 @@ export function WelcomeHome() {
                 "."
               )}
             </h1>
+            <GreetingLine classes={data?.classes} />
 
             {last ? (
               <section

@@ -190,6 +190,34 @@ export function findNextLecture(
   return best;
 }
 
+export type LectureToday = { item: ScheduledClass; start: Date; end: Date };
+
+/** Today's lectures (New York's date) in order, ended ones too, by the rules of findNextLecture. */
+export function lecturesToday(
+  items: ScheduledClass[],
+  now: Date,
+  calendar?: AcademicCalendar | null,
+): LectureToday[] {
+  const today = zonedParts(now);
+  const iso = isoOf(today);
+  const wd = classWeekday(calendar, iso);
+  if (wd === null) return [];
+  return items
+    .flatMap((item) => {
+      const { first, last } = sectionWindow(calendar, item, iso);
+      if ((first && iso < first) || (last && iso > last) || item.skipDates?.includes(iso))
+        return [];
+      return item.meetings
+        .filter((m) => m.day === wd)
+        .map((m) => ({
+          item,
+          start: zonedTimeToUtc(today, m.start),
+          end: zonedTimeToUtc(today, m.end),
+        }));
+    })
+    .sort((a, b) => a.start.getTime() - b.start.getTime());
+}
+
 function better(a: NextLecture, b: NextLecture) {
   if (a.status !== b.status) return a.status === "now";
   if (a.status === "now") return a.end.getTime() < b.end.getTime();
