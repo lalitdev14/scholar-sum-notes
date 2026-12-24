@@ -1,7 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { getPlanLimits } from "@/lib/plan-limits.functions";
-import type { PaidPlan } from "@/lib/plan-constants";
+import { isMissingTableError } from "@/lib/missing-migration";
+import { readLocalSession } from "@/lib/offline/session";
+import type { PaidPlan, PlanTier } from "@/lib/plan-constants";
 import {
   FREE_SUMMARIES_PER_WEEK,
   planFromUsage,
@@ -49,6 +51,30 @@ export function usePlan(enabled = true) {
     },
   });
   return { ...query, data: planNow(query.data) };
+}
+
+/**
+ * The paid plan an admin gave the signed-in account ("free" if none), for the badge by the logo.
+ * Not the same as `usePlan()`: the new-account trial and admins have Pro's features there, and
+ * asking for a plan changes neither. Kept per account, so it never shows for another one.
+ */
+export function useApprovedTier() {
+  const userId = readLocalSession()?.userId ?? null;
+  return useQuery({
+    queryKey: ["approved-plan", userId],
+    enabled: userId !== null,
+    // An approval (or its end) shows on the next page, not after the saved answer gets old.
+    refetchOnMount: "always",
+    queryFn: async (): Promise<PlanTier> => {
+      const { data, error } = await supabase
+        .from("user_plans")
+        .select("*")
+        .eq("user_id", userId!)
+        .maybeSingle();
+      if (error && !isMissingTableError(error, "user_plans")) throw error;
+      return data ? tierOf(data) : "free";
+    },
+  });
 }
 
 /** Free summaries left this week, or null on Pro. */

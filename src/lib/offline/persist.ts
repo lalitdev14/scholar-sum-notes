@@ -17,6 +17,7 @@ export const PERSISTED_QUERY_ROOTS = new Set([
   "my-roles",
   "is-admin",
   "my-plan",
+  "approved-plan",
   "my-university-theme",
   "welcome-home",
   "my-notes-library",

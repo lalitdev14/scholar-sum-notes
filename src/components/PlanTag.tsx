@@ -1,14 +1,14 @@
 import { BetaTag, BETA_LOGO_LABEL } from "@/components/BetaTag";
-import { PLANS, usePlan } from "@/lib/plan";
+import { PLANS, useApprovedTier } from "@/lib/plan";
 import { cn } from "@/lib/utils";
 
 /**
- * The pill after the wordmark in the signed-in header: "Pro" (the trial too) or "Pro Plus" for
- * members, "Beta" for everyone else. `logoLabel` is the accessible name of the logo link.
+ * The pill after the wordmark in the signed-in header: "Pro" or "Pro Plus" for accounts an
+ * admin gave that plan, "Beta" for everyone else: also on the trial, while a request waits, and
+ * for admins without a plan of their own. `logoLabel` is the accessible name of the logo link.
  */
 export function useHeaderTag() {
-  const { data: plan, isPending } = usePlan();
-  const tier = plan?.tier ?? "free";
+  const { data: tier = "free", isPending } = useApprovedTier();
   if (tier === "free")
     return {
       logoLabel: BETA_LOGO_LABEL,
@@ -20,7 +20,7 @@ export function useHeaderTag() {
     logoLabel: `LectureLoop ${name}, home`,
     tag: (
       <span
-        title={plan?.trialEndsAt ? `You're on the ${name} trial` : `You're on ${name}`}
+        title={`You're on ${name}`}
         data-testid="plan-tag"
         // Pro is white, Pro Plus is sparkling gold (styles.css). Dark text reads on both.
         className={cn(
