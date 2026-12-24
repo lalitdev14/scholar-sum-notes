@@ -25,7 +25,7 @@ export function OfflineIndicator({ className }: { className?: string }) {
         role="status"
         data-testid="sync-indicator"
         className={cn(
-          "inline-flex items-center gap-1.5 rounded-full bg-home-icon-bg px-2.5 py-1 text-xs font-semibold text-home-ink",
+          "inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white",
           className,
         )}
       >
@@ -46,7 +46,7 @@ export function OfflineIndicator({ className }: { className?: string }) {
           : "Offline — your notes and slides still save on this device"
       }
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full bg-home-ink px-2.5 py-1 text-xs font-bold text-home-page",
+        "inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-neutral-900 shadow-sm",
         className,
       )}
     >
@@ -54,7 +54,7 @@ export function OfflineIndicator({ className }: { className?: string }) {
       <span data-offline-word>Offline</span>
       {pending > 0 && (
         <span
-          className="rounded-full bg-home-page/20 px-1.5 tabular-nums"
+          className="rounded-full bg-neutral-900/10 px-1.5 tabular-nums"
           aria-label={`${pending} unsynced`}
         >
           {pending}

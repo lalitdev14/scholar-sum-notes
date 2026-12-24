@@ -1,4 +1,3 @@
-import { BrandMark } from "@/components/BrandMark";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronDown, CirclePlay, GraduationCap } from "lucide-react";
@@ -48,8 +47,8 @@ export function LandingHeader() {
           className="flex shrink-0 items-center gap-2"
           aria-label="LectureLoop beta, home"
         >
-          <BrandMark className="h-5 w-7 shrink-0 text-white max-[22rem]:hidden" />
-          <span className="text-xl font-bold tracking-tight" aria-hidden="true">
+          <GraduationCap className="h-5 w-5 shrink-0 text-white" aria-hidden="true" />
+          <span className="text-xl font-bold tracking-tight" style={headingFont} aria-hidden="true">
             LectureLoop
           </span>
           {/* Beta tag (the signed-in header has its own shared one). */}

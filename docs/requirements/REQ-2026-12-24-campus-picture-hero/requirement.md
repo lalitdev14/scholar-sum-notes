@@ -42,7 +42,7 @@ The landing page opens with a class countdown, which does not show what LectureL
 | AC-6  | A pause button stops the movement and is remembered on the device; nothing moves for people who ask for less motion, or once a note is opened |
 | AC-7  | The next lecture card has a calendar date, and says "That's a wrap for the semester." with Add classes when no lectures are left |
 | AC-8  | "New note" asks which class it is for and opens it |
-| AC-9  | The top bar is white (dark in the dark theme) with the notebook logo; About and Feedback are in the account menu |
+| AC-9  | The top bar and logo stay as they were (purple bar, graduation cap); the white bar and notebook logo were tried and reverted |
 | AC-10 | Both pages fit from 320px to 1440px wide |
 
 ## 6. Design / technical notes
@@ -82,3 +82,4 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | 2026-12-24T08:54:21Z | Requirement analyst | Requirement created | Campus picture hero |
 | 2026-12-24T08:57:10Z | Product owner | Steps 3-5 waived | Standing instruction: develop it and raise the PR |
 | 2026-12-24T09:10:24Z | Product owner | Design supplied | Video of Home and notes on the living illustration style; Home and top bar added to scope |
+| 2026-12-24T09:28:55Z | Product owner | Change requested | Revert the new top bar; purple bar and earlier logo restored |
