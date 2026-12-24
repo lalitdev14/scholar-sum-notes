@@ -19,7 +19,7 @@ import {
   Upload,
 } from "lucide-react";
 import { SplitFlap } from "@/components/SplitFlap";
-import { grotesk } from "@/lib/bold-theme";
+import { headingFont } from "@/lib/bold-theme";
 
 /*
  * Inline CSS/SVG pictures for the public landing page. They are drawn from the app's real UI
@@ -92,7 +92,7 @@ export function HeroNextLecture() {
           <CalendarClock className="h-4 w-4 text-[#d6ff5c]" aria-hidden="true" />
           Next lecture
         </p>
-        <p className="mt-3 text-base font-semibold sm:text-lg" style={grotesk}>
+        <p className="mt-3 text-base font-semibold sm:text-lg" style={headingFont}>
           Introduction to Psychology starts in
         </p>
         <div className="mt-3">
@@ -145,7 +145,7 @@ function SlideArt() {
       </defs>
       <rect width="480" height="290" rx="6" fill="#ffffff" />
       <rect x="0" y="0" width="480" height="6" fill="#57068c" />
-      <text x="28" y="44" fontSize="11" fill="#6f6f7c" fontFamily="Inter, system-ui, sans-serif">
+      <text x="28" y="44" fontSize="11" fill="#6f6f7c" fontFamily="DM Sans, system-ui, sans-serif">
         PSYCH-UA 1 · Memory
       </text>
       <text
@@ -154,7 +154,7 @@ function SlideArt() {
         fontSize="22"
         fontWeight="700"
         fill="#16161d"
-        fontFamily="'Space Grotesk', Inter, system-ui, sans-serif"
+        fontFamily="Lora, Georgia, serif"
       >
         Three stages of memory
       </text>
@@ -172,7 +172,7 @@ function SlideArt() {
             fontSize="14"
             fontWeight="700"
             fill="#2a2140"
-            fontFamily="Inter, system-ui, sans-serif"
+            fontFamily="DM Sans, system-ui, sans-serif"
           >
             {b.label}
           </text>
@@ -182,7 +182,7 @@ function SlideArt() {
             textAnchor="middle"
             fontSize="10"
             fill="#6f6f7c"
-            fontFamily="Inter, system-ui, sans-serif"
+            fontFamily="DM Sans, system-ui, sans-serif"
           >
             {b.sub}
           </text>
@@ -276,7 +276,7 @@ export function ClassPagePreview() {
             <p className="text-xs font-semibold text-bold-muted">PSYCH-UA 1 · Fall 2026</p>
             <p
               className="truncate text-lg font-bold tracking-tight text-bold-ink sm:text-2xl"
-              style={grotesk}
+              style={headingFont}
             >
               Introduction to Psychology
             </p>
@@ -341,7 +341,7 @@ export function ClassPagePreview() {
                 Transcribe
               </span>
             </div>
-            <p className="mt-4 text-sm font-bold text-bold-ink" style={grotesk}>
+            <p className="mt-4 text-sm font-bold text-bold-ink" style={headingFont}>
               Memory — encoding, storage, retrieval
             </p>
             <ul className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-bold-body">
@@ -371,7 +371,7 @@ export function ClassPagePreview() {
                 <span className="rounded-full bg-white/10 px-2 py-0.5">PDF</span>
               </span>
             </div>
-            <p className="mt-2 text-sm font-semibold" style={grotesk}>
+            <p className="mt-2 text-sm font-semibold" style={headingFont}>
               Key ideas
             </p>
             <p className="mt-1 text-[13px] leading-relaxed text-white/80">

@@ -105,10 +105,10 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
           onClick={() => setMenuOpen(false)}
           activeOptions={{ exact: !!item.exact }}
           className={cn(
-            "inline-flex h-9 max-lg:h-11 items-center whitespace-nowrap rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
+            "inline-flex h-9 max-lg:h-11 items-center whitespace-nowrap rounded-lg px-3.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
             item.unseen && "invisible",
           )}
-          activeProps={{ className: "bg-white/15 font-semibold text-white" }}
+          activeProps={{ className: "bg-white/15 text-white" }}
         >
           {item.label}
         </Link>
@@ -320,8 +320,8 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                 <Link
                   to="/profile"
                   onClick={() => setMenuOpen(false)}
-                  className="inline-flex h-9 max-lg:h-11 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                  activeProps={{ className: "bg-white/15 font-semibold text-white" }}
+                  className="inline-flex h-9 max-lg:h-11 items-center rounded-lg px-3.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  activeProps={{ className: "bg-white/15 text-white" }}
                   data-testid="mobile-menu-profile"
                 >
                   <UserRound className="mr-2 h-4 w-4" /> Profile
@@ -330,7 +330,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                   to="/"
                   hash="reminders"
                   onClick={() => setMenuOpen(false)}
-                  className="inline-flex h-9 max-lg:h-11 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex h-9 max-lg:h-11 items-center rounded-lg px-3.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   data-testid="mobile-menu-reminders"
                 >
                   <Bell className="mr-2 h-4 w-4" /> Reminders
@@ -339,7 +339,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                   <Link
                     to="/admin"
                     onClick={() => setMenuOpen(false)}
-                    className="inline-flex h-9 max-lg:h-11 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    className="inline-flex h-9 max-lg:h-11 items-center rounded-lg px-3.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                     data-testid="mobile-menu-admin-portal"
                   >
                     <Shield className="mr-2 h-4 w-4" /> Admin portal
@@ -351,7 +351,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                     setMenuOpen(false);
                     startTour();
                   }}
-                  className="inline-flex h-9 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex h-9 items-center rounded-lg px-3.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   data-testid="mobile-menu-tour"
                 >
                   <Compass className="mr-2 h-4 w-4" /> Take the tour

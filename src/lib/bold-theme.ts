@@ -1,6 +1,6 @@
 /**
  * The bold and modern look (landing page, sign-in and dashboard): ink black, electric violet
- * for actions, rounded white blocks on soft grey, Space Grotesk headings.
+ * for actions, rounded white blocks on soft grey, Lora headings.
  *
  * Colours are CSS variables (src/theme.css) so they switch with the Light / Dark theme; the
  * light values are the original fixed colours.
@@ -16,8 +16,8 @@ export const VIOLET_TEXT = "var(--bold-violet-text)";
 export const LIME = "#d6ff5c";
 export const SOFT_GREY = "var(--bold-page)";
 
-export const grotesk = {
-  fontFamily: '"Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif',
+export const headingFont = {
+  fontFamily: "var(--font-display)",
 };
 
 /** Classes for a shadcn <Button>: violet pill. */

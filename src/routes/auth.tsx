@@ -17,7 +17,7 @@ import {
   VIOLET_TEXT,
   boldOutline,
   boldPrimary,
-  grotesk,
+  headingFont,
 } from "@/lib/bold-theme";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { replayAnimation } from "@/lib/motion";
@@ -224,7 +224,7 @@ function AuthPage() {
               style={{ color: "#fff" }}
               aria-hidden="true"
             />
-            <span className="text-xl font-bold tracking-tight" style={grotesk}>
+            <span className="text-xl font-bold tracking-tight" style={headingFont}>
               LectureLoop
             </span>
             <BetaTag tone="onDark" />
@@ -243,8 +243,8 @@ function AuthPage() {
       <main className="mx-auto grid w-full max-w-[100rem] flex-1 items-center gap-12 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:px-10 xl:px-16">
         <div className="hidden min-w-0 lg:block">
           <p
-            className="text-6xl font-bold leading-[0.98] tracking-[-0.035em] text-balance xl:text-7xl"
-            style={grotesk}
+            className="text-6xl font-bold leading-[1.06] tracking-[-0.015em] text-balance xl:text-7xl"
+            style={headingFont}
           >
             {mode === "signup" && !resetting ? (
               <>
@@ -272,7 +272,7 @@ function AuthPage() {
             ))}
           </ul>
         </div>
-        <div className="mx-auto w-full max-w-md lg:mx-0 lg:max-w-none [&_h1]:text-[2rem] [&_h1]:font-bold [&_h1]:tracking-[-0.03em] [&_h1]:text-bold-ink [&_h1]:[font-family:'Space_Grotesk',Inter,sans-serif] [&_input]:h-11 [&_input]:rounded-xl [&_input]:border-bold-input-line [&_input]:bg-bold-input [&_input:focus-visible]:border-[#6d4aff] [&_input:focus-visible]:ring-[#6d4aff]/30">
+        <div className="mx-auto w-full max-w-md lg:mx-0 lg:max-w-none [&_h1]:text-[2rem] [&_h1]:font-bold [&_h1]:tracking-[-0.015em] [&_h1]:text-bold-ink [&_h1]:font-display [&_input]:h-11 [&_input]:rounded-xl [&_input]:border-bold-input-line [&_input]:bg-bold-input [&_input:focus-visible]:border-[#6d4aff] [&_input:focus-visible]:ring-[#6d4aff]/30">
           {resetting ? (
             <div className="rounded-[1.5rem] bg-bold-block p-7 shadow-[0_30px_80px_-45px_rgba(13,13,18,0.45)] sm:p-9">
               <h1 className="text-3xl">Reset your password</h1>

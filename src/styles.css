@@ -22,6 +22,9 @@
 @theme inline {
   --font-display: var(--font-display);
   --font-sans: var(--font-sans);
+  /* Secondary information (details, dates, codes) is 13px. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: calc(1.125 / 0.8125);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -66,8 +69,8 @@
 
 :root {
   --radius: 0.5rem;
-  --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Lora", Georgia, "Times New Roman", serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --background: oklch(0.977 0.012 85.5);
   --foreground: oklch(0.24 0.03 265);
   --card: oklch(0.995 0.006 90);
@@ -167,12 +170,12 @@
     font-family: var(--font-sans);
   }
 
-  /* Headings: Plus Jakarta Sans (real 600/700 weights, so never fake bold). */
+  /* Headings: Lora (real 600/700 weights, so never fake bold). */
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
     font-weight: 700;
     font-synthesis: none;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
     line-height: 1.2;
   }
 
@@ -187,6 +190,11 @@
 
   h2, h3 {
     font-weight: 600;
+  }
+
+  /* Small capital labels read better in the text font. */
+  :is(h1, h2, h3).uppercase {
+    font-family: var(--font-sans);
   }
 
   h1, h2, h3 {
@@ -222,12 +230,25 @@
   white-space: pre-wrap;
 }
 
+/* Longer secondary text is 13px too. Links, buttons and fields keep their own size. */
+@layer utilities {
+  .text-sm:is(.text-muted-foreground, .text-bold-muted, .text-bold-subtle, .text-home-muted):not(
+      a, button, label, input, textarea, select, [role]
+    ) {
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+}
+
 /* Rich-text note editor (TipTap). Document-style typography like a word processor. */
 .note-doc {
   font-family: var(--font-sans);
   font-size: 1rem;
   line-height: 1.65;
   color: var(--color-foreground);
+}
+@media (min-width: 40rem) {
+  .note-doc { font-size: 1.0625rem; }
 }
 .note-doc > * + * { margin-top: 0.5em; }
 .note-doc p { margin: 0; }

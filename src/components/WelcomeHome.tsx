@@ -229,7 +229,7 @@ export function WelcomeHome() {
             </div>
             <h1
               id="welcome-title"
-              className="mt-4 text-[2.75rem] font-bold leading-[1.02] tracking-[-0.035em] text-home-ink sm:text-6xl"
+              className="mt-4 text-[2.5rem] font-semibold leading-[1.08] tracking-[-0.015em] text-home-ink sm:text-[3.25rem]"
             >
               {greeting.lead}
               {fullName ? (
@@ -278,7 +278,7 @@ export function WelcomeHome() {
               <p className="mt-5 text-xs text-white/60" style={mono}>
                 {last.code}
               </p>
-              <p className="mt-1 line-clamp-2 break-words text-[1.75rem] font-bold leading-tight tracking-[-0.02em] sm:line-clamp-none sm:truncate">
+              <p className="mt-1 line-clamp-2 break-words font-display text-2xl font-bold leading-tight tracking-tight sm:line-clamp-none sm:truncate">
                 {last.subject}
               </p>
               {last.professor && <p className="mt-1 text-sm text-white/70">{last.professor}</p>}
@@ -287,7 +287,7 @@ export function WelcomeHome() {
                 params={{ classId: last.id }}
                 viewTransition={viewTransitions}
                 preload="intent"
-                className="mt-6 flex items-center justify-between rounded-xl bg-white px-5 py-3.5 text-[0.95rem] font-semibold text-[#17151c] transition hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="mt-6 flex items-center justify-between rounded-xl bg-white px-5 py-3.5 text-sm font-semibold text-[#17151c] transition hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 Open note <ArrowRight className="h-4 w-4" />
               </Link>
@@ -358,7 +358,7 @@ export function WelcomeHome() {
               <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#d9c2f0]">
                 Get started
               </p>
-              <p className="mt-4 text-[1.6rem] font-bold leading-tight tracking-[-0.02em]">
+              <p className="mt-4 font-display text-2xl font-bold leading-tight tracking-tight">
                 {data && !classes.length ? "Join your first class" : "Open a class to begin"}
               </p>
               <p className="mt-1 text-sm text-white/70">
@@ -366,7 +366,7 @@ export function WelcomeHome() {
               </p>
               <Link
                 to="/dashboard"
-                className="mt-6 flex items-center justify-between rounded-xl bg-white px-5 py-3.5 text-[0.95rem] font-semibold text-[#17151c] transition hover:bg-white/90"
+                className="mt-6 flex items-center justify-between rounded-xl bg-white px-5 py-3.5 text-sm font-semibold text-[#17151c] transition hover:bg-white/90"
               >
                 Find a class <ArrowRight className="h-4 w-4" />
               </Link>

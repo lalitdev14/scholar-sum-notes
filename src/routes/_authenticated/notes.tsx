@@ -648,7 +648,9 @@ function SubjectFolders({
             <span className="mt-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
               {s.klass.code}
             </span>
-            <span className="text-lg font-medium leading-snug">{s.klass.subject}</span>
+            <span className="break-words font-display text-2xl font-bold leading-tight tracking-tight">
+              {s.klass.subject}
+            </span>
             <span className="mt-2 text-xs text-muted-foreground">
               {s.count === 0
                 ? "Nothing saved yet"

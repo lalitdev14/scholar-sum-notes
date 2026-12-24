@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { NeedsInternet, OfflineNotice } from "@/components/OfflineStatus";
 import { Button } from "@/components/ui/button";
 import { BackToNotes, StudyText } from "@/components/study/StudyPage";
-import { boldBlock, boldOutline, boldPrimary, grotesk } from "@/lib/bold-theme";
+import { boldBlock, boldOutline, boldPrimary, headingFont } from "@/lib/bold-theme";
 import { useStudyAccess } from "@/hooks/useStudyAccess";
 import { useOnline } from "@/lib/offline/engine";
 import { STUDY_ACCESS_KEY } from "@/lib/study-access";
@@ -93,8 +93,8 @@ export function PracticeTest({
     <h1
       ref={headingRef}
       tabIndex={-1}
-      className="mt-3 text-4xl font-bold tracking-[-0.035em] text-bold-ink outline-none sm:text-5xl"
-      style={grotesk}
+      className="mt-3 text-4xl font-bold tracking-[-0.015em] text-bold-ink outline-none sm:text-5xl"
+      style={headingFont}
     >
       {text}
     </h1>
@@ -152,7 +152,7 @@ export function PracticeTest({
                   boldBlock,
                   "grid h-16 w-24 cursor-pointer place-items-center border-2 border-transparent text-2xl font-bold text-bold-ink has-checked:border-[#6d4aff] has-focus-visible:ring-2 has-focus-visible:ring-[#6d4aff] has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-bold-page",
                 )}
-                style={grotesk}
+                style={headingFont}
               >
                 <input
                   type="radio"
@@ -358,7 +358,7 @@ export function PracticeTest({
       </div>
       {missed.length > 0 && (
         <section className="mt-10" aria-label="Questions you missed">
-          <h2 className="text-2xl font-bold tracking-[-0.03em] text-bold-ink" style={grotesk}>
+          <h2 className="text-2xl font-bold tracking-[-0.015em] text-bold-ink" style={headingFont}>
             Missed
           </h2>
           <ol className="mt-4 space-y-4">{missed.map(answered)}</ol>
@@ -367,8 +367,8 @@ export function PracticeTest({
       {right.length > 0 && (
         <details className="mt-10" open={!missed.length}>
           <summary
-            className="cursor-pointer text-2xl font-bold tracking-[-0.03em] text-bold-ink"
-            style={grotesk}
+            className="cursor-pointer text-2xl font-bold tracking-[-0.015em] text-bold-ink"
+            style={headingFont}
           >
             Right ({right.length})
           </summary>

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowRight, ChevronDown, GraduationCap } from "lucide-react";
-import { INK_PANEL, VIOLET, grotesk } from "@/lib/bold-theme";
+import { INK_PANEL, VIOLET, headingFont } from "@/lib/bold-theme";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { PLANS } from "@/lib/plan-constants";
 import { FREE_SUMMARIES_PER_WEEK, PRO_SUMMARIES_PER_DAY } from "@/lib/plan-usage";
@@ -28,10 +28,10 @@ import {
 const container = "mx-auto w-full max-w-[100rem] px-4 sm:px-6 lg:px-10 xl:px-16";
 
 const pill =
-  "inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-[0.95rem] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2";
+  "inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2";
 
 const sectionTitle =
-  "text-[2.1rem] font-bold leading-[1.02] tracking-[-0.03em] text-balance text-bold-ink sm:text-5xl";
+  "text-[2.1rem] font-bold leading-[1.1] tracking-[-0.015em] text-balance text-bold-ink sm:text-5xl";
 
 const eyebrow =
   "inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-bold-violet-text";
@@ -48,7 +48,7 @@ export function LandingHeader() {
           aria-label="LectureLoop beta, home"
         >
           <GraduationCap className="h-5 w-5 shrink-0 text-white" aria-hidden="true" />
-          <span className="text-xl font-bold tracking-tight" style={grotesk} aria-hidden="true">
+          <span className="text-xl font-bold tracking-tight" style={headingFont} aria-hidden="true">
             LectureLoop
           </span>
           {/* Beta tag (the signed-in header has its own shared one). */}
@@ -252,8 +252,8 @@ export function LandingMain() {
           </span>
           <h1
             id="hero-title"
-            className="mt-6 text-[2.6rem] font-bold leading-[0.98] tracking-[-0.04em] text-balance text-bold-ink sm:text-6xl xl:text-[5.25rem]"
-            style={grotesk}
+            className="mt-6 text-[2.5rem] font-bold leading-[1.06] tracking-[-0.02em] text-balance text-bold-ink sm:text-[3.5rem] xl:text-[4.25rem]"
+            style={headingFont}
           >
             Your own notes for every NYU class,{" "}
             <span className="text-bold-violet-text">next to the slides</span>,{" "}
@@ -303,7 +303,7 @@ export function LandingMain() {
         <div className="mb-8 flex flex-col gap-3 sm:mb-10 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <p className={eyebrow}>A look inside</p>
-            <h2 id="tour-title" className={`${sectionTitle} mt-3`} style={grotesk}>
+            <h2 id="tour-title" className={`${sectionTitle} mt-3`} style={headingFont}>
               One page for each class.
             </h2>
           </div>
@@ -322,7 +322,7 @@ export function LandingMain() {
         aria-labelledby="features-title"
       >
         <p className={eyebrow}>Features</p>
-        <h2 id="features-title" className={`${sectionTitle} mt-3 max-w-3xl`} style={grotesk}>
+        <h2 id="features-title" className={`${sectionTitle} mt-3 max-w-3xl`} style={headingFont}>
           Everything from class, in one place.
         </h2>
         <ul className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-6">
@@ -343,14 +343,14 @@ export function LandingMain() {
               <div>
                 <span
                   className={`text-xs font-bold tabular-nums ${f.dark ? "text-[#d6ff5c]" : "text-bold-violet-text"}`}
-                  style={grotesk}
+                  style={headingFont}
                   aria-hidden="true"
                 >
                   {String(i + 1).padStart(2, "0")}
                 </span>
                 <h3
                   className={`mt-2 text-xl font-bold tracking-tight sm:text-[1.4rem] ${f.dark ? "text-white" : "text-bold-ink"}`}
-                  style={grotesk}
+                  style={headingFont}
                 >
                   {f.title}
                 </h3>
@@ -374,7 +374,7 @@ export function LandingMain() {
       >
         <div className="rounded-[1.75rem] bg-bold-block p-6 sm:p-10 xl:p-14">
           <p className={eyebrow}>How it works</p>
-          <h2 id="how-title" className={`${sectionTitle} mt-3`} style={grotesk}>
+          <h2 id="how-title" className={`${sectionTitle} mt-3`} style={headingFont}>
             From sign-up to summary in four steps.
           </h2>
           <ol className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
@@ -383,7 +383,7 @@ export function LandingMain() {
                 <span className="flex items-center gap-3" aria-hidden="true">
                   <span
                     className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-bold-ink text-sm font-bold text-bold-on-ink"
-                    style={grotesk}
+                    style={headingFont}
                   >
                     {i + 1}
                   </span>
@@ -391,7 +391,7 @@ export function LandingMain() {
                     <span className="hidden h-px flex-1 bg-bold-input-line lg:block" />
                   )}
                 </span>
-                <h3 className="text-lg font-bold tracking-tight text-bold-ink" style={grotesk}>
+                <h3 className="text-lg font-bold tracking-tight text-bold-ink" style={headingFont}>
                   {step.title}
                 </h3>
                 <p className="text-[0.95rem] leading-relaxed text-bold-text">{step.body}</p>
@@ -409,7 +409,7 @@ export function LandingMain() {
       >
         <div>
           <p className={eyebrow}>FAQ</p>
-          <h2 id="faq-title" className={`${sectionTitle} mt-3`} style={grotesk}>
+          <h2 id="faq-title" className={`${sectionTitle} mt-3`} style={headingFont}>
             Questions, answered.
           </h2>
           <p className="mt-4 max-w-sm text-base leading-relaxed text-bold-text">
@@ -427,7 +427,7 @@ export function LandingMain() {
           {faqs.map((f, i) => (
             <details key={f.q} className="group py-1" data-testid="landing-faq" open={i === 0}>
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-lg py-4 text-left text-base font-semibold text-bold-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6d4aff] sm:text-lg [&::-webkit-details-marker]:hidden">
-                <h3 style={grotesk} className="font-bold tracking-tight">
+                <h3 style={headingFont} className="font-bold tracking-tight">
                   {f.q}
                 </h3>
                 <ChevronDown
@@ -454,8 +454,8 @@ export function LandingMain() {
           <div className="relative min-w-0">
             <h2
               id="cta-title"
-              className="text-3xl font-bold tracking-[-0.03em] text-balance text-white sm:text-4xl"
-              style={grotesk}
+              className="text-3xl font-bold tracking-[-0.015em] text-balance text-white sm:text-4xl"
+              style={headingFont}
             >
               Your next lecture, sorted.
             </h2>

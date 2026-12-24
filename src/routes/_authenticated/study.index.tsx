@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { AiCardsLeft } from "@/components/study/AiCardsLeft";
 import { StudyGate, StudyMessage, StudyPage, studyBlocker } from "@/components/study/StudyPage";
 import { useStudyCards, useToday } from "@/hooks/useStudyCards";
-import { boldBlock, boldPrimary, grotesk } from "@/lib/bold-theme";
+import { boldBlock, boldPrimary, headingFont } from "@/lib/bold-theme";
 import { dashboardClassesQueryOptions, myEnrollmentsQueryOptions } from "@/lib/class-queries";
 import { purgeDeletedCards } from "@/lib/study-cards";
 import { daysUntilDue, dueLabel, isDue } from "@/lib/study-schedule";
@@ -48,8 +48,8 @@ function StudyHome() {
   return (
     <StudyPage>
       <h1
-        className="text-[2.5rem] font-bold leading-[1] tracking-[-0.035em] text-bold-ink sm:text-6xl"
-        style={grotesk}
+        className="text-[2.5rem] font-bold leading-[1.08] tracking-[-0.015em] text-bold-ink sm:text-[3.25rem]"
+        style={headingFont}
       >
         Study
       </h1>
@@ -95,8 +95,8 @@ function StudyHome() {
                   data-testid="study-class"
                 >
                   <h2
-                    className="line-clamp-2 text-xl font-bold tracking-tight text-bold-ink"
-                    style={grotesk}
+                    className="line-clamp-2 text-2xl font-bold tracking-tight text-bold-ink"
+                    style={headingFont}
                   >
                     {/* The link covers the whole block; "Study now" sits above it. */}
                     <Link

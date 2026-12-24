@@ -69,7 +69,8 @@ export function ClassHeader({
   const study = useStudyAccess();
   const viewTransitions = useViewTransitions();
   // 1024–1279 px: words only, so the class name keeps its room.
-  const action = "gap-1.5 max-lg:h-11 max-lg:flex-1 max-sm:px-2 lg:max-xl:[&>svg]:hidden";
+  const action =
+    "gap-1.5 max-lg:h-11 max-lg:flex-1 max-sm:px-2 max-[23rem]:[&>svg]:hidden lg:max-xl:[&>svg]:hidden";
 
   return (
     <div
@@ -97,7 +98,7 @@ export function ClassHeader({
         </Button>
         <div className="min-w-0 max-sm:flex-1">
           <h1
-            className="line-clamp-2 break-words text-xl leading-6 sm:line-clamp-none sm:truncate"
+            className="line-clamp-2 break-words text-xl leading-6 sm:line-clamp-none sm:truncate sm:text-2xl sm:leading-7"
             title={klass?.subject}
           >
             {klass?.subject ?? "Class"}
@@ -122,7 +123,7 @@ export function ClassHeader({
           <ClassTimer classId={klass.id} subject={klass.subject} />
         </div>
       )}
-      <div className="flex shrink-0 items-center gap-2 max-lg:basis-full lg:col-start-3 lg:justify-end">
+      <div className="flex shrink-0 items-center gap-2 max-lg:basis-full max-[23rem]:flex-wrap lg:col-start-3 lg:justify-end">
         {klass && (study.open || study.likely) && (
           <Button
             asChild
