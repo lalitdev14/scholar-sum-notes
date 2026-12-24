@@ -276,7 +276,11 @@ async function open(client: QueryClient): Promise<Session | null> {
     session.client = client;
     return session;
   }
-  if (session) stopSession();
+  if (session) {
+    // Another account signed in on this device (in another tab): drop the previous one's reads.
+    stopSession();
+    client.clear();
+  }
   let kv: KV;
   try {
     kv = await factory.open(local.userId);
