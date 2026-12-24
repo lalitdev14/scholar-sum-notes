@@ -14,9 +14,12 @@ export const TUTOR_COST_DEFAULTS = {
   historyMaxChars: 6000,
   historyAnswerMaxChars: 1500,
   notesMaxChars: 4000,
-  dailyTokens: { free: 40_000, pro: 300_000 } satisfies Record<TutorPlan, number>,
+  dailyTokens: { free: 40_000, pro: 300_000, pro_plus: 900_000 } satisfies Record<
+    TutorPlan,
+    number
+  >,
   /** Same as `TUTOR_DAILY_LIMITS` in `src/lib/tutor.ts`. */
-  dailyMessages: { free: 20, pro: 200 } satisfies Record<TutorPlan, number>,
+  dailyMessages: { free: 20, pro: 200, pro_plus: 600 } satisfies Record<TutorPlan, number>,
   minTokensLeft: 500,
   perMinute: 5,
 } as const;
@@ -110,10 +113,16 @@ export function parseTutorCostConfig(env: Env): TutorCostConfig {
     dailyTokens: {
       free: envPositiveInt(env["TUTOR_DAILY_TOKENS_FREE"], d.dailyTokens.free),
       pro: envPositiveInt(env["TUTOR_DAILY_TOKENS_PRO"], d.dailyTokens.pro),
+      pro_plus: envPositiveInt(env["TUTOR_DAILY_TOKENS_PRO_PLUS"], d.dailyTokens.pro_plus),
     },
     dailyMessages: {
       free: envPositiveInt(env["TUTOR_DAILY_MESSAGES_FREE"], d.dailyMessages.free, 100_000),
       pro: envPositiveInt(env["TUTOR_DAILY_MESSAGES_PRO"], d.dailyMessages.pro, 100_000),
+      pro_plus: envPositiveInt(
+        env["TUTOR_DAILY_MESSAGES_PRO_PLUS"],
+        d.dailyMessages.pro_plus,
+        100_000,
+      ),
     },
     minTokensLeft: envPositiveInt(env["TUTOR_MIN_TOKENS_LEFT"], d.minTokensLeft),
     perMinute: envPositiveInt(env["TUTOR_PER_MINUTE"], d.perMinute, 1000),
@@ -217,7 +226,7 @@ export function tutorTokenDecision(config: TutorCostConfig, plan: TutorPlan, use
 }
 
 export function tutorTokenLimitMessage(plan: TutorPlan): string {
-  return plan === "pro"
+  return plan !== "free"
     ? "You've used today's tutor allowance. It resets at midnight (UTC)."
     : "You've used today's free tutor allowance. It resets at midnight (UTC) — Pro gives you much more.";
 }

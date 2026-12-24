@@ -4,6 +4,7 @@
  * and the server agree on limits, prompts and request shape.
  */
 import { z } from "zod";
+import type { PlanTier } from "@/lib/plan-constants";
 
 /** Longest message a student can send (characters). */
 export const TUTOR_MAX_MESSAGE_CHARS = 2000;
@@ -17,7 +18,7 @@ export const TUTOR_MAX_ANSWER_CHARS = 12_000;
  */
 export const TUTOR_NOTES_MAX_CHARS = 4000;
 /** Messages a student can send the tutor per day (UTC), by plan. */
-export const TUTOR_DAILY_LIMITS = { free: 20, pro: 200 } as const;
+export const TUTOR_DAILY_LIMITS = { free: 20, pro: 200, pro_plus: 600 } as const;
 /** `ai_usage.feature` used to count tutor messages. */
 export const TUTOR_USAGE_FEATURE = "tutor";
 /** Messages kept on the device per subject (older ones are dropped). */
@@ -342,7 +343,7 @@ export function trimNotesExcerpt(text: string, max = TUTOR_NOTES_MAX_CHARS): str
 
 /* ---------- limits ---------- */
 
-export type TutorPlan = "free" | "pro";
+export type TutorPlan = PlanTier;
 
 /** Messages per day by plan; the server passes the effective limits (admin setting / env). */
 export type TutorMessageLimits = Record<TutorPlan, number>;
@@ -370,7 +371,7 @@ export function tutorLimitMessage(
   limits: TutorMessageLimits = TUTOR_DAILY_LIMITS,
 ): string {
   const limit = tutorDailyLimit(plan, limits);
-  return plan === "pro"
+  return plan !== "free"
     ? `You've reached today's limit of ${limit} tutor messages. It resets at midnight (UTC).`
     : `You've used today's ${limit} free tutor messages. They reset at midnight (UTC) — Pro gives you ${limits.pro} a day.`;
 }

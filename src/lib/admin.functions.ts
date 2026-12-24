@@ -19,7 +19,9 @@ import {
   resolveTutorConfigFrom,
   type TutorClassSettings,
 } from "@/lib/tutor-settings";
+import { PLANS, type PaidPlan, type PlanTier } from "@/lib/plan-constants";
 import {
+  PLUS_MIGRATION_FILE,
   STUDY_MIGRATION_FILE,
   TRIAL_MIGRATION_FILE,
   isMissingTableError,
@@ -778,8 +780,8 @@ export const updateRegistrationSettings = createServerFn({ method: "POST" })
 const TRIALS_SHOWN = 50;
 
 /**
- * Pro plan (within the admin's university): open upgrade requests, the members an admin gave Pro
- * and, apart from them, the accounts on the new-account trial. `missingFile`: the SQL file that
+ * Pro plans (within the admin's university): open upgrade requests with the plan asked for, the
+ * members an admin gave Pro or Pro Plus and, apart from them, the accounts on the new-account trial. `missingFile`: the SQL file that
  * still has to be run for all of it to work.
  */
 export const getProPlans = createServerFn({ method: "POST" })
@@ -787,27 +789,30 @@ export const getProPlans = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabaseAdmin, memberIds } = await adminScope(context);
     const members = await memberIds();
-    const [{ data: requests, error: reqError }, { data: plans, error: planError }, trialRes] =
+    const [{ data: requests, error: reqError }, { data: plans, error: planError }, trialRes, own] =
       await Promise.all([
         supabaseAdmin
           .from("pro_requests")
-          .select("id, user_id, created_at")
+          // "*": the column with the plan asked for doesn't exist before the Pro Plus SQL file.
+          .select("*")
           .eq("status", "pending")
           .order("created_at", { ascending: true })
           .limit(200),
         supabaseAdmin
           .from("user_plans")
-          .select("user_id, updated_at")
+          .select("*")
           .eq("plan", "pro")
           .order("updated_at", { ascending: false })
           .limit(500),
         supabaseAdmin.rpc("running_trials"),
+        supabaseAdmin.rpc("plan_info", { _user_id: context.userId }),
       ]);
-    const failed = reqError ?? planError ?? trialRes.error;
-    const missingFile = migrationFileFor(failed);
+    const failed = reqError ?? planError ?? trialRes.error ?? own.error;
+    const tier = (own.data as { tier?: unknown } | null)?.tier;
+    const missingFile = failed ? migrationFileFor(failed) : tier ? null : PLUS_MIGRATION_FILE;
     if (failed && missingFile !== TRIAL_MIGRATION_FILE) {
       if (!missingFile) throw new Error(failed.message);
-      return { requests: [], pro: [], trials: null, missingFile };
+      return { requests: [], members: [], trials: null, missingFile };
     }
     const inScope = (id: string) => !members || members.has(id);
     const running = ((trialRes.data ?? []) as { user_id: string; ends_at: string }[]).filter((t) =>
@@ -838,27 +843,40 @@ export const getProPlans = createServerFn({ method: "POST" })
           id: r.id,
           userId: r.user_id,
           createdAt: r.created_at,
+          plan: paidPlan(r.plan),
           ...person(r.user_id),
         })),
-      pro: (plans ?? [])
+      members: (plans ?? [])
         .filter((r) => inScope(r.user_id))
-        .map((r) => ({ userId: r.user_id, since: r.updated_at, ...person(r.user_id) })),
+        .map((r) => ({
+          userId: r.user_id,
+          since: r.updated_at,
+          plan: paidPlan(r.tier),
+          ...person(r.user_id),
+        })),
       /** Null until the trial's SQL file has run. */
-      trials: missingFile
-        ? null
-        : {
-            count: running.length,
-            shown: trials.map((t) => ({
-              userId: t.user_id,
-              endsAt: t.ends_at,
-              ...person(t.user_id),
-            })),
-          },
+      trials:
+        missingFile === TRIAL_MIGRATION_FILE
+          ? null
+          : {
+              count: running.length,
+              shown: trials.map((t) => ({
+                userId: t.user_id,
+                endsAt: t.ends_at,
+                ...person(t.user_id),
+              })),
+            },
       missingFile,
     };
   });
 
-/** Approve or decline a student's request for Pro. */
+/** Anything but Pro Plus is Pro, also what the database says before the Pro Plus SQL file has run. */
+const paidPlan = (value: unknown): PaidPlan => (value === "pro_plus" ? "pro_plus" : "pro");
+
+/**
+ * Approve or decline a student's request for Pro or Pro Plus. Declining changes no plan, and
+ * approving Pro never takes Pro Plus away.
+ */
 export const handleProRequest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string; approve: boolean }) => {
@@ -870,7 +888,7 @@ export const handleProRequest = createServerFn({ method: "POST" })
     const { supabaseAdmin } = scope;
     const { data: req, error } = await supabaseAdmin
       .from("pro_requests")
-      .select("id, user_id, status")
+      .select("*")
       .eq("id", data.id)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -878,11 +896,16 @@ export const handleProRequest = createServerFn({ method: "POST" })
     const members = await scope.memberIds();
     if (members && !members.has(req.user_id))
       throw new Error("This account belongs to another university.");
+    const wanted = paidPlan(req.plan);
     const now = new Date().toISOString();
     if (data.approve) {
-      const { error: planError } = await supabaseAdmin
-        .from("user_plans")
-        .upsert({ user_id: req.user_id, plan: "pro", updated_at: now, updated_by: context.userId });
+      const { error: planError } = await supabaseAdmin.from("user_plans").upsert({
+        user_id: req.user_id,
+        plan: "pro",
+        ...(wanted === "pro_plus" && { tier: wanted }),
+        updated_at: now,
+        updated_by: context.userId,
+      });
       if (planError) throw new Error(planError.message);
     }
     const { error: updError } = await supabaseAdmin
@@ -895,19 +918,19 @@ export const handleProRequest = createServerFn({ method: "POST" })
       .eq("id", req.id);
     if (updError) throw new Error(updError.message);
     await scope.audit(
-      data.approve ? "plan.pro_approve" : "plan.pro_decline",
+      `plan.${wanted}_${data.approve ? "approve" : "decline"}`,
       await scope.emailOf(req.user_id),
     );
     return { ok: true };
   });
 
-/** Switch an account between Free and Pro directly. */
+/** Switch an account between Free, Pro and Pro Plus directly. */
 export const setUserPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { userId: string; plan: "free" | "pro" }) => {
+  .inputValidator((d: { userId: string; plan: PlanTier }) => {
     if (typeof d?.userId !== "string" || !/^[0-9a-f-]{36}$/i.test(d.userId))
       throw new Error("Bad request");
-    if (d.plan !== "free" && d.plan !== "pro") throw new Error("Bad request");
+    if (!Object.hasOwn(PLANS, d.plan)) throw new Error("Bad request");
     return { userId: d.userId, plan: d.plan };
   })
   .handler(async ({ data, context }) => {
@@ -916,20 +939,29 @@ export const setUserPlan = createServerFn({ method: "POST" })
     if (members && !members.has(data.userId))
       throw new Error("This account belongs to another university.");
     const now = new Date().toISOString();
+    // Before the Pro Plus SQL file has run there is no such column, and Free and Pro still work.
+    const probe = await scope.supabaseAdmin.from("user_plans").select("tier").limit(1);
+    const plus = probe.error?.code !== "42703";
+    if (!plus && data.plan === "pro_plus")
+      throw new Error(`Run ${PLUS_MIGRATION_FILE.split("/").pop()} first.`);
     const { error } = await scope.supabaseAdmin.from("user_plans").upsert({
       user_id: data.userId,
-      plan: data.plan,
+      plan: data.plan === "free" ? "free" : "pro",
+      ...(plus && { tier: data.plan === "pro_plus" ? "pro_plus" : null }),
       updated_at: now,
       updated_by: context.userId,
     });
     if (error) throw new Error(error.message);
-    if (data.plan === "pro") {
-      // Granting Pro also closes any open request.
-      await scope.supabaseAdmin
+    if (data.plan !== "free") {
+      // Also closes an open request for this plan or a lower one.
+      let open = scope.supabaseAdmin
         .from("pro_requests")
         .update({ status: "approved", handled_at: now, handled_by: context.userId })
         .eq("user_id", data.userId)
         .eq("status", "pending");
+      if (plus && data.plan === "pro") open = open.eq("plan", "pro");
+      const { error: closeError } = await open;
+      if (closeError) console.error("[plans] close request", closeError.message);
     }
     await scope.audit(`plan.set_${data.plan}`, await scope.emailOf(data.userId));
     return { ok: true };
@@ -1158,6 +1190,7 @@ export const getTutorSettings = createServerFn({ method: "POST" })
     };
     return {
       migrated: loaded.migrated,
+      plus: loaded.plus,
       canEditGlobal: scope.isSuper,
       settings,
       updatedAt,
@@ -1178,7 +1211,11 @@ export const updateTutorSettings = createServerFn({ method: "POST" })
     if (!normalized.ok) throw new Error(normalized.error);
     const before = await server.loadTutorGlobalSettings(scope.supabaseAdmin);
     if (!before.migrated) throw new Error(TUTOR_MIGRATION_NOTICE);
-    const row = globalSettingsToRow(normalized.value);
+    // Not sent (a page opened before this version): keep what is saved, don't empty it.
+    for (const key of ["dailyMessages", "dailyTokens"] as const)
+      if (data[key].pro_plus === undefined)
+        normalized.value[key].pro_plus = before.settings?.[key].pro_plus ?? null;
+    const row = globalSettingsToRow(normalized.value, before.plus);
     const { error } = await scope.supabaseAdmin.from("tutor_settings").upsert({
       id: true,
       ...row,
@@ -1231,14 +1268,17 @@ export const updateStudySettings = createServerFn({ method: "POST" })
     const before = await loadStudySettings(scope.supabaseAdmin);
     if (!before.migrated) throw new Error(STUDY_MIGRATION_NOTICE);
     const settings = normalizeStudySettings(data);
+    // Not sent (a page opened before this version): keep what is saved.
+    if (data.daily.pro_plus === undefined) settings.daily.pro_plus = before.settings.daily.pro_plus;
     if (settings.daily.free === 0) {
       // The database refuses 0 until the Free number counts cards.
       const file = await missingStudyFile(context.userId, scope.supabaseAdmin);
-      if (file) throw new Error(`To use 0 for Free, run ${file.split("/").pop()} first.`);
+      if (file && file !== PLUS_MIGRATION_FILE)
+        throw new Error(`To use 0 for Free, run ${file.split("/").pop()} first.`);
     }
     const { error } = await scope.supabaseAdmin.from("study_settings").upsert({
       id: true,
-      ...studySettingsToRow(settings),
+      ...studySettingsToRow(settings, before.plus),
       updated_at: new Date().toISOString(),
       updated_by: context.userId,
     });

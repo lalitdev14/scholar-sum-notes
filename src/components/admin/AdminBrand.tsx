@@ -34,7 +34,7 @@ export function AdminWordmark({ className }: { className?: string }) {
         className="h-5 w-5 shrink-0 text-white max-[380px]:hidden"
         aria-hidden="true"
       />
-      <span className="shrink-0 font-display text-lg font-bold tracking-tight text-white sm:text-xl">
+      <span className="shrink-0 font-display text-lg font-bold tracking-tight text-white max-[23rem]:text-base sm:text-xl">
         LectureLoop
       </span>
       <BetaTag tone="onDark" className="max-[420px]:hidden" />

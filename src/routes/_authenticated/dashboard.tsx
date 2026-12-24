@@ -51,7 +51,7 @@ import {
   boldBlock,
   boldOutline,
   boldPrimary,
-  grotesk,
+  headingFont,
 } from "@/lib/bold-theme";
 import { NeedsInternet } from "@/components/OfflineStatus";
 import { AskTutorButton } from "@/components/tutor/AskTutorButton";
@@ -305,8 +305,8 @@ function Dashboard() {
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <div className="min-w-0 max-w-3xl">
             <h1
-              className="text-[2.5rem] font-bold leading-[1] tracking-[-0.035em] text-balance wrap-anywhere text-bold-ink sm:text-6xl"
-              style={grotesk}
+              className="text-[2.5rem] font-semibold leading-[1.08] tracking-[-0.015em] text-balance wrap-anywhere text-bold-ink sm:text-[3.25rem]"
+              style={headingFont}
             >
               Welcome back
               {fullName ? (
@@ -470,8 +470,8 @@ function Dashboard() {
 
         <section className="mt-14" aria-label="Your classes">
           <h2
-            className="flex items-center gap-3 text-3xl font-bold tracking-[-0.03em] text-bold-ink"
-            style={grotesk}
+            className="flex items-center gap-3 text-3xl font-bold tracking-[-0.015em] text-bold-ink"
+            style={headingFont}
           >
             Your classes
             {classes && classes.length > 0 && (
@@ -502,8 +502,8 @@ function Dashboard() {
                   <BookOpen className="h-6 w-6" aria-hidden="true" />
                 </span>
                 <h3
-                  className="mt-5 text-3xl font-bold tracking-[-0.03em] text-bold-ink"
-                  style={grotesk}
+                  className="mt-5 text-3xl font-bold tracking-[-0.015em] text-bold-ink"
+                  style={headingFont}
                 >
                   No enrolled subjects yet
                 </h3>
@@ -543,8 +543,8 @@ function Dashboard() {
                   <div className="flex items-start justify-between gap-4 max-sm:flex-col-reverse max-sm:gap-2">
                     <div className="min-w-0 max-sm:w-full">
                       <h2
-                        className="line-clamp-2 break-words text-xl font-bold tracking-tight text-bold-ink"
-                        style={grotesk}
+                        className="line-clamp-2 break-words text-2xl font-bold tracking-tight text-bold-ink"
+                        style={headingFont}
                       >
                         {klass.subject}
                       </h2>

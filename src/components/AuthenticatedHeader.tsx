@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BetaTag, BETA_LOGO_LABEL } from "@/components/BetaTag";
+import { useHeaderTag } from "@/components/PlanTag";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
   // Admin accounts get a way into the separate admin portal (/admin); students never see it.
   const { showAdminLink } = useRoles();
   const study = useStudyAccess();
+  const { tag, logoLabel } = useHeaderTag();
   const uniTheme = useUniversityTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -104,10 +105,10 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
           onClick={() => setMenuOpen(false)}
           activeOptions={{ exact: !!item.exact }}
           className={cn(
-            "inline-flex h-9 max-lg:h-11 items-center whitespace-nowrap rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
+            "inline-flex h-9 max-lg:h-11 items-center whitespace-nowrap rounded-lg px-3.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
             item.unseen && "invisible",
           )}
-          activeProps={{ className: "bg-white/15 font-semibold text-white" }}
+          activeProps={{ className: "bg-white/15 text-white" }}
         >
           {item.label}
         </Link>
@@ -133,11 +134,11 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
             to="/dashboard"
             className="flex min-w-0 items-center gap-2 max-sm:min-h-10"
             style={{ color: "#fff" }}
-            aria-label={BETA_LOGO_LABEL}
+            aria-label={logoLabel}
           >
             <GraduationCap className="h-5 w-5 shrink-0" style={{ color: "#fff" }} />
             <span className="truncate font-display text-lg font-bold sm:text-xl">LectureLoop</span>
-            <BetaTag tone="onDark" />
+            {tag}
           </Link>
 
           <nav className="hidden items-center gap-1 lg:flex lg:max-xl:gap-0 lg:max-xl:[&_a]:px-2.5">
@@ -282,7 +283,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
               >
                 <p className="flex items-center gap-2 font-display text-lg font-bold">
                   LectureLoop
-                  <BetaTag tone="onDark" />
+                  {tag}
                 </p>
                 {me?.full_name && (
                   <p className="mt-2 flex min-w-0 items-center gap-2 text-sm text-white/90">
@@ -319,8 +320,8 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                 <Link
                   to="/profile"
                   onClick={() => setMenuOpen(false)}
-                  className="inline-flex h-9 max-lg:h-11 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                  activeProps={{ className: "bg-white/15 font-semibold text-white" }}
+                  className="inline-flex h-9 max-lg:h-11 items-center rounded-lg px-3.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  activeProps={{ className: "bg-white/15 text-white" }}
                   data-testid="mobile-menu-profile"
                 >
                   <UserRound className="mr-2 h-4 w-4" /> Profile
@@ -329,7 +330,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                   to="/"
                   hash="reminders"
                   onClick={() => setMenuOpen(false)}
-                  className="inline-flex h-9 max-lg:h-11 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex h-9 max-lg:h-11 items-center rounded-lg px-3.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   data-testid="mobile-menu-reminders"
                 >
                   <Bell className="mr-2 h-4 w-4" /> Reminders
@@ -338,7 +339,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                   <Link
                     to="/admin"
                     onClick={() => setMenuOpen(false)}
-                    className="inline-flex h-9 max-lg:h-11 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    className="inline-flex h-9 max-lg:h-11 items-center rounded-lg px-3.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                     data-testid="mobile-menu-admin-portal"
                   >
                     <Shield className="mr-2 h-4 w-4" /> Admin portal
@@ -350,7 +351,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                     setMenuOpen(false);
                     startTour();
                   }}
-                  className="inline-flex h-9 items-center rounded-lg px-3.5 text-[0.9rem] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex h-9 items-center rounded-lg px-3.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   data-testid="mobile-menu-tour"
                 >
                   <Compass className="mr-2 h-4 w-4" /> Take the tour

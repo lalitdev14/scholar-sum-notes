@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Bell, BellOff, Loader2, Send, Share, SquarePlus } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
 import {
   currentSubscription,
   isIos,
@@ -17,9 +16,7 @@ import {
   getReminderStatus,
   saveReminderSettings,
   sendTestNotification,
-  type ReminderStatus,
 } from "@/lib/reminders.functions";
-import type { ReminderSettings } from "@/lib/reminders";
 import { useOnline } from "@/lib/offline/engine";
 import { friendlyError } from "@/lib/utils";
 
@@ -68,15 +65,14 @@ function deniedHelp(): string {
 /**
  * Home page "Reminders" card (REQ-2026-11-30-class-and-meeting-push-reminders; classes only
  * since REQ-2026-12-01-remove-google-calendar-sync): turn push reminders on/off for this device,
- * send a test, and turn class reminders on/off. On an iPhone or iPad that hasn't added
+ * send a test, or turn them off on every device of the account. On an iPhone or iPad that hasn't added
  * LectureLoop to the Home Screen it explains how.
  */
 export function RemindersCard() {
   const offline = !useOnline();
   const queryClient = useQueryClient();
   const { device, refresh } = useDevice();
-  const [busy, setBusy] = useState<null | "on" | "off" | "test">(null);
-  const [savingSetting, setSavingSetting] = useState<keyof ReminderSettings | null>(null);
+  const [busy, setBusy] = useState<null | "on" | "off" | "test" | "everywhere">(null);
 
   const { data: status, isPending } = useQuery({
     queryKey: [...REMINDERS_KEY, device?.endpoint ?? null],
@@ -122,6 +118,9 @@ export function RemindersCard() {
     setBusy("on");
     try {
       const outcome = await subscribeThisDevice();
+      // Turned off everywhere before: this turns them back on.
+      if (outcome === "subscribed" && status?.settings.classes === false)
+        await saveReminderSettings({ data: { classes: true } });
       if (outcome === "subscribed") toast.success("Reminders on for this device");
       else if (outcome === "denied") toast.error("Notifications are blocked for LectureLoop.");
       await reload();
@@ -165,129 +164,139 @@ export function RemindersCard() {
     }
   }
 
-  async function toggle(key: keyof ReminderSettings, value: boolean) {
-    const k = [...REMINDERS_KEY, device?.endpoint ?? null];
-    const prev = queryClient.getQueryData<ReminderStatus>(k);
-    if (prev)
-      queryClient.setQueryData(k, { ...prev, settings: { ...prev.settings, [key]: value } });
-    setSavingSetting(key);
+  /** The setting is for the account, so it also covers a device the student no longer has. */
+  async function setEverywhere(classes: boolean) {
+    setBusy("everywhere");
     try {
-      const settings = await saveReminderSettings({ data: { [key]: value } });
-      const cur = queryClient.getQueryData<ReminderStatus>(k);
-      if (cur) queryClient.setQueryData(k, { ...cur, settings });
+      await saveReminderSettings({ data: { classes } });
+      toast.success(classes ? "Reminders on" : "Reminders off on all your devices");
+      await reload();
     } catch (err) {
-      if (prev) queryClient.setQueryData(k, prev);
       toast.error(friendlyError(err, "Couldn't save the reminder setting"));
     } finally {
-      setSavingSetting(null);
+      setBusy(null);
     }
   }
 
   const accent = "var(--home-accent)";
   const fill = "var(--uni-primary, #57068c)";
   const primaryBtn =
-    "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-70";
+    "inline-flex shrink-0 items-center justify-center gap-2 h-10 rounded-xl px-4 text-sm font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-70";
   const linkBtn =
-    "inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-home-label underline-offset-4 transition hover:text-home-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
-  const settings = status?.settings ?? { classes: true };
-  const showToggles =
-    state === "on" || (state !== "loading" && (status?.devices ?? 0) > 0 && configured);
+    "inline-flex items-center gap-1.5 min-h-10 rounded-lg px-2 text-xs font-medium text-home-label underline-offset-4 transition hover:text-home-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
+  const allOff = status?.settings.classes === false;
+  const otherDevices = (status?.devices ?? 0) - (on ? 1 : 0);
+  const line = {
+    loading: "Checking reminders…",
+    on: allOff
+      ? "Turned off on all your devices"
+      : "On for this device, 15 and 5 minutes before each class",
+    off: "Get a notification 15 and 5 minutes before each class",
+    denied: "Notifications are blocked on this device",
+    "ios-install": "Add LectureLoop to your Home Screen to get them",
+    unsupported:
+      "This browser can't show reminders. Try Chrome, Edge, Firefox or Safari on a computer or Android phone.",
+    unavailable: "Reminders aren't available yet.",
+  }[state];
+  const spin = <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />;
 
   return (
     <section
       id="reminders"
       data-tour="reminders"
-      className="mt-10 scroll-mt-6 rounded-2xl border border-home-line bg-home-block p-5 sm:p-6"
+      className="mt-4 scroll-mt-6 rounded-2xl border border-home-line bg-home-block p-4 sm:px-6"
       aria-labelledby="reminders-title"
       data-testid="reminders-card"
       data-reminders-state={state}
       // Changing reminders needs internet: the controls are inactive offline.
       inert={offline}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2
-          id="reminders-title"
-          className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-home-label"
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <span
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-home-icon-bg"
+          style={{ color: accent }}
+          aria-hidden="true"
         >
-          <Bell className="h-4 w-4" style={{ color: accent }} aria-hidden="true" />
-          Reminders
-          {offline && (
-            <span
-              className="rounded-full bg-muted px-2 py-0.5 text-[0.65rem] normal-case tracking-normal text-muted-foreground"
-              data-testid="reminders-needs-internet"
-            >
-              Needs internet
-            </span>
-          )}
-        </h2>
-        {state === "on" && (
-          <div className="flex flex-wrap items-center gap-1">
-            <button
-              type="button"
-              onClick={() => void sendTest()}
-              disabled={busy !== null}
-              className={linkBtn}
-              style={{ outlineColor: accent }}
-              data-testid="reminders-test"
-            >
-              {busy === "test" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              Send test notification
-            </button>
-            <button
-              type="button"
-              onClick={() => void turnOff()}
-              disabled={busy !== null}
-              className={linkBtn}
-              style={{ outlineColor: accent }}
-              data-testid="reminders-disable"
-            >
-              {busy === "off" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              Turn off
-            </button>
+          <Bell className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1 basis-48">
+          <h2 id="reminders-title" className="font-sans font-semibold text-home-ink">
+            Class reminders
+            {offline && (
+              <span
+                className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
+                data-testid="reminders-needs-internet"
+              >
+                Needs internet
+              </span>
+            )}
+          </h2>
+          <p
+            className="text-sm text-home-muted"
+            data-testid="reminders-status"
+            aria-busy={state === "loading"}
+          >
+            {line}
+          </p>
+        </div>
+        {(state === "on" || state === "off") && (
+          <div className="flex flex-wrap items-center gap-1 max-sm:w-full">
+            {!allOff && otherDevices > 0 && (
+              <button
+                type="button"
+                onClick={() => void setEverywhere(false)}
+                disabled={busy !== null}
+                className={`${linkBtn} max-sm:order-last`}
+                style={{ outlineColor: accent }}
+                title={`Reminders are on for ${otherDevices} other device${otherDevices === 1 ? "" : "s"}`}
+                data-testid="reminders-everywhere-off"
+              >
+                {busy === "everywhere" && spin}
+                Turn off on all devices
+              </button>
+            )}
+            {state === "on" && !allOff && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void sendTest()}
+                  disabled={busy !== null}
+                  className={linkBtn}
+                  style={{ outlineColor: accent }}
+                  data-testid="reminders-test"
+                >
+                  {busy === "test" ? spin : <Send className="h-3.5 w-3.5" aria-hidden="true" />}
+                  Send a test
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void turnOff()}
+                  disabled={busy !== null}
+                  className={linkBtn}
+                  style={{ outlineColor: accent }}
+                  data-testid="reminders-disable"
+                >
+                  {busy === "off" ? spin : <BellOff className="h-3.5 w-3.5" aria-hidden="true" />}
+                  Turn off
+                </button>
+              </>
+            )}
+            {(state === "off" || allOff) && (
+              <button
+                type="button"
+                onClick={() => void (state === "off" ? turnOn() : setEverywhere(true))}
+                disabled={busy !== null}
+                className={`${primaryBtn} max-sm:w-full`}
+                style={{ backgroundColor: fill, outlineColor: accent }}
+                data-testid="reminders-enable"
+              >
+                {(busy === "on" || (busy === "everywhere" && allOff)) && spin}
+                Turn on
+              </button>
+            )}
           </div>
         )}
       </div>
-
-      {state === "loading" && (
-        <p className="mt-3 text-sm text-home-muted" aria-busy="true">
-          Checking reminders…
-        </p>
-      )}
-
-      {state === "on" && (
-        <p className="mt-2 text-sm text-home-muted" data-testid="reminders-status">
-          <span className="font-medium text-home-text">Reminders on for this device</span> · 15 and
-          5 minutes before each class.
-        </p>
-      )}
-
-      {state === "off" && (
-        <div className="mt-3 flex flex-col gap-3 rounded-xl bg-home-icon-bg/60 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-home-body">
-            Get a notification on this device 15 and 5 minutes before each class, even when
-            LectureLoop isn't open.
-          </p>
-          <button
-            type="button"
-            onClick={() => void turnOn()}
-            disabled={busy !== null}
-            className={primaryBtn}
-            style={{ backgroundColor: fill, outlineColor: accent }}
-            data-testid="reminders-enable"
-          >
-            {busy === "on" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-            Turn on reminders
-          </button>
-        </div>
-      )}
 
       {state === "denied" && (
         <div
@@ -295,8 +304,7 @@ export function RemindersCard() {
           role="status"
           data-testid="reminders-denied"
         >
-          <p className="font-medium">Notifications are blocked for LectureLoop on this device.</p>
-          <p className="mt-1 text-home-body">{deniedHelp()}</p>
+          <p className="text-home-body">{deniedHelp()}</p>
           <button
             type="button"
             onClick={() => void reload()}
@@ -329,44 +337,6 @@ export function RemindersCard() {
             </li>
             <li>Open LectureLoop from the Home Screen and turn on reminders here.</li>
           </ol>
-        </div>
-      )}
-
-      {state === "unsupported" && (
-        <p className="mt-3 text-sm text-home-body" data-testid="reminders-unsupported">
-          This browser can't show reminders. Try Chrome, Edge, Firefox or Safari on a computer or
-          Android phone, or add LectureLoop to the Home Screen on iPhone.
-        </p>
-      )}
-
-      {state === "unavailable" && (
-        <p className="mt-3 text-sm text-home-muted" data-testid="reminders-unavailable">
-          Reminders aren't available yet.
-        </p>
-      )}
-
-      {showToggles && (
-        <div className="mt-4 grid gap-2 sm:grid-cols-2" data-testid="reminders-settings">
-          {([["classes", "Classes", "Before each class with saved times"]] as const).map(
-            ([key, label, hint]) => (
-              <label
-                key={key}
-                className="flex items-center justify-between gap-3 rounded-xl border border-home-line px-4 py-3"
-              >
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium text-home-ink">{label}</span>
-                  <span className="block text-xs text-home-muted">{hint}</span>
-                </span>
-                <Switch
-                  checked={settings[key]}
-                  disabled={savingSetting === key}
-                  onCheckedChange={(v) => void toggle(key, v)}
-                  aria-label={`${label} reminders`}
-                  data-testid={`reminders-toggle-${key}`}
-                />
-              </label>
-            ),
-          )}
         </div>
       )}
     </section>

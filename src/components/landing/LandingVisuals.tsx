@@ -1,7 +1,5 @@
-import { useEffect, useState } from "react";
 import {
   BellRing,
-  CalendarClock,
   Check,
   ChevronLeft,
   CloudOff,
@@ -19,7 +17,7 @@ import {
   Upload,
 } from "lucide-react";
 import { SplitFlap } from "@/components/SplitFlap";
-import { grotesk } from "@/lib/bold-theme";
+import { headingFont } from "@/lib/bold-theme";
 
 /*
  * Inline CSS/SVG pictures for the public landing page. They are drawn from the app's real UI
@@ -48,81 +46,6 @@ export function LandingVisualStyles() {
   );
 }
 
-/** True while the visitor asks for reduced motion. */
-function useReducedMotion() {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(mq.matches);
-    update();
-    mq.addEventListener?.("change", update);
-    return () => mq.removeEventListener?.("change", update);
-  }, []);
-  return reduced;
-}
-
-/** A demo countdown (mm:ss) that loops; frozen with reduced motion. Same first value on the server. */
-function useDemoCountdown(startSeconds: number) {
-  const reduced = useReducedMotion();
-  const [left, setLeft] = useState(startSeconds);
-  useEffect(() => {
-    if (reduced) return;
-    const t = setInterval(() => setLeft((s) => (s <= 1 ? startSeconds : s - 1)), 1000);
-    return () => clearInterval(t);
-  }, [reduced, startSeconds]);
-  const mm = String(Math.floor(left / 60)).padStart(2, "0");
-  const ss = String(left % 60).padStart(2, "0");
-  return `${mm}:${ss}`;
-}
-
-/* ------------------------------------------------------------------ hero card */
-
-/** Hero picture: the home "Next lecture" card with split-flap digits, and a reminder. */
-export function HeroNextLecture() {
-  const value = useDemoCountdown(14 * 60 + 52);
-  return (
-    <div
-      className="relative mx-auto w-full max-w-md lg:max-w-none"
-      role="img"
-      aria-label="Example of the LectureLoop home page: a Next lecture card counting down to Introduction to Psychology, and a reminder that class starts in 15 minutes."
-    >
-      <div className="rounded-[1.5rem] bg-bold-panel dark:ring-1 dark:ring-white/10 p-5 text-white shadow-[0_40px_90px_-45px_rgba(13,13,18,0.7)] sm:p-7">
-        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">
-          <CalendarClock className="h-4 w-4 text-[#d6ff5c]" aria-hidden="true" />
-          Next lecture
-        </p>
-        <p className="mt-3 text-base font-semibold sm:text-lg" style={grotesk}>
-          Introduction to Psychology starts in
-        </p>
-        <div className="mt-3">
-          <SplitFlap value={value} />
-        </div>
-        <div className="mt-5 grid grid-cols-2 gap-2 text-[11px] text-white/70">
-          {[
-            ["Mon & Wed", "Lecture"],
-            ["9:30 – 10:45 am", "New York time"],
-          ].map(([a, b]) => (
-            <span key={a} className="rounded-xl bg-white/[0.07] px-3 py-2 leading-tight">
-              <span className="block font-semibold text-white">{a}</span>
-              {b}
-            </span>
-          ))}
-        </div>
-      </div>
-      <div className="relative -mt-6 ml-auto mr-3 flex w-[17rem] max-w-[88%] items-start gap-3 rounded-2xl bg-bold-block p-3.5 text-bold-ink shadow-[0_24px_50px_-28px_rgba(13,13,18,0.55)] ring-1 ring-black/5 sm:mr-6 dark:ring-white/10">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#6d4aff] text-white">
-          <BellRing className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <span className="min-w-0 text-sm leading-snug">
-          <span className="block font-semibold">Class starts in 15 min</span>
-          <span className="text-bold-muted">Introduction to Psychology</span>
-        </span>
-      </div>
-    </div>
-  );
-}
-
 /* ---------------------------------------------------------- class page preview */
 
 function SlideArt() {
@@ -145,7 +68,7 @@ function SlideArt() {
       </defs>
       <rect width="480" height="290" rx="6" fill="#ffffff" />
       <rect x="0" y="0" width="480" height="6" fill="#57068c" />
-      <text x="28" y="44" fontSize="11" fill="#6f6f7c" fontFamily="Inter, system-ui, sans-serif">
+      <text x="28" y="44" fontSize="11" fill="#6f6f7c" fontFamily="DM Sans, system-ui, sans-serif">
         PSYCH-UA 1 · Memory
       </text>
       <text
@@ -154,7 +77,7 @@ function SlideArt() {
         fontSize="22"
         fontWeight="700"
         fill="#16161d"
-        fontFamily="'Space Grotesk', Inter, system-ui, sans-serif"
+        fontFamily="Lora, Georgia, serif"
       >
         Three stages of memory
       </text>
@@ -172,7 +95,7 @@ function SlideArt() {
             fontSize="14"
             fontWeight="700"
             fill="#2a2140"
-            fontFamily="Inter, system-ui, sans-serif"
+            fontFamily="DM Sans, system-ui, sans-serif"
           >
             {b.label}
           </text>
@@ -182,7 +105,7 @@ function SlideArt() {
             textAnchor="middle"
             fontSize="10"
             fill="#6f6f7c"
-            fontFamily="Inter, system-ui, sans-serif"
+            fontFamily="DM Sans, system-ui, sans-serif"
           >
             {b.sub}
           </text>
@@ -276,7 +199,7 @@ export function ClassPagePreview() {
             <p className="text-xs font-semibold text-bold-muted">PSYCH-UA 1 · Fall 2026</p>
             <p
               className="truncate text-lg font-bold tracking-tight text-bold-ink sm:text-2xl"
-              style={grotesk}
+              style={headingFont}
             >
               Introduction to Psychology
             </p>
@@ -341,7 +264,7 @@ export function ClassPagePreview() {
                 Transcribe
               </span>
             </div>
-            <p className="mt-4 text-sm font-bold text-bold-ink" style={grotesk}>
+            <p className="mt-4 text-sm font-bold text-bold-ink" style={headingFont}>
               Memory — encoding, storage, retrieval
             </p>
             <ul className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-bold-body">
@@ -371,7 +294,7 @@ export function ClassPagePreview() {
                 <span className="rounded-full bg-white/10 px-2 py-0.5">PDF</span>
               </span>
             </div>
-            <p className="mt-2 text-sm font-semibold" style={grotesk}>
+            <p className="mt-2 text-sm font-semibold" style={headingFont}>
               Key ideas
             </p>
             <p className="mt-1 text-[13px] leading-relaxed text-white/80">

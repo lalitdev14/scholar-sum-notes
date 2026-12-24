@@ -7,6 +7,9 @@
 
 @theme inline {
   --color-bold-page: var(--bold-page);
+  --color-campus-ink: var(--campus-ink);
+  --color-campus-line: var(--campus-line);
+  --color-campus-button: var(--campus-button);
   --color-bold-block: var(--bold-block);
   --color-bold-hover: var(--bold-hover);
   --color-bold-ink: var(--bold-ink);
@@ -37,6 +40,10 @@
 
 :root {
   --bold-page: #f4f4f1;
+  /* First screen of the landing page: matches the campus picture. */
+  --campus-ink: #5b34b0;
+  --campus-line: #b39ce8;
+  --campus-button: #6537b5;
   --bold-block: #ffffff;
   --bold-hover: #ececea;
   --bold-ink: #0d0d12;
@@ -51,14 +58,14 @@
   --bold-input: #fafaf8;
   --bold-input-line: #e2e2dc;
 
-  --home-page: #f7f6f9;
+  --home-page: #f7f5f0;
   --home-block: #ffffff;
   --home-ink: #17151c;
   --home-text: #4c4955;
   --home-muted: #77737f;
   --home-label: #6b6874;
   --home-body: #5c5965;
-  --home-line: #ebe8f0;
+  --home-line: #e8e4ea;
   --home-line-hover: #d8d2e2;
   --home-chip-line: #e3dfe9;
   --home-chip-line-hover: #d0c8dc;
@@ -69,6 +76,9 @@
 
 .dark {
   --bold-page: #0f0f15;
+  --campus-ink: #c4a5f9;
+  --campus-line: #a684e8;
+  --campus-button: #7a48d1;
   --bold-block: #1a1a23;
   --bold-hover: #272732;
   --bold-ink: #f2f2f5;
@@ -83,14 +93,14 @@
   --bold-input: #13131a;
   --bold-input-line: #363642;
 
-  --home-page: #0f0e13;
-  --home-block: #1a1820;
+  --home-page: #0e0c18;
+  --home-block: #1b1829;
   --home-ink: #f2f0f5;
   --home-text: #bdb8c6;
   --home-muted: #a19cab;
   --home-label: #a6a1b0;
   --home-body: #b3aebd;
-  --home-line: #2b2834;
+  --home-line: #312c45;
   --home-line-hover: #403b4b;
   --home-chip-line: #2b2834;
   --home-chip-line-hover: #403b4b;
@@ -116,7 +126,6 @@
  * `html.` raises specificity above the :root / .dark token blocks in styles.css.
  */
 html.admin-portal {
-  --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
   --background: var(--bold-page);
   --foreground: var(--bold-ink);
   --card: var(--bold-block);

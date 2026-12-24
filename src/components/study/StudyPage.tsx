@@ -6,7 +6,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { TutorMarkdown } from "@/components/tutor/TutorMarkdown";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { INK, SOFT_GREY, VIOLET, boldBlock, boldOutline, grotesk } from "@/lib/bold-theme";
+import { INK, SOFT_GREY, VIOLET, boldBlock, boldOutline, headingFont } from "@/lib/bold-theme";
 import { useStudyAccess } from "@/hooks/useStudyAccess";
 import type { useStudyCards } from "@/hooks/useStudyCards";
 import { STUDY_MIGRATION_FILE } from "@/lib/missing-migration";
@@ -87,8 +87,8 @@ export function StudyMessage({
         <Icon className="h-6 w-6" aria-hidden="true" />
       </span>
       <h2
-        className="mt-5 text-3xl font-bold tracking-[-0.03em] text-balance text-bold-ink"
-        style={grotesk}
+        className="mt-5 text-3xl font-bold tracking-[-0.015em] text-balance text-bold-ink"
+        style={headingFont}
       >
         {title}
       </h2>

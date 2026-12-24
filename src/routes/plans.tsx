@@ -5,11 +5,12 @@ import { GraduationCap } from "lucide-react";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { SiteFooter } from "@/components/SiteFooter";
-import { JoinPro } from "@/components/JoinPro";
+import { JoinPlan } from "@/components/JoinPlan";
 import { PlanCards } from "@/components/PlanCards";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { freeSummariesLeft, trialLabel, usePlan, usePlanLimits } from "@/lib/plan";
+import { proPlusAdds } from "@/lib/plan-limits";
 import { TRIAL_DAYS } from "@/lib/plan-usage";
 
 export const Route = createFileRoute("/plans")({
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/plans")({
       {
         name: "description",
         content:
-          "LectureLoop is free for every student. Pro adds unlimited AI summaries of your class notes.",
+          "LectureLoop is free for every student. Pro and Pro Plus give you more AI help with your class notes.",
       },
     ],
   }),
@@ -42,7 +43,8 @@ function PlansPage() {
   const left = freeSummariesLeft(plan);
 
   const trial = trialLabel(plan);
-  const trials = usePlanLimits().data?.trial;
+  const { data: limits } = usePlanLimits();
+  const adds = proPlusAdds(limits);
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
@@ -67,7 +69,7 @@ function PlansPage() {
           </div>
         </header>
       )}
-      <main className="mx-auto w-full max-w-[100rem] flex-1 px-4 py-14 sm:px-6 sm:py-20 lg:px-10 xl:px-16 min-[87.5rem]:max-w-4xl min-[87.5rem]:px-6">
+      <main className="mx-auto w-full max-w-[100rem] flex-1 px-4 py-14 sm:px-6 sm:py-20 lg:px-10 xl:px-16 min-[87.5rem]:max-w-6xl min-[87.5rem]:px-6">
         <p className="text-center text-xs uppercase tracking-[0.25em] text-muted-foreground">
           Plans
         </p>
@@ -77,7 +79,10 @@ function PlansPage() {
         <p className="mx-auto mt-5 max-w-xl text-center text-muted-foreground">
           Notes, handwriting, slides and notebooks are free. Pro removes the weekly limit on AI
           summaries of your notes.
-          {trials && !signedIn && ` New accounts start with ${TRIAL_DAYS} days of Pro, free.`}
+          {adds && ` Pro Plus gives you more of ${adds} every day.`}
+          {limits?.trial &&
+            !signedIn &&
+            ` New accounts start with ${TRIAL_DAYS} days of Pro, free.`}
         </p>
         {signedIn && trial && (
           <p className="mt-6 text-center text-sm" data-testid="plan-trial">
@@ -93,24 +98,35 @@ function PlansPage() {
         )}
         <div className="mt-10">
           <PlanCards
-            current={signedIn ? plan?.plan : undefined}
+            current={signedIn ? plan?.tier : undefined}
             onTrial={trial !== null}
-            action={
-              signedIn ? (
-                <JoinPro plan={plan} />
+            actions={{
+              free: (
+                <Button asChild variant="outline" className="w-full">
+                  <Link to={signedIn ? "/dashboard" : "/auth"}>
+                    {signedIn ? "Continue with Free" : "Get started free"}
+                  </Link>
+                </Button>
+              ),
+              pro: signedIn ? (
+                <JoinPlan target="pro" plan={plan} />
               ) : (
                 <Button asChild className="w-full">
                   <Link to="/auth">Sign in to join Pro</Link>
                 </Button>
-              )
-            }
-            freeAction={
-              <Button asChild variant="outline" className="w-full">
-                <Link to={signedIn ? "/dashboard" : "/auth"}>
-                  {signedIn ? "Continue with Free" : "Get started free"}
-                </Link>
-              </Button>
-            }
+              ),
+              pro_plus: signedIn ? (
+                <JoinPlan target="pro_plus" plan={plan} />
+              ) : limits && !limits.proPlus ? (
+                <Button className="w-full" disabled>
+                  Pro Plus is coming soon
+                </Button>
+              ) : (
+                <Button asChild className="w-full">
+                  <Link to="/auth">Sign in to join Pro Plus</Link>
+                </Button>
+              ),
+            }}
           />
         </div>
       </main>

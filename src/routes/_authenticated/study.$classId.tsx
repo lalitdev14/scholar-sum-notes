@@ -32,7 +32,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useStudyAccess } from "@/hooks/useStudyAccess";
 import { useStudyCards, useToday } from "@/hooks/useStudyCards";
-import { boldBlock, boldOutline, boldPrimary, grotesk } from "@/lib/bold-theme";
+import { boldBlock, boldOutline, boldPrimary, headingFont } from "@/lib/bold-theme";
 import {
   classQueryOptions,
   dashboardClassesQueryOptions,
@@ -117,8 +117,8 @@ function StudyClass({ classId }: { classId: string }) {
         </Button>
       </nav>
       <h1
-        className="mt-3 text-4xl font-bold leading-[1.05] tracking-[-0.035em] text-balance wrap-anywhere text-bold-ink sm:text-5xl"
-        style={grotesk}
+        className="mt-3 text-4xl font-bold leading-[1.05] tracking-[-0.015em] text-balance wrap-anywhere text-bold-ink sm:text-5xl"
+        style={headingFont}
       >
         {klass?.subject ?? "Class"}
       </h1>

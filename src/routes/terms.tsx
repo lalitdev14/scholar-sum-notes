@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { CONTACT_EMAIL } from "@/components/SiteFooter";
 import { LegalPage, type LegalSection } from "@/components/LegalPage";
 
-const LAST_UPDATED = "November 17, 2026";
+const LAST_UPDATED = "December 23, 2026";
 
 export const Route = createFileRoute("/terms")({
   staticData: { sitemap: true },
@@ -60,9 +60,9 @@ const sections: LegalSection[] = [
   },
   {
     id: "plans",
-    title: "Free and Pro plans",
+    title: "Free and paid plans",
     body: [
-      "LectureLoop is free to use. The Free plan includes a limited number of AI summaries each week. A Pro plan with more AI summaries may be offered. Before you pay for anything, we will show you the price, what it includes and how to cancel.",
+      "LectureLoop is free to use. The Free plan includes a limited number of AI summaries each week. A Pro plan with more AI summaries, and a Pro Plus plan with higher daily limits for the concept tutor and Study, may be offered. Before you pay for anything, we will show you the price, what it includes and how to cancel.",
     ],
   },
   {

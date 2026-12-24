@@ -4,6 +4,7 @@
  * enforced in the database (`study_reserve`, `study_open`), whose bounds and defaults match these.
  */
 import { z } from "zod";
+import type { PlanTier } from "@/lib/plan-constants";
 import { STUDY_MIGRATION_FILE } from "@/lib/missing-migration";
 import { clampSetting } from "@/lib/tutor-settings";
 import { utcDay } from "@/lib/tutor";
@@ -20,14 +21,15 @@ export const STUDY_BOUNDS = {
   /** Cards; 0 means AI cards are Pro only. */
   dailyFree: { min: 0, max: 100 },
   dailyPro: { min: 1, max: 100 },
+  dailyProPlus: { min: 1, max: 100 },
   siteDaily: { min: 1, max: 10_000 },
 } as const;
 
 export type StudySettings = {
   /** On for students. Admins can always try study mode. */
   enabled: boolean;
-  /** Free: cards made with AI. Pro: AI generations (a set of cards or a practice test each). */
-  daily: { free: number; pro: number };
+  /** Free: cards made with AI. Others: AI generations (a set of cards or a practice test each). */
+  daily: Record<PlanTier, number>;
   /** AI generations of everyone together. */
   siteDaily: number;
   /** True only when "No limit" was chosen: an empty or bad number never removes the limit. */
@@ -36,7 +38,7 @@ export type StudySettings = {
 
 export const DEFAULT_STUDY_SETTINGS: StudySettings = {
   enabled: false,
-  daily: { free: 3, pro: 10 },
+  daily: { free: 3, pro: 10, pro_plus: 30 },
   siteDaily: 200,
   siteUnlimited: false,
 };
@@ -46,7 +48,7 @@ const optionalNumber = z.union([z.number(), z.string(), z.null()]).optional();
 /** What the admin form sends. Empty numbers mean the default; others are clamped to the bounds. */
 export const StudySettingsInput = z.object({
   enabled: z.boolean(),
-  daily: z.object({ free: optionalNumber, pro: optionalNumber }),
+  daily: z.object({ free: optionalNumber, pro: optionalNumber, pro_plus: optionalNumber }),
   siteDaily: optionalNumber,
   siteUnlimited: z.boolean(),
 });
@@ -58,6 +60,7 @@ export function normalizeStudySettings(input: z.infer<typeof StudySettingsInput>
     daily: {
       free: clampSetting(input.daily.free, STUDY_BOUNDS.dailyFree) ?? d.daily.free,
       pro: clampSetting(input.daily.pro, STUDY_BOUNDS.dailyPro) ?? d.daily.pro,
+      pro_plus: clampSetting(input.daily.pro_plus, STUDY_BOUNDS.dailyProPlus) ?? d.daily.pro_plus,
     },
     siteDaily: clampSetting(input.siteDaily, STUDY_BOUNDS.siteDaily) ?? d.siteDaily,
     siteUnlimited: input.siteUnlimited,
@@ -68,6 +71,8 @@ export type StudySettingsRow = {
   enabled: boolean;
   daily_free: number;
   daily_pro: number;
+  /** Absent until the Pro Plus SQL file has run. */
+  daily_pro_plus?: number;
   site_daily: number;
   site_unlimited: boolean;
 };
@@ -77,17 +82,19 @@ export function studySettingsFromRow(row: StudySettingsRow | null): StudySetting
   if (!row) return DEFAULT_STUDY_SETTINGS;
   return normalizeStudySettings({
     enabled: row.enabled === true,
-    daily: { free: row.daily_free, pro: row.daily_pro },
+    daily: { free: row.daily_free, pro: row.daily_pro, pro_plus: row.daily_pro_plus },
     siteDaily: row.site_daily,
     siteUnlimited: row.site_unlimited === true,
   });
 }
 
-export function studySettingsToRow(s: StudySettings): StudySettingsRow {
+/** `plus`: the Pro Plus column exists. Without it it is left out, so saving still works. */
+export function studySettingsToRow(s: StudySettings, plus = true): StudySettingsRow {
   return {
     enabled: s.enabled,
     daily_free: s.daily.free,
     daily_pro: s.daily.pro,
+    ...(plus && { daily_pro_plus: s.daily.pro_plus }),
     site_daily: s.siteDaily,
     site_unlimited: s.siteUnlimited,
   };

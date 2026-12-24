@@ -6,7 +6,7 @@ import { NeedsInternet } from "@/components/OfflineStatus";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CardFields, cardProblem } from "@/components/study/CardFields";
-import { boldBlock, boldOutline, boldPrimary, grotesk } from "@/lib/bold-theme";
+import { boldBlock, boldOutline, boldPrimary, headingFont } from "@/lib/bold-theme";
 import { useOnline } from "@/lib/offline/engine";
 import { addCards } from "@/lib/study-cards";
 import type { CardText } from "@/lib/study-content";
@@ -58,8 +58,8 @@ export function DraftCards({
         id="drafts-title"
         ref={headingRef}
         tabIndex={-1}
-        className="text-3xl font-bold tracking-[-0.03em] text-bold-ink outline-none"
-        style={grotesk}
+        className="text-3xl font-bold tracking-[-0.015em] text-bold-ink outline-none"
+        style={headingFont}
       >
         Check your new cards
       </h2>

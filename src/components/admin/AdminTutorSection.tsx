@@ -31,6 +31,7 @@ import {
   type Sourced,
   type TutorClassSettings,
 } from "@/lib/tutor-settings";
+import { PLUS_MIGRATION_FILE } from "@/lib/missing-migration";
 import { TutorRequestError, askTutorPreview } from "@/lib/tutor-client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -181,10 +182,12 @@ function GlobalSettingsCard({ data }: { data: SettingsData }) {
   const [msgs, setMsgs] = useState({
     free: str(s.dailyMessages.free),
     pro: str(s.dailyMessages.pro),
+    pro_plus: str(s.dailyMessages.pro_plus),
   });
   const [tokens, setTokens] = useState({
     free: str(s.dailyTokens.free),
     pro: str(s.dailyTokens.pro),
+    pro_plus: str(s.dailyTokens.pro_plus),
   });
   const [budget, setBudget] = useState(str(s.globalDailyTokens));
   const [perMinute, setPerMinute] = useState(str(s.perMinute));
@@ -211,8 +214,16 @@ function GlobalSettingsCard({ data }: { data: SettingsData }) {
               standard: num(maxOut.standard),
               deep: num(maxOut.deep),
             },
-            dailyMessages: { free: num(msgs.free), pro: num(msgs.pro) },
-            dailyTokens: { free: num(tokens.free), pro: num(tokens.pro) },
+            dailyMessages: {
+              free: num(msgs.free),
+              pro: num(msgs.pro),
+              ...(data.plus && { pro_plus: num(msgs.pro_plus) }),
+            },
+            dailyTokens: {
+              free: num(tokens.free),
+              pro: num(tokens.pro),
+              ...(data.plus && { pro_plus: num(tokens.pro_plus) }),
+            },
             globalDailyTokens: num(budget),
             perMinute: num(perMinute),
           },
@@ -361,7 +372,13 @@ function GlobalSettingsCard({ data }: { data: SettingsData }) {
       </div>
 
       <h4 className="mt-6 text-sm font-medium">Daily limits (per student, UTC)</h4>
-      <div className="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {data.migrated && !data.plus && (
+        <p className="mt-1 text-xs text-muted-foreground" data-testid="tutor-plus-notice">
+          To set the Pro Plus limits, run <code className="break-all">{PLUS_MIGRATION_FILE}</code>{" "}
+          in the Supabase SQL editor.
+        </p>
+      )}
+      <div className="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <NumberField
           id="msgs-free"
           label="Messages · Free"
@@ -381,6 +398,15 @@ function GlobalSettingsCard({ data }: { data: SettingsData }) {
           disabled={readOnly}
         />
         <NumberField
+          id="msgs-pro-plus"
+          label="Messages · Pro Plus"
+          value={msgs.pro_plus}
+          onChange={(v) => setMsgs((p) => ({ ...p, pro_plus: v }))}
+          bounds={TUTOR_SETTING_BOUNDS.dailyMessages}
+          effective={e.dailyMessages.pro_plus}
+          disabled={readOnly || !data.plus}
+        />
+        <NumberField
           id="tokens-free"
           label="Tokens · Free"
           value={tokens.free}
@@ -397,6 +423,15 @@ function GlobalSettingsCard({ data }: { data: SettingsData }) {
           bounds={TUTOR_SETTING_BOUNDS.dailyTokens}
           effective={e.dailyTokens.pro}
           disabled={readOnly}
+        />
+        <NumberField
+          id="tokens-pro-plus"
+          label="Tokens · Pro Plus"
+          value={tokens.pro_plus}
+          onChange={(v) => setTokens((p) => ({ ...p, pro_plus: v }))}
+          bounds={TUTOR_SETTING_BOUNDS.dailyTokens}
+          effective={e.dailyTokens.pro_plus}
+          disabled={readOnly || !data.plus}
         />
         <NumberField
           id="global-budget"
@@ -419,7 +454,7 @@ function GlobalSettingsCard({ data }: { data: SettingsData }) {
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
         Precedence: admin setting, then server env var, then built-in default. Values outside the
-        range are clamped when saved.
+        range are clamped when saved. Pro Plus never gets less than Pro.
       </p>
 
       {data.canEditGlobal && (

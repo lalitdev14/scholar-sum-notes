@@ -24,14 +24,20 @@ export async function loadPlanLimits(now = Date.now()): Promise<PlanLimits> {
       tutor: isTutorConfigured() && tutor.cost.enabled ? tutor.cost.dailyMessages : null,
       study:
         studyEnvEnabled() && study.settings.enabled
-          ? { ...study.settings.daily, freeUnit: migrated ? "cards" : "generations" }
+          ? {
+              ...study.settings.daily,
+              // As in study_access(): Pro Plus never gets less than Pro.
+              pro_plus: Math.max(study.settings.daily.pro, study.settings.daily.pro_plus),
+              freeUnit: migrated ? "cards" : "generations",
+            }
           : null,
       trial: migrated && !!trial.data,
+      proPlus: study.plus,
     };
     cache = { at: now, value };
     return value;
   } catch (err) {
     console.error("[plan-limits]", err instanceof Error ? err.message : err);
-    return cache?.value ?? { tutor: null, study: null, trial: false };
+    return cache?.value ?? { tutor: null, study: null, trial: false, proPlus: false };
   }
 }
