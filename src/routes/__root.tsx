@@ -158,8 +158,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       // Installable web app (needed for reminders on iPhone/iPad: Add to Home Screen).
-      { name: "theme-color", content: "#ffffff", media: "(prefers-color-scheme: light)" },
-      { name: "theme-color", content: "#0e0c18", media: "(prefers-color-scheme: dark)" },
+      { name: "theme-color", content: "#57068c" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "LectureLoop" },

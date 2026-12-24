@@ -1,5 +1,4 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BrandMark } from "@/components/BrandMark";
 import { useHeaderTag } from "@/components/PlanTag";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,10 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import {
   Bell,
+  ChevronDown,
   Compass,
   GraduationCap,
-  Info,
-  MessageSquare,
   LogOut,
   Menu,
   Shield,
@@ -43,17 +41,13 @@ type AuthenticatedHeaderProps = {
   trailing?: ReactNode;
 };
 
-/** A link or button in the phone menu; the links on the bar start from it too. */
-const menuRow =
-  "inline-flex h-9 max-lg:h-11 items-center whitespace-nowrap rounded-lg px-3.5 text-sm font-medium text-home-text transition-colors hover:bg-home-icon-bg hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--home-accent)]";
-
 export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
   const navigate = useNavigate();
   // Admin accounts get a way into the separate admin portal (/admin); students never see it.
   const { showAdminLink } = useRoles();
   const study = useStudyAccess();
   const { tag, logoLabel } = useHeaderTag();
-  useUniversityTheme(); // sets --uni-primary, which --home-accent follows
+  const uniTheme = useUniversityTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const queryClient = useQueryClient();
   const online = useOnline();
@@ -99,6 +93,8 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
     { to: "/notes", label: "My notes" },
     ...(study.open || study.likely ? [{ to: "/study", label: "Study", unseen: study.likely }] : []),
     { to: "/plans", label: "Plans" },
+    { to: "/about", label: "About" },
+    { to: "/feedback", label: "Feedback" },
   ];
   const navLinks = (
     <>
@@ -109,32 +105,27 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
           onClick={() => setMenuOpen(false)}
           activeOptions={{ exact: !!item.exact }}
           className={cn(
-            menuRow,
-            // On the bar, a line along its bottom edge marks the page you are on.
-            "lg:relative lg:px-3.5 lg:font-semibold lg:after:absolute lg:after:inset-x-3.5 lg:after:-bottom-5 lg:after:h-[3px] lg:after:rounded-full lg:hover:bg-transparent",
+            "inline-flex h-9 max-lg:h-11 items-center whitespace-nowrap rounded-lg px-3.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
             item.unseen && "invisible",
           )}
-          activeProps={{
-            className:
-              "text-[var(--home-accent)]! max-lg:bg-home-icon-bg lg:after:bg-[var(--home-accent)]",
-          }}
+          activeProps={{ className: "bg-white/15 text-white" }}
         >
           {item.label}
         </Link>
       ))}
     </>
   );
-  const names = (me?.full_name ?? "").trim().split(/\s+/).filter(Boolean);
-  const initial =
-    [names[0], names.length > 1 ? names[names.length - 1] : ""]
-      .map((n) => (n ?? "").charAt(0).toUpperCase())
-      .join("") || "?";
+  const initial = (me?.full_name ?? "").trim().charAt(0).toUpperCase() || "?";
 
   return (
     <header
-      className="border-b border-home-line bg-white text-home-ink dark:bg-home-page pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+      className="border-b border-black/10 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       // Its own View Transition layer: the bar stays put while the page under it changes.
-      style={{ viewTransitionName: "site-header" }}
+      style={{
+        backgroundColor: uniTheme.primary,
+        color: "#fff",
+        viewTransitionName: "site-header",
+      }}
     >
       {/* Same container as every page (max-w-[100rem] px-4 sm:px-6) so the logo lines up with page content. */}
       <div className="mx-auto grid max-w-[100rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:px-6 sm:py-5 md:flex md:justify-between lg:px-10 xl:px-16">
@@ -142,12 +133,11 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
           <Link
             to="/dashboard"
             className="flex min-w-0 items-center gap-2 max-sm:min-h-10"
+            style={{ color: "#fff" }}
             aria-label={logoLabel}
           >
-            <BrandMark className="h-5 w-7 shrink-0 text-[var(--home-accent)] max-[22rem]:hidden sm:h-6 sm:w-8" />
-            <span className="truncate text-lg font-bold tracking-tight sm:text-xl">
-              LectureLoop
-            </span>
+            <GraduationCap className="h-5 w-5 shrink-0" style={{ color: "#fff" }} />
+            <span className="truncate font-display text-lg font-bold sm:text-xl">LectureLoop</span>
             {tag}
           </Link>
 
@@ -171,41 +161,54 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
             // Only where it fits next to the links (the account menu names the university too).
             <span
               className={cn(
-                "mr-2 hidden items-center gap-2 border-r border-home-line py-1 pr-4 text-sm font-semibold text-home-ink",
-                trailing ? "2xl:inline-flex" : "lg:inline-flex",
+                "hidden items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-sm font-semibold text-white",
+                !trailing
+                  ? "min-[1400px]:inline-flex"
+                  : // With the class code and Study there is no room for it.
+                    !(study.open || study.likely) && "2xl:inline-flex",
               )}
             >
               {isNyu ? (
-                <GraduationCap
-                  className="h-4 w-4 shrink-0 text-[var(--home-accent)]"
-                  aria-hidden="true"
+                <img
+                  src="/nyu-torch-white.png"
+                  alt="NYU torch"
+                  width={18}
+                  height={18}
+                  className="-my-0.5 h-[18px] w-[18px] shrink-0"
                 />
               ) : (
-                <University
-                  className="h-4 w-4 shrink-0 text-[var(--home-accent)]"
-                  aria-hidden="true"
-                />
+                <University className="h-3.5 w-3.5 shrink-0" />
               )}
               <span className="max-w-[12rem] truncate">{universityName}</span>
             </span>
           )}
           <SearchButton />
-          <ThemeToggle className="text-home-text hover:bg-home-icon-bg hover:text-home-ink focus-visible:outline-[var(--home-accent)] md:ml-1" />
+          <ThemeToggle className="text-white/85 hover:bg-white/10 hover:text-white focus-visible:outline-white md:ml-1" />
           {/* Always shown: signing out on desktop happens from this menu. */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className="ml-2 hidden rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--home-accent)] lg:inline-flex"
+                className="ml-2 hidden items-center gap-2 rounded-full border border-white/25 py-1 pl-1 pr-3 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:inline-flex"
                 aria-label="Account menu"
-                title={me?.full_name || "Account"}
               >
                 <AvatarCircle
                   path={me?.avatar_path}
                   initials={initial}
-                  className="h-9 w-9 bg-[var(--home-accent)] text-xs font-bold text-white dark:text-home-page"
+                  className="h-7 w-7 bg-white text-xs font-bold"
+                  style={{ color: uniTheme.primary }}
                   testId="header-avatar"
                 />
+                <span
+                  className={cn(
+                    "max-w-[10rem] truncate max-[1151px]:hidden",
+                    trailing ? "lg:max-xl:max-w-[4rem]" : "lg:max-xl:max-w-[7rem]",
+                    trailing && !online && "max-[87.5rem]:max-w-[4rem]",
+                  )}
+                >
+                  {me?.full_name || "Account"}
+                </span>
+                <ChevronDown className="h-4 w-4 opacity-80" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
@@ -228,16 +231,6 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
               <DropdownMenuItem asChild>
                 <Link to="/" hash="reminders" data-testid="menu-reminders">
                   <Bell className="mr-2 h-4 w-4" /> Reminders
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/about">
-                  <Info className="mr-2 h-4 w-4" /> About
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/feedback">
-                  <MessageSquare className="mr-2 h-4 w-4" /> Feedback
                 </Link>
               </DropdownMenuItem>
               {showAdminLink && (
@@ -263,7 +256,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                 size="icon"
                 aria-label="Open menu"
                 className={cn(
-                  "text-home-ink hover:bg-home-icon-bg lg:hidden",
+                  "text-white hover:bg-white/10 lg:hidden",
                   // Without a picture, the icon itself lines up with the page's right edge.
                   me?.avatar_path ? "w-auto gap-1.5 rounded-full px-1.5" : "-mr-2 max-sm:-mr-2.5",
                 )}
@@ -273,7 +266,8 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                   <AvatarCircle
                     path={me.avatar_path}
                     initials={initial}
-                    className="h-7 w-7 bg-[var(--home-accent)] text-xs font-bold text-white dark:text-home-page"
+                    className="h-7 w-7 bg-white text-xs font-bold"
+                    style={{ color: uniTheme.primary }}
                     testId="header-avatar-mobile"
                   />
                 )}
@@ -281,38 +275,53 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
             </SheetTrigger>
             <SheetContent
               side="right"
-              className="w-[85vw] max-w-xs overflow-y-auto bg-white p-0 text-home-ink dark:bg-home-page"
+              className="w-[85vw] max-w-xs p-0 [&>button]:text-white [&>button]:opacity-80 [&>button]:hover:opacity-100"
             >
-              <div className="border-b border-home-line px-5 py-5 pt-[max(1.25rem,env(safe-area-inset-top))]">
-                <p className="flex items-center gap-2 text-lg font-bold tracking-tight">
-                  <BrandMark className="h-5 w-7 shrink-0 text-[var(--home-accent)]" />
+              <div
+                className="px-5 py-5 pt-[max(1.25rem,env(safe-area-inset-top))] text-white"
+                style={{ backgroundColor: uniTheme.primary }}
+              >
+                <p className="flex items-center gap-2 font-display text-lg font-bold">
                   LectureLoop
                   {tag}
                 </p>
                 {me?.full_name && (
-                  <p className="mt-2 flex min-w-0 items-center gap-2 text-sm text-home-text">
+                  <p className="mt-2 flex min-w-0 items-center gap-2 text-sm text-white/90">
                     <AvatarCircle
                       path={me.avatar_path}
                       initials={initial}
-                      className="h-8 w-8 bg-[var(--home-accent)] text-xs font-bold text-white dark:text-home-page"
+                      className="h-8 w-8 bg-white text-xs font-bold"
+                      style={{ color: uniTheme.primary }}
                       testId="sheet-avatar"
                     />
                     <span className="truncate">{me.full_name}</span>
                   </p>
                 )}
                 {universityName && (
-                  <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-home-muted">
+                  <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-white/75">
+                    {isNyu && (
+                      <img
+                        src="/nyu-torch-white.png"
+                        alt=""
+                        width={14}
+                        height={14}
+                        className="h-3.5 w-3.5"
+                      />
+                    )}
                     {universityName}
                   </p>
                 )}
               </div>
-              <div className="flex flex-col items-stretch gap-1 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&_a]:justify-start [&_button]:justify-start">
+              <div
+                className="flex flex-col items-stretch gap-1 p-3 [&_a]:justify-start [&_button]:justify-start"
+                style={{ backgroundColor: uniTheme.primary }}
+              >
                 {navLinks}
                 <Link
                   to="/profile"
                   onClick={() => setMenuOpen(false)}
-                  className={menuRow}
-                  activeProps={{ className: "bg-home-icon-bg text-[var(--home-accent)]!" }}
+                  className="inline-flex h-9 max-lg:h-11 items-center rounded-lg px-3.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  activeProps={{ className: "bg-white/15 text-white" }}
                   data-testid="mobile-menu-profile"
                 >
                   <UserRound className="mr-2 h-4 w-4" /> Profile
@@ -321,22 +330,16 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                   to="/"
                   hash="reminders"
                   onClick={() => setMenuOpen(false)}
-                  className={menuRow}
+                  className="inline-flex h-9 max-lg:h-11 items-center rounded-lg px-3.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   data-testid="mobile-menu-reminders"
                 >
                   <Bell className="mr-2 h-4 w-4" /> Reminders
-                </Link>
-                <Link to="/about" onClick={() => setMenuOpen(false)} className={menuRow}>
-                  <Info className="mr-2 h-4 w-4" /> About
-                </Link>
-                <Link to="/feedback" onClick={() => setMenuOpen(false)} className={menuRow}>
-                  <MessageSquare className="mr-2 h-4 w-4" /> Feedback
                 </Link>
                 {showAdminLink && (
                   <Link
                     to="/admin"
                     onClick={() => setMenuOpen(false)}
-                    className={menuRow}
+                    className="inline-flex h-9 max-lg:h-11 items-center rounded-lg px-3.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                     data-testid="mobile-menu-admin-portal"
                   >
                     <Shield className="mr-2 h-4 w-4" /> Admin portal
@@ -348,7 +351,7 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                     setMenuOpen(false);
                     startTour();
                   }}
-                  className={menuRow}
+                  className="inline-flex h-9 items-center rounded-lg px-3.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   data-testid="mobile-menu-tour"
                 >
                   <Compass className="mr-2 h-4 w-4" /> Take the tour
@@ -360,11 +363,15 @@ export function AuthenticatedHeader({ trailing }: AuthenticatedHeaderProps) {
                     setMenuOpen(false);
                     signOut();
                   }}
-                  className="justify-start gap-0 px-3.5 text-sm font-medium text-home-text hover:bg-home-icon-bg hover:text-home-ink max-lg:h-11"
+                  className="justify-start px-3.5 text-[0.9rem] text-white hover:bg-white/10 max-lg:h-11"
                 >
                   <LogOut className="mr-2 h-4 w-4" /> Sign out
                 </Button>
               </div>
+              <div
+                className="h-full pb-[env(safe-area-inset-bottom)]"
+                style={{ backgroundColor: uniTheme.primary }}
+              />
             </SheetContent>
           </Sheet>
         </div>

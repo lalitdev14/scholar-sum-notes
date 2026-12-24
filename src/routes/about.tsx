@@ -1,11 +1,10 @@
-import { BrandMark } from "@/components/BrandMark";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BetaTag, BETA_LOGO_LABEL } from "@/components/BetaTag";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Mail } from "lucide-react";
+import { GraduationCap, Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import aboutDesk from "@/../public/about-desk.jpg";
 import { CONTACT_EMAIL, SiteFooter } from "@/components/SiteFooter";
@@ -173,8 +172,8 @@ function MinimalHeader() {
   return (
     <header className="mx-auto w-full flex max-w-[100rem] items-center justify-between px-4 py-6 pt-[max(1.5rem,env(safe-area-inset-top))] sm:px-6 lg:px-10 xl:px-16">
       <Link to="/" className="flex items-center gap-2 max-sm:min-h-10" aria-label={BETA_LOGO_LABEL}>
-        <BrandMark className="h-5 w-7 shrink-0 text-primary" />
-        <span className="text-xl font-bold tracking-tight">LectureLoop</span>
+        <GraduationCap className="h-5 w-5" />
+        <span className="font-display text-xl">LectureLoop</span>
         <BetaTag />
       </Link>
       <div className="flex items-center gap-2">
