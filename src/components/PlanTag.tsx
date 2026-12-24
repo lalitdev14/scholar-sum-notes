@@ -13,7 +13,7 @@ export function useHeaderTag() {
     return {
       logoLabel: BETA_LOGO_LABEL,
       // Keeps its room until the plan is known, so members don't see "Beta" first.
-      tag: <BetaTag tone="onDark" className={cn(isPending && "invisible")} />,
+      tag: <BetaTag className={cn(isPending && "invisible")} />,
     };
   const { name } = PLANS[tier];
   return {
@@ -22,10 +22,12 @@ export function useHeaderTag() {
       <span
         title={plan?.trialEndsAt ? `You're on the ${name} trial` : `You're on ${name}`}
         data-testid="plan-tag"
-        // Pro is white, Pro Plus is sparkling gold (styles.css). Dark text reads on both.
+        // Pro is the university colour, Pro Plus is sparkling gold (styles.css).
         className={cn(
           "inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-1 font-sans text-[10px] font-bold uppercase leading-none tracking-wider",
-          tier === "pro_plus" ? "plan-tag-gold" : "bg-white text-[#1c1300]",
+          tier === "pro_plus"
+            ? "plan-tag-gold"
+            : "bg-[var(--home-accent)] text-white dark:text-[#1c1300]",
         )}
       >
         {tier === "pro_plus" ? (

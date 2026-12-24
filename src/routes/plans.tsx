@@ -1,7 +1,7 @@
+import { BrandMark } from "@/components/BrandMark";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BetaTag, BETA_LOGO_LABEL } from "@/components/BetaTag";
 import { useEffect, useState } from "react";
-import { GraduationCap } from "lucide-react";
 import { AuthenticatedHeader } from "@/components/AuthenticatedHeader";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -57,8 +57,8 @@ function PlansPage() {
             className="flex items-center gap-2 max-sm:min-h-10"
             aria-label={BETA_LOGO_LABEL}
           >
-            <GraduationCap className="h-5 w-5" />
-            <span className="font-display text-xl">LectureLoop</span>
+            <BrandMark className="h-5 w-7 shrink-0 text-primary" />
+            <span className="text-xl font-bold tracking-tight">LectureLoop</span>
             <BetaTag />
           </Link>
           <div className="flex items-center gap-2">

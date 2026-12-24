@@ -1,3 +1,4 @@
+import { BrandMark } from "@/components/BrandMark";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { BetaTag, BETA_LOGO_LABEL } from "@/components/BetaTag";
 import { useEffect, useRef, useState } from "react";
@@ -6,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { ArrowLeft, Eye, EyeOff, GraduationCap } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { EmailSentNotice } from "@/components/EmailSentNotice";
 import { SiteFooter } from "@/components/SiteFooter";
 import {
@@ -219,14 +220,8 @@ function AuthPage() {
             className="flex items-center gap-2.5 max-sm:min-h-10"
             aria-label={BETA_LOGO_LABEL}
           >
-            <GraduationCap
-              className="h-5 w-5 shrink-0"
-              style={{ color: "#fff" }}
-              aria-hidden="true"
-            />
-            <span className="text-xl font-bold tracking-tight" style={headingFont}>
-              LectureLoop
-            </span>
+            <BrandMark className="h-5 w-7 shrink-0 text-white" />
+            <span className="text-xl font-bold tracking-tight">LectureLoop</span>
             <BetaTag tone="onDark" />
           </Link>
           <div className="flex items-center gap-2">

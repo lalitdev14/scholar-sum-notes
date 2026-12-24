@@ -1,7 +1,7 @@
+import { BrandMark } from "@/components/BrandMark";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { BetaTag, BETA_LOGO_LABEL } from "@/components/BetaTag";
 import { useEffect, useState } from "react";
-import { GraduationCap } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -61,8 +61,8 @@ function ConfirmEmailPage() {
             className="mb-8 flex items-center justify-center gap-2 text-muted-foreground max-sm:min-h-10"
             aria-label={BETA_LOGO_LABEL}
           >
-            <GraduationCap className="h-5 w-5" />
-            <span className="font-display text-xl text-foreground">LectureLoop</span>
+            <BrandMark className="h-5 w-7 shrink-0 text-primary" />
+            <span className="text-xl font-bold tracking-tight text-foreground">LectureLoop</span>
             <BetaTag />
           </Link>
           <div className="surface-paper rounded-xl p-8">

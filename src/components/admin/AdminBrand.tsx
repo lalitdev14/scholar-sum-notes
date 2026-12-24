@@ -1,6 +1,6 @@
+import { BrandMark } from "@/components/BrandMark";
 import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
-import { GraduationCap } from "lucide-react";
 import { BetaTag, BETA_LOGO_LABEL } from "@/components/BetaTag";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { cn } from "@/lib/utils";
@@ -30,11 +30,8 @@ export function AdminWordmark({ className }: { className?: string }) {
       )}
       data-testid="admin-wordmark"
     >
-      <GraduationCap
-        className="h-5 w-5 shrink-0 text-white max-[380px]:hidden"
-        aria-hidden="true"
-      />
-      <span className="shrink-0 font-display text-lg font-bold tracking-tight text-white max-[23rem]:text-base sm:text-xl">
+      <BrandMark className="h-5 w-7 shrink-0 text-white max-[380px]:hidden" />
+      <span className="shrink-0 text-lg font-bold tracking-tight text-white max-[23rem]:text-base sm:text-xl">
         LectureLoop
       </span>
       <BetaTag tone="onDark" className="max-[420px]:hidden" />
