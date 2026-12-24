@@ -40,7 +40,8 @@ const eyebrow =
 
 export function LandingHeader() {
   return (
-    <header data-public-home style={{ backgroundColor: INK_PANEL }} className="text-white">
+    // The same violet as the signed-in bar.
+    <header data-public-home className="bg-[#57068c] text-white">
       <div className={`${container} flex items-center justify-between gap-2 py-4 sm:gap-4`}>
         <Link
           to="/"
@@ -69,7 +70,7 @@ export function LandingHeader() {
             <a
               key={href}
               href={href}
-              className="hidden rounded-full px-3 py-2 text-sm font-medium text-white/70 hover:text-white focus-visible:outline-2 focus-visible:outline-white lg:inline-flex"
+              className="hidden rounded-full px-3 py-2 text-sm font-medium text-white/85 hover:text-white focus-visible:outline-2 focus-visible:outline-white lg:inline-flex"
             >
               {label}
             </a>
@@ -83,8 +84,7 @@ export function LandingHeader() {
           </Link>
           <Link
             to="/auth"
-            className="hidden items-center whitespace-nowrap rounded-full px-5 py-2 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 sm:inline-flex"
-            style={{ backgroundColor: VIOLET, outlineColor: VIOLET }}
+            className="hidden items-center whitespace-nowrap rounded-full bg-white px-5 py-2 text-sm font-semibold text-[#57068c] transition hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:inline-flex"
           >
             Get started
           </Link>
@@ -297,7 +297,7 @@ export function LandingMain() {
           </p>
         </div>
 
-        <CampusPicture className="mx-auto w-full max-w-[38rem] lg:max-w-none" />
+        <CampusPicture withBanner={false} className="mx-auto w-full max-w-[38rem] lg:max-w-none" />
       </section>
 
       {/* Product tour */}

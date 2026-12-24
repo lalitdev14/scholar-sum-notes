@@ -14,6 +14,7 @@ import { SemesterSubjectsDialog } from "@/components/SemesterSubjectsDialog";
 import { NextLectureCard } from "@/components/NextLectureCard";
 import { RemindersCard } from "@/components/RemindersCard";
 import { supabase } from "@/integrations/supabase/client";
+import { campusScene } from "@/lib/campus-scene";
 import { homeGreeting } from "@/lib/greetings";
 import { useTheme } from "@/lib/theme";
 import {
@@ -65,7 +66,7 @@ function timeAgo(iso: string) {
 export function WelcomeHome() {
   const viewTransitions = useViewTransitions();
   // Changes with the picture when the theme does.
-  const greeting = homeGreeting(useTheme() === "dark", new Date().getHours());
+  const greeting = homeGreeting(useTheme() === "dark", campusScene(new Date()).hour);
   const { data } = useQuery({
     queryKey: ["welcome-home"],
     queryFn: async () => {
@@ -196,14 +197,26 @@ export function WelcomeHome() {
         <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-x-10">
           {/* Welcome, and the way back into the last class */}
           <div className="min-w-0">
-            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-campus-ink">
-              <CalendarDays className="h-4 w-4" aria-hidden="true" />
-              {new Date().toLocaleDateString(undefined, {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-              })}
-            </p>
+            <div className="flex min-h-10 items-center justify-between gap-3">
+              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-campus-ink">
+                <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                {new Date().toLocaleDateString(undefined, {
+                  weekday: "long",
+                  month: "long",
+                  day: "numeric",
+                })}
+              </p>
+              {userId && (
+                <AskTutorButton
+                  variant="ghost"
+                  className="h-9 max-sm:h-10 shrink-0 rounded-full border border-home-chip-line bg-home-block px-3 text-[0.8125rem] font-medium text-home-text shadow-none hover:border-home-chip-line-hover hover:bg-home-block hover:text-home-ink"
+                  data-testid="home-ask-tutor"
+                >
+                  <GraduationCap className="h-4 w-4" style={{ color: accent }} aria-hidden="true" />
+                  Ask the tutor
+                </AskTutorButton>
+              )}
+            </div>
             <h1
               id="welcome-title"
               className="mt-4 text-[2.5rem] font-semibold leading-[1.12] tracking-[-0.015em] text-home-ink sm:text-[3.25rem]"
@@ -319,14 +332,6 @@ export function WelcomeHome() {
         {/* Start writing, or change what is here */}
         {userId && (
           <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
-            <AskTutorButton
-              variant="ghost"
-              className="h-10 rounded-full border border-home-chip-line bg-home-block px-3.5 text-sm font-medium text-home-text shadow-none hover:border-home-chip-line-hover hover:bg-home-block hover:text-home-ink"
-              data-testid="home-ask-tutor"
-            >
-              <GraduationCap className="h-4 w-4" style={{ color: accent }} aria-hidden="true" />
-              Ask the tutor
-            </AskTutorButton>
             <button
               ref={subjectsButton}
               type="button"

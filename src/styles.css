@@ -831,84 +831,273 @@
 @keyframes plan-twinkle { 50% { opacity: 0.15; transform: scale(0.4) rotate(45deg); } }
 @keyframes plan-twinkle-again { 50% { opacity: 0.15; transform: scale(0.4) rotate(45deg); } }
 
-/* The campus picture's movement (src/components/CampusPicture.tsx): leaves by day and night,
-   stars and the street lamp's glow at night. Only opacity and transform move. */
-.campus-star,
-.campus-leaf,
-.campus-glow {
+/* The campus picture's light and movement (src/components/CampusPicture.tsx), by New York time
+   and season. Slow and soft on purpose; only opacity and transform are animated. */
+.campus-light,
+.campus-sky,
+.campus-lamp-day,
+.campus-cloud,
+.campus-bird {
   position: absolute;
-  animation: campus-twinkle 5s ease-in-out infinite;
 }
-.campus-star {
-  fill: #ffe9a8;
+/* The edges fade into the page. */
+.campus-art {
+  mask-image:
+    linear-gradient(to right, transparent, #000 9%, #000 92%, transparent),
+    linear-gradient(transparent, #000 8%, #000 91%, transparent);
+  mask-composite: intersect;
 }
-.campus-leaf {
-  fill: #6f55b5;
-  opacity: 0;
-  animation-name: campus-leaf;
-  animation-timing-function: linear;
+/* Cuts out the banner on the lamp post, in both drawings: only open sky is behind it. */
+.campus-no-banner {
+  clip-path: polygon(
+    evenodd,
+    0 0,
+    100% 0,
+    100% 100%,
+    0 100%,
+    0 0,
+    72.35% 23.2%,
+    79.1% 22.2%,
+    79.45% 22.2%,
+    79.45% 45.5%,
+    72.45% 47%,
+    72.35% 23.2%,
+    0 0
+  );
 }
-.dark .campus-leaf {
-  fill: #d48be0;
+/* The light behind the drawing: its paper and sky are see-through. */
+.campus-light {
+  inset: 0;
+  opacity: 0.8;
+  background: radial-gradient(ellipse 48% 46% at 56% 42%, var(--campus-light), transparent);
+  animation: campus-breathe 12s ease-in-out infinite;
 }
-.campus-glow {
-  left: 60%;
-  top: 6%;
-  width: 16%;
+[data-day="sunrise"] {
+  --campus-light: rgb(255 200 110 / 0.6);
+}
+[data-day="morning"] {
+  --campus-light: rgb(190 205 255 / 0.35);
+}
+[data-day="afternoon"] {
+  --campus-light: rgb(255 226 150 / 0.45);
+}
+[data-day="sunset"] {
+  --campus-light: rgb(255 150 90 / 0.6);
+}
+.dark [data-night="evening"] {
+  --campus-light: rgb(110 60 170 / 0.28);
+}
+.dark [data-night="midnight"] {
+  --campus-light: rgb(110 140 230 / 0.32);
+}
+/* Open sky between the arch and the right edge, faded at its sides. */
+.campus-sky {
+  left: 51%;
+  top: 0;
+  width: 49%;
+  height: 36%;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 80%, transparent);
+}
+.campus-cloud {
+  left: 0;
+  top: 22%;
+  width: 42%;
+  height: 30%;
+  background:
+    radial-gradient(closest-side, rgb(176 160 226 / 0.55), transparent) 0 100% / 60% 62% no-repeat,
+    radial-gradient(closest-side, rgb(176 160 226 / 0.6), transparent) 45% 0 / 55% 90% no-repeat,
+    radial-gradient(closest-side, rgb(176 160 226 / 0.5), transparent) 100% 100% / 58% 60% no-repeat;
+  animation: campus-cloud 60s linear infinite;
+  animation-delay: -12s;
+}
+.campus-cloud-2 {
+  top: 52%;
+  width: 30%;
+  height: 22%;
+  animation-duration: 80s;
+  animation-delay: -50s;
+}
+.campus-bird {
+  left: 0;
+  fill: #4b3a78;
+  animation: campus-bird 22s linear infinite;
+}
+.campus-bird path {
+  transform-origin: 50% 3px;
+  animation: campus-flap 1.1s ease-in-out infinite;
+}
+/* The street lamp comes on at sunset (Light theme): behind the drawing, so the ink stays dark. */
+.campus-lamp-day {
+  left: 57.4%;
+  top: 8.5%;
+  width: 17.6%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 178 72 / 0.55), rgb(255 150 50 / 0) 68%);
-  animation-name: campus-glow;
+  background: radial-gradient(circle, rgb(255 190 80 / 0.95), rgb(255 160 60 / 0) 68%);
+  animation: campus-glow 5.8s ease-in-out infinite;
+}
+.campus-lamp {
+  animation: campus-glow 5.8s ease-in-out infinite;
+}
+/* After 11 pm in New York the lamp is quieter. */
+[data-night="midnight"] .campus-lamp {
+  filter: opacity(0.6);
+}
+.campus-star,
+.campus-window,
+.campus-tumble,
+.campus-wings {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.campus-star {
+  animation: campus-shine 5s ease-in-out infinite;
+}
+.campus-window {
+  animation: campus-window 11s ease-in-out infinite;
+}
+.campus-bulb {
+  fill: currentColor;
+  filter: drop-shadow(0 0 2px currentColor);
+  animation: campus-bulb 5s ease-in-out infinite;
+}
+html:not(.dark) .campus-bulb {
+  filter: saturate(2) brightness(0.86);
+}
+.campus-leaf {
+  animation: campus-fall 12s linear infinite;
+}
+.campus-tumble {
+  animation: campus-tumble 3.6s ease-in-out infinite;
+}
+[data-extra="snow"] {
+  color: #a596dd;
+}
+.dark [data-extra="snow"] {
+  color: #f3efff;
+}
+.campus-butterfly {
+  animation: campus-flutter 14s ease-in-out infinite;
+}
+.campus-wings {
+  animation: campus-wings 0.9s ease-in-out infinite alternate;
 }
 [data-paused] .campus-motion * {
-  animation-play-state: paused;
+  animation-play-state: paused !important;
 }
-@keyframes campus-twinkle {
-  0%,
-  100% {
-    opacity: 0.1;
-    transform: scale(0.6);
-  }
+@keyframes campus-breathe {
   50% {
     opacity: 1;
-    transform: scale(1);
+  }
+}
+@keyframes campus-cloud {
+  from {
+    transform: translateX(-140%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+@keyframes campus-bird {
+  from {
+    transform: translate(1900%, 60%);
+  }
+  to {
+    transform: translate(-200%, -120%);
+  }
+}
+@keyframes campus-flap {
+  50% {
+    transform: scaleY(0.45);
   }
 }
 @keyframes campus-glow {
   0%,
   100% {
-    opacity: 0.35;
-    transform: scale(0.92);
+    opacity: 0.2;
   }
   50% {
-    opacity: 1;
+    opacity: 0.94;
+  }
+}
+@keyframes campus-shine {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.5);
+  }
+  47% {
+    opacity: 0.98;
     transform: scale(1.1);
   }
 }
-@keyframes campus-leaf {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0) rotate(0deg);
+@keyframes campus-window {
+  0%,
+  30%,
+  92%,
+  100% {
+    opacity: 0.08;
   }
-  12%,
-  80% {
-    opacity: 0.85;
+  42%,
+  74% {
+    opacity: 0.92;
+  }
+}
+@keyframes campus-bulb {
+  0%,
+  100% {
+    opacity: 0.45;
   }
   50% {
-    transform: translate(calc(var(--leaf-x) * 0.7), calc(var(--leaf-y) * 0.45)) rotate(150deg);
+    opacity: 1;
+  }
+}
+@keyframes campus-fall {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  9% {
+    opacity: 0.95;
+  }
+  24% {
+    transform: translate(-38px, 62px);
+  }
+  48% {
+    transform: translate(-21px, 128px);
+  }
+  78% {
+    opacity: 0.84;
+    transform: translate(-90px, 211px);
   }
   100% {
     opacity: 0;
-    transform: translate(var(--leaf-x), var(--leaf-y)) rotate(330deg);
+    transform: translate(-76px, 277px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .campus-star,
-  .campus-glow {
-    animation: none;
-    opacity: 0.7;
+@keyframes campus-tumble {
+  0%,
+  100% {
+    transform: rotate(-30deg) scaleY(1);
   }
-  .campus-leaf {
-    display: none;
+  48% {
+    transform: rotate(64deg) scaleY(0.44);
+  }
+}
+@keyframes campus-flutter {
+  25% {
+    transform: translate(26px, -30px);
+  }
+  50% {
+    transform: translate(58px, -8px);
+  }
+  75% {
+    transform: translate(28px, 12px);
+  }
+}
+@keyframes campus-wings {
+  to {
+    transform: scaleX(0.35);
   }
 }
