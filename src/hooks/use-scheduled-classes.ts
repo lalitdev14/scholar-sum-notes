@@ -54,6 +54,7 @@ export function useScheduledClasses(classes: { id: string; subject: string; code
   return {
     items,
     calendar,
+    completions,
     isPending,
     isError,
     /** The times, holidays and "class done" dates are all in (or can't be read). */
