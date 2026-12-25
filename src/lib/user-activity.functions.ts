@@ -20,6 +20,10 @@ export const getUserActivity = createServerFn({ method: "POST" })
     const { adminScope } = await import("@/lib/admin-gate.server");
     const { supabaseAdmin, memberIds } = await adminScope(context as never);
 
+    // The admin looking at this is active: saved before the list is read, so they are on it.
+    const { error: recordError } = await context.supabase.rpc("record_activity");
+    if (recordError) console.error("[activity]", recordError.code, recordError.message);
+
     const readAccounts = async () => {
       const out = [];
       for (let page = 1; ; page++) {
@@ -85,6 +89,9 @@ export const getUserActivity = createServerFn({ method: "POST" })
     const visible = new Set(users.map((u) => u.id));
     return {
       ...activityReport(users, rows, new Date()),
+      /** Why the visit couldn't be saved; null when it was, or before the migration has run. */
+      recordError:
+        rows && recordError ? `${recordError.code}: ${recordError.message}`.slice(0, 200) : null,
       onDay: data.day
         ? (rows ?? []).filter((r) => r.day === data.day && visible.has(r.user_id))
         : null,

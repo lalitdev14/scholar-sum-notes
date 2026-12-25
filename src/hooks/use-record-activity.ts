@@ -3,6 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { isOffline } from "@/lib/offline/session";
 
 const EVERY_MS = 5 * 60_000;
+/** After a failed save, try again this soon. */
+const RETRY_MS = 15_000;
 let last: { userId: string; at: number } | null = null;
 let missing = false;
 
@@ -16,11 +18,13 @@ async function recordActivity(userId: string) {
   last = { userId, at: Date.now() };
   try {
     const { error } = await supabase.rpc("record_activity");
+    if (!error) return;
     // The migration hasn't run: don't ask again until the page is reloaded.
-    if (error?.code === "PGRST202") missing = true;
+    if (error.code === "PGRST202") missing = true;
   } catch {
-    // Offline or blocked: the next one counts.
+    // Offline or blocked.
   }
+  last = { userId, at: Date.now() - EVERY_MS + RETRY_MS };
 }
 
 /** Records activity when a page opens and while the person uses it. */

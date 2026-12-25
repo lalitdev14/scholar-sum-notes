@@ -77,3 +77,5 @@ Append rows with `node scripts/req/audit.mjs <folder> "<Role>" "<Action>" "<Deta
 | ---------- | ---- | ------ | ------- |
 | 2026-12-24T17:16:48Z | Requirement analyst | Requirement created | Admin sign-ins and active users |
 | 2026-12-24T17:22:02Z | Product owner | Steps 3-5 waived | Standing instruction: develop it and raise the PR |
+| 2026-12-25T07:51:11Z | Product owner | Bug reported | i cant see myself active |
+| 2026-12-25T07:51:11Z | Developer | Fixed | The viewer's visit is saved before the list is read; failed saves retry after 15 seconds and are shown on the page |
