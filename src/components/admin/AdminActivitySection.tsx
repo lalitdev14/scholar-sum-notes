@@ -70,6 +70,17 @@ export function AdminActivitySection() {
         </p>
       )}
 
+      {data?.recordError && (
+        <p
+          className="mt-4 rounded-lg border border-destructive/50 p-4 text-sm"
+          role="alert"
+          data-testid="activity-error"
+        >
+          Daily use isn't being saved, so these numbers are too low.{" "}
+          <code className="break-all">{data.recordError}</code>
+        </p>
+      )}
+
       <section className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-5" aria-label="Totals">
         {(
           [
