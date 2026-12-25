@@ -1450,11 +1450,36 @@ export type Database = {
         }
         Relationships: []
       }
+      user_activity_days: {
+        Row: {
+          day: string
+          first_seen: string
+          last_seen: string
+          signed_in_at: string | null
+          user_id: string
+        }
+        Insert: {
+          day: string
+          first_seen?: string
+          last_seen?: string
+          signed_in_at?: string | null
+          user_id: string
+        }
+        Update: {
+          day?: string
+          first_seen?: string
+          last_seen?: string
+          signed_in_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      record_activity: { Args: never; Returns: undefined }
       admin_set_role: {
         Args: {
           _target: string

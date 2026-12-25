@@ -2,6 +2,7 @@
 export const ADMIN_SECTIONS = [
   { id: "overview", label: "Overview" },
   { id: "users", label: "Users" },
+  { id: "activity", label: "Sign-ins" },
   { id: "classes", label: "Classes" },
   { id: "shared-slides", label: "Shared slides" },
   { id: "calendar", label: "Academic calendar" },

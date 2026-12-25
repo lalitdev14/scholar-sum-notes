@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, redirect, useNavigate } from "@tanstack/react-
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { UpdatesPopup } from "@/components/UpdatesPopup";
+import { useRecordActivity } from "@/hooks/use-record-activity";
 import { removeDeviceBeforeSignOut } from "@/lib/push-client";
 import { clearOfflineData, startOffline } from "@/lib/offline/engine";
 import { isNetworkError } from "@/lib/offline/outbox";
@@ -93,6 +94,7 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AuthenticatedLayout() {
   const navigate = useNavigate();
+  useRecordActivity(Route.useRouteContext().user.id);
   // Refresh the activity stamp while the app is in use (at most once a minute). A tab
   // left open for longer than the limit is signed out when the student comes back to it.
   useEffect(() => {
