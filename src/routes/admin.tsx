@@ -13,6 +13,8 @@ import { AdminStepUpProvider } from "@/components/admin/AdminStepUp";
 import { AdminIdleGuard } from "@/components/admin/AdminIdleGuard";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminOverviewSection } from "@/components/admin/AdminOverviewSection";
+import { useRecordActivity } from "@/hooks/use-record-activity";
+import { AdminActivitySection } from "@/components/admin/AdminActivitySection";
 import { AdminUsersSection } from "@/components/admin/AdminUsersSection";
 import { AdminClassesSection } from "@/components/admin/AdminClassesSection";
 import { AdminSharedSlidesSection } from "@/components/admin/AdminSharedSlidesSection";
@@ -53,6 +55,7 @@ export const Route = createFileRoute("/admin")({
 const SECTIONS: Record<AdminSectionId, () => React.ReactNode> = {
   overview: () => <AdminOverviewSection />,
   users: () => <AdminUsersSection />,
+  activity: () => <AdminActivitySection />,
   classes: () => <AdminClassesSection />,
   "shared-slides": () => <AdminSharedSlidesSection />,
   calendar: () => <AdminCalendarSection />,
@@ -141,6 +144,7 @@ function SignedInPortal({
   onSignOut: (message?: string) => void;
 }) {
   const queryClient = useQueryClient();
+  useRecordActivity(userId);
   const fetchAccess = useServerFn(getAdminPortalAccess);
   // Re-asked whenever the session's assurance level changes (after a code is verified).
   const access = useQuery({
